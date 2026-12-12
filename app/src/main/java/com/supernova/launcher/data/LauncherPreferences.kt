@@ -5,6 +5,10 @@ import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.mutablePreferencesOf
+import com.supernova.launcher.gesture.Gesture
+import com.supernova.launcher.gesture.GestureBinding
+import com.supernova.launcher.gesture.GestureDefaults
+import com.supernova.launcher.gesture.GestureSurface
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -143,12 +147,13 @@ class LauncherPreferences(private val context: Context) {
         context.supernovaStore.edit { prefs -> editDrawerGroups(prefs, transform) }
     }
 
-    suspend fun setGestureBinding(gesture: String, encoded: String) {
+    suspend fun setGestureBinding(surface: GestureSurface, gesture: Gesture, binding: GestureBinding?) {
         context.supernovaStore.edit { prefs ->
-            val current = prefs[Pref.gestureBindings.key].orEmpty()
-                .filterNot { it.startsWith("$gesture:") }
+            val key = surface.preference.key
+            val remaining = prefs[key].orEmpty()
+                .filterNot { Gesture.fromName(it.substringBefore(':')) == gesture }
                 .toSet()
-            prefs[Pref.gestureBindings.key] = current + encoded
+            prefs[key] = if (binding == null) remaining else remaining + GestureDefaults.encode(gesture, binding)
         }
     }
 

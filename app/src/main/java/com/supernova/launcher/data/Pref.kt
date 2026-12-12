@@ -181,6 +181,8 @@ object Pref {
     val badgeApps = textSet("badge_apps")
     val hiddenApps = textSet("hidden_apps")
     val gestureBindings = textSet("gesture_bindings")
+    val dockGestureBindings = textSet("dock_gesture_bindings")
+    val drawerGestureBindings = textSet("drawer_gesture_bindings")
     val drawerGroups = textSet("drawer_groups")
     val pageIndicatorStyle = choice("page_indicator_style", IndicatorStyle.entries)
     val pageIndicatorAutoHide = bool("page_indicator_auto_hide")

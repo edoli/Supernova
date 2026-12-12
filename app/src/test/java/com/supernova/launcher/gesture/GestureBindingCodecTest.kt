@@ -1,6 +1,8 @@
 package com.supernova.launcher.gesture
 
+import com.supernova.launcher.data.LauncherPrefs
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class GestureBindingCodecTest {
@@ -58,6 +60,30 @@ class GestureBindingCodecTest {
     fun aValueThatStartsWithTheMarkerSurvives() {
         val binding = GestureBinding(GestureAction.LAUNCH_APP, payload = "com.a/com.a.Main@0", label = "~tilde app")
         assertEquals(binding, roundTrip(binding))
+    }
+
+    @Test
+    fun unassignedDockGesturesFollowHomeAndTheDrawerUsesItsDefaultBehavior() {
+        val prefs = LauncherPrefs(gestureBindings = setOf("SWIPE_UP:OPEN_SEARCH"))
+        assertEquals(GestureBinding(GestureAction.OPEN_SEARCH), GestureSurface.DOCK.binding(prefs, Gesture.SWIPE_UP))
+        assertNull(GestureSurface.DRAWER.binding(prefs, Gesture.SWIPE_UP))
+    }
+
+    @Test
+    fun dockAndDrawerOverridesStayIndependentAndCanBeExplicitlyDisabled() {
+        val prefs = LauncherPrefs(
+            dockGestureBindings = setOf("SWIPE_UP:NONE"),
+            drawerGestureBindings = setOf("SWIPE_UP:OPEN_SETTINGS")
+        )
+        assertEquals(GestureBinding(GestureAction.OPEN_DRAWER), GestureSurface.HOME.binding(prefs, Gesture.SWIPE_UP))
+        assertEquals(GestureBinding(GestureAction.NONE), GestureSurface.DOCK.binding(prefs, Gesture.SWIPE_UP))
+        assertEquals(
+            GestureBinding(GestureAction.OPEN_SETTINGS), GestureSurface.DRAWER.binding(prefs, Gesture.SWIPE_UP)
+        )
+        assertEquals(
+            GestureSurface.HOME.binding(prefs, Gesture.SWIPE_DOWN),
+            GestureSurface.DOCK.binding(prefs, Gesture.SWIPE_DOWN)
+        )
     }
 
     // The Home button's action is a binding with no gesture before it (#394).

@@ -19,6 +19,12 @@ enum class Gesture {
     TWO_FINGER_ROTATE_CW,
     TWO_FINGER_ROTATE_CCW;
 
+    val usesTwoFingers: Boolean get() = when (this) {
+        PINCH_IN, PINCH_OUT, TWO_FINGER_SWIPE_UP, TWO_FINGER_SWIPE_DOWN,
+        TWO_FINGER_ROTATE_CW, TWO_FINGER_ROTATE_CCW -> true
+        else -> false
+    }
+
     companion object {
         fun fromName(name: String): Gesture? = entries.firstOrNull { it.name.equals(name, ignoreCase = true) }
     }
@@ -134,15 +140,15 @@ object GestureDefaults {
     // whole map lives in one preference entry. Two-segment entries written
     // before payloads existed still decode; a payload-needing action without
     // one degrades to NONE.
-    fun decode(stored: Set<String>): Map<Gesture, GestureBinding> {
-        val parsed = stored.mapNotNull { entry ->
+    fun decode(stored: Set<String>): Map<Gesture, GestureBinding> = bindings + decodeOverrides(stored)
+
+    fun decodeOverrides(stored: Set<String>): Map<Gesture, GestureBinding> =
+        stored.mapNotNull { entry ->
             val parts = entry.split(':', limit = 2)
             if (parts.size < 2) return@mapNotNull null
             val gesture = Gesture.fromName(parts[0]) ?: return@mapNotNull null
             gesture to decodeBinding(parts[1])
         }.toMap()
-        return bindings + parsed
-    }
 
     // The "ACTION" or "ACTION:payload:label" part alone.
     fun decodeBinding(stored: String): GestureBinding {
@@ -167,12 +173,6 @@ object GestureDefaults {
             it == GestureAction.LAUNCH_INTENT || it == GestureAction.LAUNCH_FOLDER_ITEM ||
             it == GestureAction.SEARCH_QUERY
     }
-
-    // Whether a swipe up on the home screen pulls the drawer in, the gesture
-    // the Open App Drawer options (the swipe indicator, the haptic tick)
-    // belong to.
-    fun swipeUpOpensDrawer(stored: Set<String>): Boolean =
-        decode(stored)[Gesture.SWIPE_UP]?.action == GestureAction.OPEN_DRAWER
 
     fun encode(gesture: Gesture, binding: GestureBinding): String = "${gesture.name}:${encodeBinding(binding)}"
 

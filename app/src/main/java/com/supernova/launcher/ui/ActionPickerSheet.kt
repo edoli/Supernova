@@ -54,11 +54,12 @@ sealed class ActionPick {
 class ActionPickerSheet private constructor(
     private val context: Context,
     private val viewModel: LauncherViewModel,
-    private val actions: List<GestureAction>,
+    private val choices: Choices,
     // Only the Apps list, with no tabs: a feed card's apps and shortcuts.
     private val appsOnly: Boolean,
     private val onPick: (ActionPick) -> Unit
 ) {
+    class Choices(val actions: List<GestureAction>, val onUseDefault: (() -> Unit)? = null)
 
     // keys: what a search matches - the label, plus the app's name for a
     // shortcut screen.
@@ -187,9 +188,15 @@ class ActionPickerSheet private constructor(
     }
 
     private fun launcherRows(): List<Row> {
+        val default = choices.onUseDefault?.let { reset ->
+            Row(null, context.getString(R.string.gesture_use_default)) {
+                sheet.dismiss()
+                reset()
+            }
+        }
         val none = Row(null, context.getString(R.string.swipe_none)) { picked(ActionPick.None) }
         val offered = com.supernova.launcher.gesture.ActionShortcut.offered(
-            actions, viewModel.appCatalog().hasPrivateSpace()
+            choices.actions, viewModel.appCatalog().hasPrivateSpace()
         )
         val actionRows = offered.map { action ->
             // A folder's own swipe picks a position inside it (the first
@@ -220,7 +227,7 @@ class ActionPickerSheet private constructor(
                 }
             }
         }
-        return listOf(none) + actionRows + listOfNotNull(activities)
+        return listOfNotNull(default, none) + actionRows + listOfNotNull(activities)
     }
 
     private fun appRows(): List<Row> =
@@ -347,9 +354,9 @@ class ActionPickerSheet private constructor(
             context: Context,
             viewModel: LauncherViewModel,
             title: CharSequence,
-            actions: List<GestureAction>,
+            choices: Choices,
             onPick: (ActionPick) -> Unit
-        ) = ActionPickerSheet(context, viewModel, actions, appsOnly = false, onPick).show(title)
+        ) = ActionPickerSheet(context, viewModel, choices, appsOnly = false, onPick).show(title)
 
         // Apps alone, with icons: tapping one offers it or one of its own
         // shortcuts, as the gesture picker's Apps tab does.
@@ -358,6 +365,6 @@ class ActionPickerSheet private constructor(
             viewModel: LauncherViewModel,
             title: CharSequence,
             onPick: (ActionPick) -> Unit
-        ) = ActionPickerSheet(context, viewModel, emptyList(), appsOnly = true, onPick).show(title)
+        ) = ActionPickerSheet(context, viewModel, Choices(emptyList()), appsOnly = true, onPick).show(title)
     }
 }

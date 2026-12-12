@@ -67,7 +67,7 @@ class DockPageDrag(private val slide: DockSlide, private val host: Host) {
 
     // A move before the drag has the stream. True when it takes it: the
     // caller cancels the views underneath and routes the rest here (onOwned).
-    fun onMoveBeforeOwned(ev: MotionEvent): Boolean {
+    fun onMoveBeforeOwned(ev: MotionEvent, canClaim: (toRight: Boolean) -> Boolean): Boolean {
         val index = if (downX.isNaN()) -1 else ev.findPointerIndex(pointerId)
         if (index >= 0) {
             velocity?.addMovement(ev)
@@ -78,7 +78,7 @@ class DockPageDrag(private val slide: DockSlide, private val host: Host) {
             if (abs(dy) > slop && abs(dy) >= abs(dx)) {
                 reset()
             } else if (abs(dx) > slop && abs(dx) >= abs(dy)) {
-                start(ev.getX(index), dx)
+                if (canClaim(dx < 0)) start(ev.getX(index), dx) else reset()
             }
         }
         return owns

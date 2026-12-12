@@ -78,6 +78,7 @@ internal class TabSwipeDrag(
     private var totalMotion = 0f
     private var lastX = 0f
     private var dragging = false
+    val isDragging: Boolean get() = dragging
     // Past the slop and more sideways than up or down, so far; the sheet is
     // held while it is.
     private var sideways = false

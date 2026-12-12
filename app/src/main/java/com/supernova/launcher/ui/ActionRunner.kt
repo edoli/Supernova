@@ -19,7 +19,6 @@ import com.supernova.launcher.data.Pref
 import com.supernova.launcher.gesture.Gesture
 import com.supernova.launcher.gesture.GestureAction
 import com.supernova.launcher.gesture.GestureBinding
-import com.supernova.launcher.gesture.GestureDefaults
 import com.supernova.launcher.runLogged
 
 // What a bound action does. Home gestures, the home button pressed again,
@@ -51,9 +50,8 @@ class ActionRunner(
         fun openPrivateSpace(anchor: View?)
     }
 
-    fun runGesture(gesture: Gesture): Boolean {
+    fun runGesture(gesture: Gesture, bound: GestureBinding): Boolean {
         val prefs = viewModel.state.value.prefs
-        val bound = GestureDefaults.decode(prefs.gestureBindings)[gesture] ?: GestureBinding(GestureAction.NONE)
         // The Expand notifications haptic: a tick as the swipe pulls the
         // shade down.
         val pullsShade = gesture == Gesture.SWIPE_DOWN && bound.action == GestureAction.EXPAND_NOTIFICATIONS

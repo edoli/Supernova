@@ -15,7 +15,7 @@ import kotlin.math.hypot
 //
 // Contract: this detector observes the dispatchTouchEvent stream and consumes
 // nothing - drags, page swipes and icon taps keep working underneath - with
-// one exception: a swipe up or down it runs as the finger moves, which
+// one exception: a swipe it runs as the finger moves, which
 // takeSwipedMidStream() reports once, for the caller to take the rest of the
 // stream.
 class HomeGestureDetector(
@@ -30,11 +30,15 @@ class HomeGestureDetector(
     private val pressOnItem: (rawX: Float, rawY: Float) -> Boolean = { _, _ -> false },
     // Whether the pager scrolled under the current stream's finger: that
     // stream is a page swipe, not a swipe up or down as well.
-    private val pageTookSwipe: () -> Boolean = { false }
+    private val pageTookSwipe: () -> Boolean = { false },
+    private val canDoubleTap: () -> Boolean = { true }
 ) {
 
     // How far a finger travels before a press reads as a swipe.
-    val minSwipeDistance = ViewConfiguration.get(context).scaledTouchSlop * SWIPE_SLOP_FACTOR
+    private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
+    val minSwipeDistance = touchSlop * SWIPE_SLOP_FACTOR
+    internal var edgeSwipesOnMove = false
+    private val singleFingerSwipeDistance get() = if (edgeSwipesOnMove) touchSlop else minSwipeDistance
 
     private var twoFingerTracking = false
     private var pinchHandled = false
@@ -58,7 +62,6 @@ class HomeGestureDetector(
     // swipe-down alone. Cleared on every down.
     private var suppressUp = false
     private var suppressDown = false
-    private var suppressSideways = false
     // True between the second tap of a double-tap and its lift, which the
     // double-tap path owns.
     private var doubleTapActive = false
@@ -91,7 +94,7 @@ class HomeGestureDetector(
         // double-tap action - locking the screen, say - besides.
         override fun onDoubleTap(e: MotionEvent): Boolean {
             doubleTapSwiped = false
-            doubleTapActive = !previousPressOnItem && !pressOnItemNow
+            doubleTapActive = !previousPressOnItem && !pressOnItemNow && canDoubleTap()
             return false
         }
 
@@ -177,7 +180,6 @@ class HomeGestureDetector(
                 swipeDownY = event.y
                 suppressUp = false
                 suppressDown = false
-                suppressSideways = false
                 // Belt and braces: the double-tap's own lift clears this, but
                 // a stream that ends without one must not arm the next.
                 doubleTapActive = false
@@ -204,7 +206,7 @@ class HomeGestureDetector(
                 }
             }
             MotionEvent.ACTION_MOVE -> {
-                if (fireVerticalSwipeOnMove(event)) swipedMidStream = true
+                if (fireSwipeOnMove(event)) swipedMidStream = true
                 if (twoFingerTracking && event.pointerCount == 2 && !rotateHandled && !pinchHandled) {
                     val delta = normalizedDegrees(pointerAngle(event) - rotateStartAngle)
                     val distance = pointerDistance(event)
@@ -229,9 +231,10 @@ class HomeGestureDetector(
                 // The scale detector has already ended the pinch on this very
                 // lift, so isInProgress alone can't tell a pinch from a swipe:
                 // pinchHandled does.
-                if (twoFingerTracking && event.pointerCount >= 2 &&
-                    !scaleDetector.isInProgress && !rotateHandled && !pinchHandled
-                ) {
+                val twoFingerRelease = event.actionMasked != MotionEvent.ACTION_CANCEL && twoFingerTracking &&
+                    event.pointerCount >= 2
+                val unclaimed = !rotateHandled && !pinchHandled
+                if (twoFingerRelease && !scaleDetector.isInProgress && unclaimed) {
                     val dy = pointers(event).midY - twoFingerStart.midY
                     twoFingerTracking = false
                     if (abs(dy) >= minSwipeDistance) {
@@ -258,11 +261,9 @@ class HomeGestureDetector(
     // An icon with its own swipe action in this direction claims the lift.
     // Called from the icon's touch listener as the press lands, which is after
     // this detector has seen the same down and cleared the flags.
-    // A paged dock claims the sideways lift the same way, for its own pages.
-    fun suppressSwipe(up: Boolean, down: Boolean, sideways: Boolean = false) {
+    fun suppressSwipe(up: Boolean, down: Boolean) {
         if (up) suppressUp = true
         if (down) suppressDown = true
-        if (sideways) suppressSideways = true
     }
 
     private var swipedMidStream = false
@@ -285,17 +286,26 @@ class HomeGestureDetector(
     // on the lift: the shade then follows the finger's motion at once, and the
     // views under it are cancelled, so a widget or icon the swipe ended on
     // isn't tapped as well. True when it ran.
-    private fun fireVerticalSwipeOnMove(event: MotionEvent): Boolean {
+    private fun fireSwipeOnMove(event: MotionEvent): Boolean {
+        val tracksOneFinger = swipeTracking && event.pointerCount == 1
+        if (!moveSwipesAllowed || !tracksOneFinger || doubleTapActive) return false
         val dx = event.x - swipeDownX
         val dy = event.y - swipeDownY
-        val up = dy < 0
-        val swiped = moveSwipesAllowed && (up || moveSwipeDownAllowed) &&
-            swipeTracking && event.pointerCount == 1 && !doubleTapActive &&
-            abs(dy) >= minSwipeDistance && abs(dy) > abs(dx) * DIRECTION_BIAS &&
-            !(if (up) suppressUp else suppressDown) && !pageOwnsLift(dx)
-        if (!swiped) return false
-        swipeTracking = false
-        return onGesture(if (up) Gesture.SWIPE_UP else Gesture.SWIPE_DOWN)
+        val gesture = HomeSwipeClassifier.classify(
+            dx, dy, singleFingerSwipeDistance.toFloat(), DIRECTION_BIAS, canScroll
+        )
+        val vertical = abs(dy) > abs(dx) * DIRECTION_BIAS && !pageOwnsLift(dx)
+        val accepted = when (gesture) {
+            Gesture.SWIPE_UP -> !suppressUp && vertical
+            Gesture.SWIPE_DOWN -> !suppressDown && moveSwipeDownAllowed && vertical
+            else -> edgeSwipesOnMove
+        }
+        return if (accepted && gesture != null) {
+            swipeTracking = false
+            onGesture(gesture)
+        } else {
+            false
+        }
     }
 
     private fun fireSwipeIfAny(event: MotionEvent) {
@@ -307,14 +317,14 @@ class HomeGestureDetector(
         val gesture = HomeSwipeClassifier.classify(
             dx = dx,
             dy = event.y - swipeDownY,
-            minDistance = minSwipeDistance.toFloat(),
+            minDistance = singleFingerSwipeDistance.toFloat(),
             bias = DIRECTION_BIAS,
             canScroll = canScroll
         ) ?: return
         val claimed = when (gesture) {
             Gesture.SWIPE_UP -> suppressUp || pageOwnsLift(dx)
             Gesture.SWIPE_DOWN -> suppressDown || pageOwnsLift(dx)
-            else -> suppressSideways
+            else -> false
         }
         if (!claimed) onGesture(gesture)
     }

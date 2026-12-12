@@ -22,7 +22,7 @@ import androidx.annotation.StringRes
 import com.supernova.launcher.gesture.Gesture
 import com.supernova.launcher.gesture.GestureAction
 import com.supernova.launcher.gesture.GestureBinding
-import com.supernova.launcher.gesture.GestureDefaults
+import com.supernova.launcher.gesture.GestureSurface
 import com.supernova.launcher.gesture.HomeButtonAction
 import com.supernova.launcher.search.WebProvider
 import com.supernova.launcher.ui.DrawerSort
@@ -82,7 +82,7 @@ object SettingsCatalogue {
         val editThemeSchedule: () -> Unit = {},
         val showLicense: () -> Unit = {},
         val showWhatsNew: () -> Unit = {},
-        val editGesture: (Gesture) -> Unit = {},
+        val editGesture: (GestureSurface, Gesture) -> Unit = { _, _ -> },
         val editHomeButton: () -> Unit = {},
         val pickLockMethod: () -> Unit = {},
         val editHiddenApps: () -> Unit = {},
@@ -216,14 +216,18 @@ object SettingsCatalogue {
 
         // A gesture's row: its name, what it does now (a launch shows its
         // target), and the action picker on tap.
-        fun gestureRow(gesture: Gesture): SettingItem.Row = SettingItem.Row(
+        fun gestureRow(gesture: Gesture, surface: GestureSurface = GestureSurface.HOME) = SettingItem.Row(
             EnumLabels.of(gesture),
             subtitle = { prefs ->
-                val binding = GestureDefaults.decode(prefs.gestureBindings)[gesture]
-                    ?: GestureBinding(GestureAction.NONE)
-                bindingLabel(context, binding)
+                val binding = surface.binding(prefs, gesture)
+                when {
+                    binding == null -> context.getString(R.string.gesture_use_default)
+                    surface == GestureSurface.DOCK && gesture !in surface.overrides(prefs) ->
+                        context.getString(R.string.gesture_same_as_home, bindingLabel(context, binding))
+                    else -> bindingLabel(context, binding)
+                }
             },
-            onClick = { actions.editGesture(gesture) }
+            onClick = { actions.editGesture(surface, gesture) }
         )
 
         // Every row on a search bar's page edits one field of its slice of
@@ -414,6 +418,15 @@ object SettingsCatalogue {
             )
         }
         val fitHint = IconFitHint(context)
+        fun surfaceGestures(@StringRes title: Int, surface: GestureSurface): SettingsSection {
+            val (twoFingers, oneFinger) = Gesture.entries.partition { it.usesTwoFingers }
+            return SettingsSection(title, buildList {
+                add(SettingItem.Header(R.string.group_one_finger))
+                oneFinger.forEach { add(rows.gestureRow(it, surface)) }
+                add(SettingItem.Header(R.string.group_two_fingers))
+                twoFingers.forEach { add(rows.gestureRow(it, surface)) }
+            })
+        }
         return listOf(
         SettingsSection(
             R.string.settings_section_home,
@@ -873,7 +886,7 @@ object SettingsCatalogue {
                     subtitle = R.string.drawer_swipe_indicator_summary
                 ).blockedWhen {
                     when {
-                        !GestureDefaults.swipeUpOpensDrawer(it.gestureBindings) -> R.string.needs_swipe_up_drawer
+                        !GestureSurface.DOCK.swipeUpOpensDrawer(it) -> R.string.needs_dock_swipe_up_drawer
                         !it.dockEnabled -> R.string.needs_dock
                         else -> null
                     }
@@ -885,7 +898,8 @@ object SettingsCatalogue {
                     subtitle = R.string.drawer_swipe_haptic_summary
                 ).blockedWhen {
                     R.string.needs_swipe_up_drawer.takeUnless { _ ->
-                        GestureDefaults.swipeUpOpensDrawer(it.gestureBindings)
+                        GestureSurface.HOME.swipeUpOpensDrawer(it) ||
+                            (it.dockEnabled && GestureSurface.DOCK.swipeUpOpensDrawer(it))
                     }
                 },
                 SettingItem.Toggle(
@@ -1923,6 +1937,16 @@ object SettingsCatalogue {
                     com.supernova.launcher.ui.PermissionPrompts.gesturesNeedAccessibility(it) &&
                         !com.supernova.launcher.SupernovaAccessibilityService.isEnabled(context)
                 },
+                SettingItem.Row(
+                    R.string.dock_gestures,
+                    subtitle = { context.getString(R.string.dock_gestures_summary) },
+                    onClick = { actions.openSection(R.string.dock_gestures) }
+                ).describedBy(R.string.dock_gestures_summary),
+                SettingItem.Row(
+                    R.string.drawer_gestures,
+                    subtitle = { context.getString(R.string.drawer_gestures_summary) },
+                    onClick = { actions.openSection(R.string.drawer_gestures) }
+                ).describedBy(R.string.drawer_gestures_summary),
                 SettingItem.Header(R.string.group_one_finger),
                 rows.gestureRow(Gesture.SWIPE_UP),
                 rows.gestureRow(Gesture.SWIPE_DOWN),
@@ -1933,8 +1957,10 @@ object SettingsCatalogue {
                     set = { viewModel.set(Pref.swipeDownHaptic, it) },
                     subtitle = R.string.swipe_down_haptic_summary
                 ).hiddenWhen {
-                    val down = GestureDefaults.decode(it.gestureBindings)[Gesture.SWIPE_DOWN]?.action
-                    dependsOn(R.string.gesture_swipe_down, down != GestureAction.EXPAND_NOTIFICATIONS)
+                    val usesHaptic = GestureSurface.entries.any { surface ->
+                        surface.binding(it, Gesture.SWIPE_DOWN)?.action == GestureAction.EXPAND_NOTIFICATIONS
+                    }
+                    dependsOn(R.string.gesture_swipe_down, !usesHaptic)
                 },
                 // Every sideways swipe turns the page with infinite scroll
                 // on, so these never fire: one notice stands in for both
@@ -2012,6 +2038,8 @@ object SettingsCatalogue {
                 }
             )
         ),
+        surfaceGestures(R.string.dock_gestures, GestureSurface.DOCK),
+        surfaceGestures(R.string.drawer_gestures, GestureSurface.DRAWER),
         SettingsSection(
             R.string.settings_section_backup,
             listOf(

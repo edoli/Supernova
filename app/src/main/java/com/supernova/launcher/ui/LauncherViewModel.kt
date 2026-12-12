@@ -49,7 +49,7 @@ import com.supernova.launcher.data.imports.LayoutConverter
 import com.supernova.launcher.data.imports.PickedBackup
 import com.supernova.launcher.gesture.Gesture
 import com.supernova.launcher.gesture.GestureBinding
-import com.supernova.launcher.gesture.GestureDefaults
+import com.supernova.launcher.gesture.GestureSurface
 import com.supernova.launcher.onboarding.DefaultLayoutBuilder
 import com.supernova.launcher.ui.ScrollEffect
 import com.supernova.launcher.runLogged
@@ -1158,14 +1158,8 @@ class LauncherViewModel(
 
     suspend fun restoredDockPage(): Int = preferences.restoredDockPage()
 
-    fun setGestureBinding(gesture: Gesture, binding: GestureBinding) {
-        viewModelScope.launch {
-            preferences.setGestureBinding(gesture.name, GestureDefaults.encode(gesture, binding))
-        }
-    }
-
-    fun gestureBindings(): Map<Gesture, GestureBinding> =
-        GestureDefaults.decode(state.value.prefs.gestureBindings)
+    fun setGestureBinding(surface: GestureSurface, gesture: Gesture, binding: GestureBinding?) =
+        persist { preferences.setGestureBinding(surface, gesture, binding) }
 
     fun shortcutsFor(packageName: String, userSerial: Long): List<android.content.pm.ShortcutInfo> =
         catalog.shortcutsFor(packageName, userSerial)

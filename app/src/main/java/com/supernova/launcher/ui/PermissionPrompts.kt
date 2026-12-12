@@ -13,7 +13,7 @@ import com.supernova.launcher.R
 import com.supernova.launcher.data.LauncherPrefs
 import com.supernova.launcher.data.LockMethod
 import com.supernova.launcher.gesture.GestureAction
-import com.supernova.launcher.gesture.GestureDefaults
+import com.supernova.launcher.gesture.GestureSurface
 import com.supernova.launcher.notification.SupernovaNotificationListener
 import com.supernova.launcher.runLogged
 
@@ -127,7 +127,7 @@ object PermissionPrompts {
 
     // A gesture is bound to something only the accessibility service can do.
     fun gesturesNeedAccessibility(prefs: LauncherPrefs): Boolean =
-        GestureDefaults.decode(prefs.gestureBindings).values.any { binding ->
+        GestureSurface.entries.flatMap { it.overrides(prefs).values }.any { binding ->
             when (binding.action) {
                 GestureAction.RECENTS, GestureAction.QUICK_SETTINGS -> true
                 GestureAction.LOCK_SCREEN -> prefs.lockMethod != LockMethod.DEVICE_ADMIN

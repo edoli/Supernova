@@ -188,6 +188,8 @@ data class LauncherPrefs(
     val badgeApps: Set<String> = emptySet(),
     val hiddenApps: Set<String> = emptySet(),
     val gestureBindings: Set<String> = emptySet(),
+    val dockGestureBindings: Set<String> = emptySet(),
+    val drawerGestureBindings: Set<String> = emptySet(),
     // Drawer tabs as "Name|key1,key2,..." entries; the All tab is implicit.
     val drawerGroups: Set<String> = emptySet(),
     // Line by default.

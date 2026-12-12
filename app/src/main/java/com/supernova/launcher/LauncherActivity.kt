@@ -88,7 +88,7 @@ import com.supernova.launcher.databinding.DialogMoveToDrawerBinding
 import com.supernova.launcher.databinding.ItemIconBinding
 import com.supernova.launcher.gesture.Gesture
 import com.supernova.launcher.gesture.GestureAction
-import com.supernova.launcher.gesture.GestureDefaults
+import com.supernova.launcher.gesture.GestureSurface
 import com.supernova.launcher.gesture.HomeButtonAction
 import com.supernova.launcher.gesture.HomeGestureDetector
 import com.google.android.material.snackbar.Snackbar
@@ -125,6 +125,7 @@ import com.supernova.launcher.ui.pagePaddingVPx
 import com.supernova.launcher.ui.CustomCardEditorSheet
 import com.supernova.launcher.ui.DockBgStyle
 import com.supernova.launcher.ui.DrawerController
+import com.supernova.launcher.ui.DrawerGestures
 import com.supernova.launcher.ui.FeedController
 import com.supernova.launcher.ui.IconFitRoom
 import com.supernova.launcher.ui.IndicatorStyle
@@ -158,6 +159,7 @@ class LauncherActivity :
 
     override lateinit var workspaceAdapter: WorkspacePagerAdapter
     private lateinit var drawer: DrawerController
+    private val drawerGestures by lazy { DrawerGestures(this, drawer) }
     private lateinit var drag: LiveDragController
     internal lateinit var widgets: WidgetController
         private set
@@ -204,13 +206,17 @@ class LauncherActivity :
         )
     }
 
+    private var gestureSurface = GestureSurface.HOME
+    private var previousGestureSurface = GestureSurface.HOME
+    private var dockGestureHandled = false
     private val gestureDetector by lazy {
         HomeGestureDetector(
             this,
-            { actions.runGesture(it) },
-            ::workspaceCanScroll,
+            ::runHomeGesture,
+            ::gestureCanScroll,
             ::pressOnItem,
-            pageTookSwipe = { pageSwipeGuard.pageTookStream }
+            pageTookSwipe = { pageSwipeGuard.pageTookStream },
+            canDoubleTap = { gestureSurface == previousGestureSurface }
         )
     }
 
@@ -1192,15 +1198,16 @@ class LauncherActivity :
         // isVisible, not isExpanded: the sheet leaves EXPANDED the moment a
         // closing swipe starts, and the still-observing gesture detector
         // would read that swipe as the home swipe-down binding.
-        if ((::drawer.isInitialized && drawer.isVisible && !drawer.isClosing) ||
-            (::search.isInitialized && search.isOpen) ||
+        val drawerShowing = ::drawer.isInitialized && drawer.isVisible && !drawer.isClosing
+        val overlayShowing = (::search.isInitialized && search.isOpen) ||
             // Edit mode: sheet drags and chip taps must not read as gestures.
             (::editMode.isInitialized && editMode.isOpen) ||
             // Desktop previews: its thumbnails take their own taps and
             // drags; a swipe there pulled the shade or opened the drawer
             // behind them, and a double tap ran the double-tap action.
             desktopPreviews.isShowing
-        ) {
+        if (drawerShowing || overlayShowing) {
+            if (drawerShowing && !overlayShowing && trackDrawerGestures(ev)) return true
             return super.dispatchTouchEvent(ev)
         }
         // A drag on a widget resize frame's edge is the frame's alone, as a
@@ -1230,6 +1237,10 @@ class LauncherActivity :
         }
         if (ev.actionMasked == MotionEvent.ACTION_DOWN) finishPageSettleForPress()
         if (indicatorTaps.onTouch(ev)) return true
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
+            previousGestureSurface = gestureSurface
+            gestureSurface = if (pressOnDock(ev)) GestureSurface.DOCK else GestureSurface.HOME
+        }
         // A second finger on a widget handling the stream: the two-finger
         // home gestures take it (#523). One finger still scrolls the widget.
         if (ev.pointerCount >= 2) widgets.releaseWidgetScroll()?.let { return takeStreamFromWidget(ev, it) }
@@ -1244,13 +1255,13 @@ class LauncherActivity :
         // Swipe-up bound to the drawer: once the drag reads as a swipe-up the
         // sheet comes in under the finger instead of on the lift.
         if (trackDrawerPull(ev)) {
-            val cancel = MotionEvent.obtain(ev)
-            cancel.action = MotionEvent.ACTION_CANCEL
-            super.dispatchTouchEvent(cancel)
-            gestureDetector.onTouchEvent(cancel)
-            cancel.recycle()
+            cancelTouchTargets(ev)
             return true
         }
+        return dispatchHomeGestures(ev)
+    }
+
+    private fun dispatchHomeGestures(ev: MotionEvent): Boolean {
         // Gestures observe every event without consuming it, so drags, page
         // swipes and icon taps keep working underneath - until a swipe up or
         // down runs mid-stream: the views are cancelled and it takes the rest.
@@ -1258,12 +1269,37 @@ class LauncherActivity :
             gestureDetector.moveSwipesAllowed = !inGestureStrip(ev)
             gestureDetector.moveSwipeDownAllowed = !inOneHandedZone(ev)
         }
+        dockGestureHandled = false
         gestureDetector.onTouchEvent(ev)
-        if (gestureDetector.takeSwipedMidStream()) {
+        if (gestureDetector.takeSwipedMidStream() || dockGestureHandled) {
             takeTouchStream(ev)
             return true
         }
         return trackDockSwipe(ev) || super.dispatchTouchEvent(ev)
+    }
+
+    private fun runHomeGesture(gesture: Gesture): Boolean {
+        val prefs = viewModel.state.value.prefs
+        val binding = gestureSurface.binding(prefs, gesture) ?: return false
+        val handled = actions.runGesture(gesture, binding)
+        dockGestureHandled = dockGestureHandled || (handled && gestureSurface == GestureSurface.DOCK &&
+            gesture in GestureSurface.DOCK.overrides(prefs))
+        return handled
+    }
+
+    private fun trackDrawerGestures(ev: MotionEvent): Boolean {
+        if (activeFolderPopup != null || drag.activeItemPopup != null) return false
+        return drawerGestures.onTouch(
+            ev, viewModel.state.value.prefs, !inGestureStrip(ev), onClaimMultiTouch = { cancelTouchTargets(ev) }
+        ) { match ->
+            takeTouchStream(ev)
+            when (match.binding.action) {
+                GestureAction.OPEN_SEARCH, GestureAction.DEFAULT_PAGE, GestureAction.JUMP_TO_PAGE,
+                GestureAction.DESKTOP_PREVIEWS, GestureAction.OPEN_FEED, GestureAction.PRIVATE_SPACE -> hideDrawer()
+                else -> Unit
+            }
+            actions.runGesture(match.gesture, match.binding)
+        }
     }
 
     // The drawer pull's stream, from the move that started it to the lift.
@@ -1283,6 +1319,10 @@ class LauncherActivity :
     private fun takeTouchStream(ev: MotionEvent? = null) {
         holdTouchUntilLift = true
         drawerPullArmed = false
+        cancelTouchTargets(ev)
+    }
+
+    private fun cancelTouchTargets(ev: MotionEvent?) {
         val now = SystemClock.uptimeMillis()
         val cancel = ev?.let(MotionEvent::obtain)
             ?: MotionEvent.obtain(now, now, MotionEvent.ACTION_CANCEL, 0f, 0f, 0)
@@ -1380,12 +1420,12 @@ class LauncherActivity :
                     // until the finger has gone a swipe's distance, past a
                     // tap's drift.
                     if (gestureDetector.inDoubleTap) {
-                        val bindings = GestureDefaults.decode(viewModel.state.value.prefs.gestureBindings)
-                        if (bindings[Gesture.DOUBLE_TAP_SWIPE_UP]?.action != GestureAction.NONE) {
+                        val prefs = viewModel.state.value.prefs
+                        if (gestureSurface.binding(prefs, Gesture.DOUBLE_TAP_SWIPE_UP)?.action != GestureAction.NONE) {
                             drawerPullArmed = false
                             return false
                         }
-                        if (bindings[Gesture.DOUBLE_TAP]?.action != GestureAction.NONE &&
+                        if (gestureSurface.binding(prefs, Gesture.DOUBLE_TAP)?.action != GestureAction.NONE &&
                             -dy < gestureDetector.minSwipeDistance
                         ) {
                             return false
@@ -1449,6 +1489,9 @@ class LauncherActivity :
         return false
     }
 
+    private fun pressOnDock(ev: MotionEvent): Boolean = binding.dockBar.isShown &&
+        binding.dockBar.screenRect().contains(ev.rawX.toInt(), ev.rawY.toInt())
+
     // A press in the bottom strip where the system always takes a swipe
     // (gesture navigation's home bar); never with button navigation.
     private fun inGestureStrip(ev: MotionEvent): Boolean {
@@ -1482,7 +1525,7 @@ class LauncherActivity :
         if (::editMode.isInitialized && editMode.isOpen) return false
         if (desktopPreviews.isShowing) return false
         if (drag.isArmed || drag.activeItemPopup != null) return false
-        return GestureDefaults.swipeUpOpensDrawer(viewModel.state.value.prefs.gestureBindings)
+        return gestureSurface.swipeUpOpensDrawer(viewModel.state.value.prefs)
     }
 
     private fun finishDrawerPull(cancelled: Boolean) {
@@ -1515,14 +1558,8 @@ class LauncherActivity :
     private fun onDockTouchDown(ev: MotionEvent) {
         val prefs = viewModel.state.value.prefs
         val paged = prefs.dockEnabled && prefs.dockPages > 1 && binding.dockBar.isShown
-        val inDock = paged && ev.y >= binding.dockBar.top && ev.y <= binding.dockBar.bottom
-        // A drag across a paged dock turns its page; the home swipe
-        // left/right bindings fired on the same lift and opened their apps
-        // instead. The detector saw this down first and cleared its claims,
-        // so this one stands for the gesture.
-        if (inDock) gestureDetector.suppressSwipe(up = false, down = false, sideways = true)
         val free = !drag.isArmed && !drag.isActive && drag.activeItemPopup == null
-        dockPageDrag.onDown(ev, canStart = inDock && free)
+        dockPageDrag.onDown(ev, canStart = paged && gestureSurface == GestureSurface.DOCK && free)
     }
 
     // A sideways drag on a paged dock carries its page with the finger
@@ -1532,9 +1569,10 @@ class LauncherActivity :
     private fun trackDockSwipe(ev: MotionEvent): Boolean {
         when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> onDockTouchDown(ev)
+            MotionEvent.ACTION_POINTER_DOWN -> dockPageDrag.onDown(ev, canStart = false)
             MotionEvent.ACTION_MOVE -> {
                 val free = !drag.isArmed && drag.activeItemPopup == null
-                if (free && dockPageDrag.onMoveBeforeOwned(ev)) {
+                if (free && dockPageDrag.onMoveBeforeOwned(ev, ::dockDragCanClaim)) {
                     val cancel = MotionEvent.obtain(ev)
                     cancel.action = MotionEvent.ACTION_CANCEL
                     super.dispatchTouchEvent(cancel)
@@ -2348,6 +2386,29 @@ class LauncherActivity :
         val page = workspaceAdapter.realPage(binding.workspacePager.currentItem)
         return if (direction > 0) page < pages - 1 else page > 0
     }
+
+    private fun gestureCanScroll(direction: Int): Boolean {
+        if (gestureSurface != GestureSurface.DOCK) return workspaceCanScroll(direction)
+        val prefs = viewModel.state.value.prefs
+        val toRight = direction > 0
+        return if (hasDockSwipeOverride(prefs, toRight)) dockCanPage(prefs, toRight)
+        else prefs.dockPages > 1 || workspaceCanScroll(direction)
+    }
+
+    private fun dockDragCanClaim(toRight: Boolean): Boolean {
+        val prefs = viewModel.state.value.prefs
+        return !hasDockSwipeOverride(prefs, toRight) || dockCanPage(prefs, toRight)
+    }
+
+    private fun hasDockSwipeOverride(prefs: LauncherPrefs, toRight: Boolean): Boolean {
+        val gesture = if (toRight) Gesture.SWIPE_LEFT else Gesture.SWIPE_RIGHT
+        return gesture in GestureSurface.DOCK.overrides(prefs)
+    }
+
+    private fun dockCanPage(prefs: LauncherPrefs, toRight: Boolean): Boolean =
+        com.supernova.launcher.ui.DockPages.step(
+            dockPage, prefs.dockPages, toRight, prefs.dockInfiniteScroll
+        ) != dockPage
 
     // force: the dock's content changed without anything in its signature
     // moving. Two callers need it - a badge count, and the day rolling over
@@ -3281,7 +3342,7 @@ class LauncherActivity :
     // points at the dock: it is only wanted with both.
     private fun swipeArrowWanted(prefs: LauncherPrefs): Boolean =
         prefs.drawerSwipeIndicator && prefs.dockEnabled &&
-            GestureDefaults.swipeUpOpensDrawer(prefs.gestureBindings)
+            GestureSurface.DOCK.swipeUpOpensDrawer(prefs)
 
     // It hides and comes back with the dock (auto-close, the dock toggle),
     // keeping its strip as the dock keeps its margins.
@@ -4447,7 +4508,7 @@ class LauncherActivity :
             this,
             viewModel,
             getString(if (down) R.string.set_swipe_down_action else R.string.set_swipe_up_action),
-            actions
+            com.supernova.launcher.ui.ActionPickerSheet.Choices(actions)
         ) { pick ->
             fun save(target: String?, label: String?) {
                 viewModel.setSwipeAction(item.id, target, label, down)

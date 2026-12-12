@@ -52,6 +52,7 @@ import com.supernova.launcher.databinding.SheetIconShapeBinding
 import com.supernova.launcher.gesture.GestureAction
 import com.supernova.launcher.gesture.GestureBinding
 import com.supernova.launcher.gesture.GestureDefaults
+import com.supernova.launcher.gesture.GestureSurface
 import com.supernova.launcher.gesture.HomeButtonAction
 import com.supernova.launcher.notification.SupernovaNotificationListener
 import com.supernova.launcher.ui.Animations
@@ -586,13 +587,18 @@ class SettingsActivity : AppCompatActivity() {
                 }
             },
             showAutoBackups = ::showAutoBackups,
-            editGesture = { gesture ->
-                showActionPicker(getString(EnumLabels.of(gesture)), GestureDefaults.pickerActions) {
-                    viewModel.setGestureBinding(gesture, it)
+            editGesture = { surface, gesture ->
+                val useDefault: (() -> Unit)? = if (surface == GestureSurface.HOME) null else {
+                    { viewModel.setGestureBinding(surface, gesture, null) }
+                }
+                showActionPicker(getString(EnumLabels.of(gesture)), GestureDefaults.pickerActions, useDefault) {
+                    viewModel.setGestureBinding(surface, gesture, it)
                 }
             },
             editHomeButton = {
-                showActionPicker(getString(R.string.home_button_action), HomeButtonAction.choices, ::saveHomeButton)
+                showActionPicker(
+                    getString(R.string.home_button_action), HomeButtonAction.choices, save = ::saveHomeButton
+                )
             },
             pickLockMethod = ::showLockMethodPicker,
             editHiddenApps = ::showHiddenAppsPicker,
@@ -939,7 +945,9 @@ class SettingsActivity : AppCompatActivity() {
     private val subPageParents = mapOf(
         R.string.desktop_search_bar to R.string.settings_section_home,
         R.string.drawer_search_bar to R.string.settings_section_drawer,
-        R.string.drawer_groups to R.string.settings_section_drawer
+        R.string.drawer_groups to R.string.settings_section_drawer,
+        R.string.dock_gestures to R.string.gestures,
+        R.string.drawer_gestures to R.string.gestures
     )
 
     // The Drawer groups page is the pane's, not the list's. A search from
@@ -1555,8 +1563,14 @@ class SettingsActivity : AppCompatActivity() {
 
     // The action picker: the launcher's actions, any app (hidden ones
     // too) or one of its shortcuts, or an app's shortcut screen.
-    private fun showActionPicker(title: String, actions: List<GestureAction>, save: (GestureBinding) -> Unit) {
-        com.supernova.launcher.ui.ActionPickerSheet.show(this, viewModel, title, actions) { pick ->
+    private fun showActionPicker(
+        title: String,
+        actions: List<GestureAction>,
+        onUseDefault: (() -> Unit)? = null,
+        save: (GestureBinding) -> Unit
+    ) {
+        val choices = com.supernova.launcher.ui.ActionPickerSheet.Choices(actions, onUseDefault)
+        com.supernova.launcher.ui.ActionPickerSheet.show(this, viewModel, title, choices) { pick ->
             val binding = when (pick) {
                 com.supernova.launcher.ui.ActionPick.None -> GestureBinding(GestureAction.NONE)
                 is com.supernova.launcher.ui.ActionPick.Action -> GestureBinding(pick.action)

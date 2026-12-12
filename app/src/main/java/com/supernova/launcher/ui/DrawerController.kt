@@ -29,6 +29,7 @@ import com.supernova.launcher.data.PausedApps
 import com.supernova.launcher.runLogged
 import com.supernova.launcher.search.AppSearchProvider
 import com.supernova.launcher.databinding.ActivityLauncherBinding
+import com.supernova.launcher.gesture.Gesture
 import com.supernova.launcher.ui.theme.Styles
 import com.supernova.launcher.ui.theme.SurfaceId
 import kotlin.math.abs
@@ -1252,6 +1253,45 @@ class DrawerController(
     val isVisible: Boolean
         get() = binding.drawerSheet.visibility == View.VISIBLE &&
             behavior.state != BottomSheetBehavior.STATE_HIDDEN
+
+    internal fun gestureStartsInContent(event: MotionEvent): Boolean {
+        if (!isExpanded || isClosing || searchingExternally) return false
+        val content = if (binding.drawerPager.isShown) binding.drawerPager else binding.drawerRecycler
+        fun hits(view: View) = view.isShown && view.screenRect().contains(event.rawX.toInt(), event.rawY.toInt())
+        return hits(content) && !hits(binding.drawerFastScroller) && !hits(binding.drawerSearchRow) &&
+            !hits(binding.drawerTabs)
+    }
+
+    internal fun gestureStartsOnItem(x: Float, y: Float): Boolean {
+        val pager = binding.drawerPager
+        val recycler = if (pager.isShown) {
+            (pager.getChildAt(0) as? RecyclerView)?.findViewHolderForAdapterPosition(pager.currentItem)
+                ?.itemView as? RecyclerView ?: return true
+        } else {
+            binding.drawerRecycler
+        }
+        val rect = recycler.screenRect()
+        return recycler.findChildViewUnder(x - rect.left, y - rect.top) != null
+    }
+
+    internal fun scrollOwnsGesture(gesture: Gesture): Boolean = when (gesture) {
+        Gesture.SWIPE_UP -> binding.drawerRecycler.isShown && binding.drawerRecycler.canScrollVertically(1)
+        Gesture.SWIPE_DOWN -> binding.drawerRecycler.isShown && binding.drawerRecycler.canScrollVertically(-1)
+        Gesture.SWIPE_LEFT -> canPageHorizontally(1)
+        Gesture.SWIPE_RIGHT -> canPageHorizontally(-1)
+        else -> false
+    }
+
+    private fun canPageHorizontally(direction: Int): Boolean =
+        if (binding.drawerPager.isShown) binding.drawerPager.canScrollHorizontally(direction)
+        else tabSwipeable() && adjacentTab(direction) != null
+
+    internal fun isGestureScrollActive(): Boolean {
+        val list = binding.drawerRecycler
+        val listDragging = list.isShown && list.scrollState == RecyclerView.SCROLL_STATE_DRAGGING
+        return behavior.state == BottomSheetBehavior.STATE_DRAGGING || tabSwipe?.isDragging == true || listDragging ||
+            (binding.drawerPager.isShown && binding.drawerPager.scrollState == RecyclerView.SCROLL_STATE_DRAGGING)
+    }
 
     // forSearch: opened to type in (the home bar), keyboard setting or not.
     fun open(forSearch: Boolean = false) {

@@ -431,6 +431,12 @@
     <string name="back">Back</string>
 
     <string name="gesture_swipe_up">Swipe up</string>
+    <string name="dock_gestures">Dock gestures</string>
+    <string name="dock_gestures_summary">Use home screen actions or choose actions for the dock</string>
+    <string name="drawer_gestures">App drawer gestures</string>
+    <string name="drawer_gestures_summary">Single-finger swipes work at the ends of lists, pages, and tabs</string>
+    <string name="gesture_use_default">Use default</string>
+    <string name="gesture_same_as_home">Same as home screen (%1$s)</string>
     <string name="gesture_swipe_down">Swipe down</string>
     <string name="gesture_double_tap">Double tap</string>
     <string name="gesture_pinch_in">Pinch in</string>
@@ -955,6 +961,7 @@
          settings and pages what their own texts call them. -->
     <string name="needs_drawer_search_bar">Needs the drawer search bar, in App drawer</string>
     <string name="needs_swipe_up_drawer">Needs Swipe up set to open the app drawer, in Gestures</string>
+    <string name="needs_dock_swipe_up_drawer">Needs the dock’s Swipe up set to open the app drawer</string>
     <string name="needs_dock">Needs the dock, in Dock</string>
     <string name="needs_badges">Needs notification badges, in Icons &amp; labels</string>
     <string name="needs_two_line_labels">Single-line labels are on, in Home screen</string>
