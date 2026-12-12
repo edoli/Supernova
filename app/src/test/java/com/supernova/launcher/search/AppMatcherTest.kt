@@ -1,5 +1,6 @@
 package com.supernova.launcher.search
 
+import com.supernova.launcher.data.LaunchableApp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -75,6 +76,34 @@ class AppMatcherTest {
     fun caseAndWhitespaceDoNotMatter() {
         assertTrue(AppMatcher.matches("Play Store", "  PLA "))
         assertNull(AppMatcher.match("Play Store", "   "))
+    }
+
+    @Test
+    fun englishTitlesFindLocalizedAppsWithoutHighlightingTheDisplayedName() {
+        val gallery = LaunchableApp("gallery", "Main", "갤러리", englishTitle = "Gallery")
+        val smartThings = LaunchableApp("smartthings", "Main", "스마트싱스", englishTitle = "SmartThings")
+        val apps = listOf(gallery, smartThings)
+        val provider = AppSearchProvider(apps = { apps })
+
+        for ((query, app) in mapOf("gallery" to gallery, "smart things" to smartThings)) {
+            assertEquals(listOf(SearchResult.App(app)), provider.search(query))
+            assertEquals(listOf(app), filterApps(apps, query) { it })
+        }
+        assertEquals(listOf(SearchResult.App(gallery, listOf(0 until 2))), provider.search("갤러"))
+    }
+
+    @Test
+    fun displayedNameWinsWhenTheEnglishTitleMatchesJustAsWell() {
+        val local = LaunchableApp("gallery", "Main", "갤러리", englishTitle = "Gallery")
+        val literal = LaunchableApp("other", "Main", "Gallery")
+        val provider = AppSearchProvider(
+            apps = { listOf(local, literal) },
+            launchCounts = { mapOf(AppSearchProvider.countKey(local) to 100) }
+        )
+        assertEquals(
+            listOf(SearchResult.App(literal, listOf(0 until 7)), SearchResult.App(local)),
+            provider.search("gallery")
+        )
     }
 
     @Test

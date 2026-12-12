@@ -1,5 +1,7 @@
 package com.supernova.launcher.search
 
+import com.supernova.launcher.data.LaunchableApp
+
 // Label matching shared by the drawer filter, the search window and card
 // search. It accepts substrings, Hangul initials and keystrokes, runs across
 // word starts ("ym" finds YouTube Music), and one typo. Tiers rank the results
@@ -29,11 +31,7 @@ object AppMatcher {
     // app): an item ranks by its best-matching name.
     fun <T> filterAny(items: List<T>, query: String, labels: (T) -> List<String>): List<T> {
         val matcher = Query(query)
-        val found = items.mapNotNull { item ->
-            labels(item).mapNotNull { matcher.match(it)?.tier }.minOrNull()?.let { item to it }
-        }
-        val exact = found.filter { it.second < TIER_TYPO }
-        return (exact.ifEmpty { found }).map { it.first }
+        return filterByTier(items) { item -> labels(item).mapNotNull { matcher.match(it)?.tier }.minOrNull() }
     }
 
     fun match(label: String, query: String): Match? = Query(query).match(label)
@@ -41,7 +39,34 @@ object AppMatcher {
     internal class Query(query: String) {
         private val text = HangulSearch.composeQuery(query.trim())
         private val literal = text.lowercase()
+        private val compactLiteral = literal.filterNot(Char::isWhitespace)
         private val hangul = HangulSearch.Query(text)
+
+        fun matchApp(app: LaunchableApp): Match? {
+            val labelMatch = match(app.label)
+            val title = app.englishTitle
+            if (compactLiteral.isEmpty() || title.isNullOrBlank() || labelMatch?.tier == TIER_PREFIX) {
+                return labelMatch
+            }
+            val englishMatch = if (title == app.label) labelMatch else match(title)
+            val tier = englishMatch?.tier?.takeIf { it <= TIER_SUBSTRING }
+                ?: compactEnglishTier(title) ?: englishMatch?.tier
+            // English title ranges are not offsets into the displayed label.
+            return if (tier != null && (labelMatch == null || tier < labelMatch.tier)) {
+                Match(tier, emptyList())
+            } else {
+                labelMatch
+            }
+        }
+
+        private fun compactEnglishTier(title: String): Int? {
+            val compactTitle = title.lowercase().filterNot(Char::isWhitespace)
+            return when {
+                compactTitle.startsWith(compactLiteral) -> TIER_PREFIX
+                compactLiteral in compactTitle -> TIER_SUBSTRING
+                else -> null
+            }
+        }
 
         fun match(label: String): Match? {
             if (literal.isEmpty()) return null
@@ -153,4 +178,15 @@ object AppMatcher {
     }
 
     private const val TYPO_MIN_CHARS = 3
+}
+
+internal fun <T> filterApps(items: List<T>, query: String, app: (T) -> LaunchableApp): List<T> {
+    val matcher = AppMatcher.Query(query)
+    return filterByTier(items) { matcher.matchApp(app(it))?.tier }
+}
+
+private fun <T> filterByTier(items: List<T>, tier: (T) -> Int?): List<T> {
+    val found = items.mapNotNull { item -> tier(item)?.let { item to it } }
+    val exact = found.filter { it.second < AppMatcher.TIER_TYPO }
+    return (exact.ifEmpty { found }).map { it.first }
 }

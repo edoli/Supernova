@@ -797,7 +797,8 @@ data class LaunchableApp(
     // In a work profile: the drawer's Work tab. A clone profile's apps
     // (dual apps) are not work apps and stay on the personal list.
     val work: Boolean = false,
-    val updateTime: Long = 0L
+    val updateTime: Long = 0L,
+    val englishTitle: String? = null
 )
 
 data class PrivateSpace(

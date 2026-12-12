@@ -342,7 +342,7 @@ class AppDrawerAdapter(
             }
         } else {
             // Search shows apps only; folder contents are reachable by name.
-            displayItems.addAll(com.supernova.launcher.search.AppMatcher.filter(allEntries, query) { it.lowerLabel })
+            displayItems.addAll(com.supernova.launcher.search.filterApps(allEntries, query) { it.app })
         }
         if (query.isBlank() && headerView != null && displayItems.isNotEmpty()) {
             displayItems.add(0, HeaderItem)

@@ -17,12 +17,13 @@ class AppSearchProvider(
         val matcher = AppMatcher.Query(query)
         val counts = launchCounts()
         return apps()
-            .mapNotNull { app -> matcher.match(app.label)?.let { app to it } }
+            .mapNotNull { app -> matcher.matchApp(app)?.let { app to it } }
             // How well the name matches comes first, so a typo-tolerant hit
             // never outranks a real prefix however often it is launched.
             .sortedWith(
                 // A typo stands level with a run here, as it always has.
                 compareBy<Pair<LaunchableApp, AppMatcher.Match>> { it.second.tier.coerceAtMost(AppMatcher.TIER_LOOSE) }
+                    .thenBy { it.second.ranges.isEmpty() }
                     .thenByDescending { counts[countKey(it.first)] ?: 0 }
                     .then(com.supernova.launcher.data.LabelOrder.by { it.first.label })
             )

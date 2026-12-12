@@ -7,6 +7,7 @@ import android.content.IntentSender
 import android.content.pm.LauncherActivityInfo
 import android.content.pm.LauncherApps
 import android.content.pm.LauncherUserInfo
+import android.content.res.Configuration
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.net.Uri
@@ -19,6 +20,7 @@ import android.provider.Settings
 import android.util.LruCache
 import androidx.core.graphics.drawable.toDrawable
 import com.supernova.launcher.runLogged
+import java.util.Locale
 
 sealed interface AppChange {
     val refreshPackageUpdateTimes: Boolean get() = true
@@ -105,6 +107,7 @@ class AppCatalog(
         val updateTimes = packageUpdateTimes.snapshot()
         val privateUser = privateSpaceUser()
         val self = android.os.Process.myUserHandle()
+        val englishConfig = Configuration().apply { setLocale(Locale.ENGLISH) }
         val apps = launcherApps.profiles.flatMap { user ->
             val serial = serialFor(user)
             val isPrivate = user == privateUser
@@ -114,7 +117,10 @@ class AppCatalog(
             launcherApps.getActivityList(null, user).map { info ->
                 val component = info.componentName
                 infoCache["$serial/${component.packageName}/${component.className}"] = info
-                info.launchableApp(serial, isPrivate, isWork, updateTimes[component.packageName] ?: 0L)
+                info.launchableApp(
+                    serial, isPrivate, isWork, updateTimes[component.packageName] ?: 0L,
+                    englishTitle = info.englishTitle(context, englishConfig)
+                )
             }
         }.let { apps -> LabelOrder.sorted(OwnSettings.addedTo(apps, OwnSettings.app(context, ownSerial))) { it.label } }
         activityInfoByKey = infoCache
@@ -956,11 +962,38 @@ class AppCatalog(
     }
 }
 
+private fun LauncherActivityInfo.englishTitle(context: Context, config: Configuration): String? =
+    runCatching {
+        val pm = context.packageManager
+        val activity = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            activityInfo
+        } else {
+            // The legacy PackageManager lookup only sees our own profile.
+            if (user != android.os.Process.myUserHandle()) return@runCatching null
+            pm.getActivityInfo(componentName, 0)
+        }
+        activity.nonLocalizedLabel?.let { return@runCatching it }
+        val app = applicationInfo
+        val labelId = activity.labelRes.takeIf { it != 0 } ?: run {
+            app.nonLocalizedLabel?.let { return@runCatching it }
+            app.labelRes
+        }
+        if (labelId == 0) return@runCatching null
+        val resources = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            pm.getResourcesForApplication(app, config)
+        } else {
+            context.createPackageContext(componentName.packageName, 0)
+                .createConfigurationContext(config).resources
+        }
+        resources.getText(labelId)
+    }.getOrNull()?.toString()?.trim()?.takeIf { it.isNotEmpty() }
+
 private fun LauncherActivityInfo.launchableApp(
     userSerial: Long,
     privateSpace: Boolean = false,
     work: Boolean = false,
-    updateTime: Long = 0L
+    updateTime: Long = 0L,
+    englishTitle: String? = null
 ) = LaunchableApp(
     packageName = componentName.packageName,
     className = componentName.className,
@@ -969,5 +1002,6 @@ private fun LauncherActivityInfo.launchableApp(
     installTime = firstInstallTime,
     privateSpace = privateSpace,
     work = work,
-    updateTime = updateTime
+    updateTime = updateTime,
+    englishTitle = englishTitle
 )
