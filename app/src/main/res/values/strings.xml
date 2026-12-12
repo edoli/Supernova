@@ -935,6 +935,11 @@
     <string name="search_app_tab_frequent">Frequent</string>
     <string name="search_app_tab_recent">Recent</string>
     <string name="search_app_tab_new_and_updated">New / Updated</string>
+    <string name="widget_frequent_apps">Frequent Apps</string>
+    <string name="widget_recent_apps">Recently Opened Apps</string>
+    <string name="widget_new_updated_apps">New &amp; Updated Apps</string>
+    <string name="widget_no_used_apps">Apps you open in Supernova will appear here.</string>
+    <string name="widget_no_new_apps">No new or updated apps yet.</string>
     <string name="search_app_activity_empty">No apps in this tab yet</string>
     <string name="search_bar_chips">Buttons</string>
     <string name="search_bar_chip_voice">Voice search</string>

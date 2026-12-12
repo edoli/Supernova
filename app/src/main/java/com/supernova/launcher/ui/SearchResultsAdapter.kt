@@ -79,7 +79,7 @@ class SearchResultsAdapter(
         data class Result(val result: SearchResult) : Row
         data class Header(@StringRes val title: Int) : Row
         data class ActivityApps(val apps: List<LaunchableApp>) : Row
-        data class ActivityTabs(val selected: SearchAppActivityTab) : Row
+        data class ActivityTabs(val selected: AppActivityCategory) : Row
         data class Shortcuts(val pills: List<SuggestedShortcuts.Pill>) : Row
         object Divider : Row
         // Tiles; each app carries the matched ranges to embolden (none in
@@ -129,7 +129,7 @@ class SearchResultsAdapter(
     // Grid columns for the app tiles; the controller derives it from the
     // drawer's column setting.
     var columns: Int = 4
-    internal var onAppTabSelected: (SearchAppActivityTab) -> Unit = {}
+    internal var onAppTabSelected: (AppActivityCategory) -> Unit = {}
     // The drawer's grid tile when its Rows are set: the app tiles take its
     // row height and fit. Null keeps them at their own height.
     var tileLook: AppDrawerAdapter.TileLook? = null
@@ -246,7 +246,7 @@ class SearchResultsAdapter(
         allApps: List<LaunchableApp>,
         folders: List<SearchResult.Folder> = emptyList(),
         recents: List<String> = emptyList(),
-        appTab: SearchAppActivityTab? = null
+        appTab: AppActivityCategory? = null
     ) {
         this.prefs = prefs
         rows.clear()

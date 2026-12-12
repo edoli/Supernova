@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:initialLayout="@layout/widget_app_activity"
+    android:minWidth="230dp"
+    android:minHeight="110dp"
+    android:minResizeWidth="132dp"
+    android:minResizeHeight="104dp"
+    android:previewImage="@drawable/app_activity_widget_preview"
+    android:resizeMode="horizontal|vertical"
+    android:targetCellWidth="4"
+    android:targetCellHeight="2"
+    android:updatePeriodMillis="0"
+    android:widgetCategory="home_screen" />

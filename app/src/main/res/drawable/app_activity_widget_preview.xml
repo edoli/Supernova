@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="160dp"
+    android:height="80dp"
+    android:viewportWidth="160"
+    android:viewportHeight="80">
+    <path
+        android:fillColor="@color/surface"
+        android:pathData="M16,1H144Q159,1 159,16V64Q159,79 144,79H16Q1,79 1,64V16Q1,1 16,1Z"
+        android:strokeColor="@color/settingsDivider"
+        android:strokeWidth="1" />
+    <path
+        android:fillColor="@color/textSecondary"
+        android:pathData="M17,16H79A3,3 0,0 1,79 22H17A3,3 0,0 1,17 16Z" />
+    <path
+        android:fillColor="@color/accent"
+        android:pathData="M18,33H31Q37,33 37,39V52Q37,58 31,58H18Q12,58 12,52V39Q12,33 18,33Z" />
+    <path
+        android:fillColor="@color/accentIndigo"
+        android:pathData="M55,33H68Q74,33 74,39V52Q74,58 68,58H55Q49,58 49,52V39Q49,33 55,33Z" />
+    <path
+        android:fillColor="@color/accentTeal"
+        android:pathData="M92,33H105Q111,33 111,39V52Q111,58 105,58H92Q86,58 86,52V39Q86,33 92,33Z" />
+    <path
+        android:fillColor="@color/accentPink"
+        android:pathData="M129,33H142Q148,33 148,39V52Q148,58 142,58H129Q123,58 123,52V39Q123,33 129,33Z" />
+    <path
+        android:fillColor="@color/textSecondary"
+        android:pathData="M15,64H34V66H15ZM52,64H71V66H52ZM89,64H108V66H89ZM126,64H145V66H126Z" />
+</vector>

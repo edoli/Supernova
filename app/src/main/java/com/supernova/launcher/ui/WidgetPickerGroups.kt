@@ -168,6 +168,19 @@ object WidgetPickerGroups {
             .sortedWith(com.supernova.launcher.data.LabelOrder.by { it.label })
     }
 
+    // Put Supernova's app widget providers and launcher actions in one row.
+    internal fun withLauncher(launcher: WidgetPickerGroup, groups: List<WidgetPickerGroup>): List<WidgetPickerGroup> {
+        val installed = groups.firstOrNull { it.key == launcher.key } ?: return listOf(launcher) + groups
+        val combined = WidgetPickerGroup(
+            launcher.key, launcher.label, launcher.icon,
+            installed.widgetCount, launcher.shortcutCount + installed.shortcutCount
+        ) {
+            val apps = installed.load()
+            WidgetPickerContents(apps.widgets, launcher.load().shortcuts + apps.shortcuts)
+        }
+        return listOf(combined) + groups.filterNot { it.key == launcher.key }
+    }
+
     private fun shortcutEntries(
         pm: android.content.pm.PackageManager,
         appLabel: String,

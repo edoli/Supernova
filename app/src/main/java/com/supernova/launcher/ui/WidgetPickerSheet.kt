@@ -97,9 +97,10 @@ object WidgetPickerSheet {
             else withContext(Dispatchers.Default) { WidgetPickerGroups.launcherGroup(activity, icons) }
             own?.let { adapter.submit(listOf(it), expandAll = false) }
             val groups = withContext(Dispatchers.Default) {
-                listOfNotNull(own) + WidgetPickerGroups.build(
+                val apps = WidgetPickerGroups.build(
                     activity, cellWidthPx, cellHeightPx, cols, rows, filterPackage, filter, icons
                 )
+                if (own == null) apps else WidgetPickerGroups.withLauncher(own, apps)
             }
             if (groups.isEmpty()) {
                 binding.widgetPickerEmpty.visibility = View.VISIBLE

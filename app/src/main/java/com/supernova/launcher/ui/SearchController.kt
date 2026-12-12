@@ -172,7 +172,7 @@ class SearchController(
     // The empty window's Recent searches, newest first; read when the
     // window opens (the store is read off the main thread).
     private var recentQueries: List<String> = emptyList()
-    private var appActivityTab = SearchAppActivityTab.RECENT
+    private var appActivityTab = AppActivityCategory.RECENT
 
     // Not while the keyboard is in private mode: nothing typed is kept then.
     private fun rememberQuery(query: String) {

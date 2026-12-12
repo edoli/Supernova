@@ -2,6 +2,8 @@ package com.supernova.launcher.data
 
 import android.content.Context
 import com.supernova.launcher.runLogged
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -15,19 +17,20 @@ class AppListCache(context: Context) {
     private val json = Json { ignoreUnknownKeys = true }
     private val serializer = ListSerializer(LaunchableApp.serializer())
 
-    @Volatile
-    private var saved: List<LaunchableApp>? = null
+    private val latest = MutableStateFlow<List<LaunchableApp>?>(null)
+    internal val snapshots = latest.asStateFlow()
 
-    fun load(): List<LaunchableApp> = runLogged("read app list") {
-        if (!file.exists()) return@runLogged emptyList()
-        json.decodeFromString(serializer, file.readText()).also { saved = it }
-    }.getOrDefault(emptyList())
+    @Synchronized
+    fun load(): List<LaunchableApp> = latest.value ?: runLogged("read app list") {
+        if (file.exists()) json.decodeFromString(serializer, file.readText()) else emptyList()
+    }.getOrDefault(emptyList()).also { latest.value = it }
 
     // Off the main thread; skipped when nothing changed since the last save.
+    @Synchronized
     fun save(apps: List<LaunchableApp>) {
         val kept = apps.filterNot { it.privateSpace }
-        if (kept == saved) return
-        saved = kept
+        if (kept == latest.value) return
+        latest.value = kept
         runLogged("save app list") {
             val partial = File(file.parentFile, "${file.name}.part")
             partial.writeText(json.encodeToString(serializer, kept))

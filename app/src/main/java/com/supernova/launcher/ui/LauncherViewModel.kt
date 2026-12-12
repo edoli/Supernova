@@ -13,6 +13,7 @@ import com.supernova.launcher.AppGraph
 import com.supernova.launcher.R
 import com.supernova.launcher.data.AppCatalog
 import com.supernova.launcher.data.AppItemEdits
+import com.supernova.launcher.data.AppListCache
 import com.supernova.launcher.data.AppChange
 import com.supernova.launcher.data.AppOverride
 import com.supernova.launcher.data.ContainerType
@@ -44,6 +45,9 @@ import com.supernova.launcher.data.PrefSpec
 import com.supernova.launcher.data.PrivateSpace
 import com.supernova.launcher.data.TabFolders
 import com.supernova.launcher.data.WorkspaceGeometry
+import com.supernova.launcher.data.activityKey
+import com.supernova.launcher.data.isVisibleOutsidePrivateSpace
+import com.supernova.launcher.data.withLabelOverride
 import com.supernova.launcher.data.imports.BackupFiles
 import com.supernova.launcher.data.imports.LayoutConverter
 import com.supernova.launcher.data.imports.PickedBackup
@@ -77,7 +81,8 @@ class LauncherViewModel(
     application: Application,
     private val repository: LauncherRepository,
     private val preferences: LauncherPreferences,
-    private val catalog: AppCatalog
+    private val catalog: AppCatalog,
+    private val appListCache: AppListCache
 ) : AndroidViewModel(application) {
 
     // Each activity keeps its own view model, but all of them share the
@@ -86,16 +91,15 @@ class LauncherViewModel(
     class Factory(private val graph: AppGraph) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T =
-            LauncherViewModel(graph.application, graph.repository, graph.preferences, graph.catalog) as T
+            LauncherViewModel(
+                graph.application, graph.repository, graph.preferences, graph.catalog, graph.appListCache
+            ) as T
     }
 
     private val appsFlow = MutableStateFlow(emptyList<LaunchableApp>())
     private val privateSpaceFlow = MutableStateFlow<PrivateSpace?>(null)
     private val pausedAppsFlow = MutableStateFlow(PausedApps())
     private val currentPageFlow = MutableStateFlow(0)
-    // Above init: the startup scan reads it from a background thread that can
-    // get there before the constructor reaches a later line.
-    private val appListCache by lazy { com.supernova.launcher.data.AppListCache(getApplication()) }
     // Launch counts for most-used sort; device-local, collected eagerly.
     private var launchCounts: Map<String, Int> = emptyMap()
     private var recentLaunches: List<String> = emptyList()
@@ -1174,7 +1178,7 @@ class LauncherViewModel(
 
     // Drawer visibility is per launchable activity, not per package: some apps
     // ship several entries and users hide them individually.
-    fun hiddenKey(app: LaunchableApp): String = "${app.userSerial}/${app.packageName}/${app.className}"
+    fun hiddenKey(app: LaunchableApp): String = app.activityKey()
 
     // Every list but the private space's own tab and search leaves its apps
     // out: they can't go home, into folders or onto gestures, which would
@@ -1193,7 +1197,7 @@ class LauncherViewModel(
             java.util.Locale.getDefault()
         )
         visibleAppsMemo?.takeIf { it.matches(inputs) }?.let { return it.value.first }
-        val apps = sortedApps(withOverrides(current.apps.filterNot { it.privateSpace || hiddenKey(it) in hidden }))
+        val apps = sortedApps(withOverrides(current.apps.filter { it.isVisibleOutsidePrivateSpace(hidden) }))
         visibleAppsMemo = Memo(inputs, apps to apps.map(::hiddenKey))
         return apps
     }
@@ -1233,13 +1237,7 @@ class LauncherViewModel(
 
     private fun withOverrides(apps: List<LaunchableApp>): List<LaunchableApp> {
         val overrides = state.value.model.appOverrides
-        return apps.map { app ->
-            val override = overrides[hiddenKey(app)] ?: return@map app
-            app.copy(
-                label = override.customLabel ?: app.label,
-                hideLabel = override.hideLabel
-            )
-        }
+        return apps.map { it.withLabelOverride(overrides[it.activityKey()]) }
     }
 
     // What a placed item shows: a shortcut's own edit, or an app copy's own
@@ -1355,14 +1353,8 @@ class LauncherViewModel(
     // in.
     fun recentApps(limit: Int): List<LaunchableApp> = DrawerOrder.recentRow(visibleApps(), usage(), limit)
 
-    internal fun searchAppActivity(tab: SearchAppActivityTab, limit: Int): List<LaunchableApp> {
-        val apps = visibleApps()
-        return when (tab) {
-            SearchAppActivityTab.FREQUENT -> DrawerOrder.mostUsedRow(apps, usage(), limit)
-            SearchAppActivityTab.RECENT -> DrawerOrder.recentlyOpened(apps, usage(), limit)
-            SearchAppActivityTab.NEW_AND_UPDATED -> DrawerOrder.newlyInstalledOrUpdated(apps, limit)
-        }
-    }
+    internal fun searchAppActivity(tab: AppActivityCategory, limit: Int): List<LaunchableApp> =
+        DrawerOrder.activityApps(tab, visibleApps(), usage(), limit)
 
     fun noteLaunch(app: LaunchableApp) = persist { preferences.recordLaunch(hiddenKey(app)) }
 

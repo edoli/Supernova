@@ -1,7 +1,15 @@
 package com.supernova.launcher.ui
 
+import androidx.annotation.StringRes
+import com.supernova.launcher.R
 import com.supernova.launcher.data.LabelOrder
 import com.supernova.launcher.data.LaunchableApp
+
+internal enum class AppActivityCategory(@StringRes val title: Int) {
+    FREQUENT(R.string.search_app_tab_frequent),
+    RECENT(R.string.search_app_tab_recent),
+    NEW_AND_UPDATED(R.string.search_app_tab_new_and_updated)
+}
 
 // What the drawer knows about how its apps get used: launch counts and the
 // recently opened apps (newest first), both by app key.
@@ -32,6 +40,17 @@ object DrawerOrder {
     // stand in.
     fun recentRow(apps: List<LaunchableApp>, usage: AppUsage, limit: Int): List<LaunchableApp> =
         recentlyOpened(apps, usage, limit).ifEmpty { mostUsedRow(apps, usage, limit) }
+
+    internal fun activityApps(
+        category: AppActivityCategory,
+        apps: List<LaunchableApp>,
+        usage: AppUsage,
+        limit: Int
+    ): List<LaunchableApp> = when (category) {
+        AppActivityCategory.FREQUENT -> mostUsedRow(apps, usage, limit)
+        AppActivityCategory.RECENT -> recentlyOpened(apps, usage, limit)
+        AppActivityCategory.NEW_AND_UPDATED -> newlyInstalledOrUpdated(apps, limit)
+    }
 
     internal fun recentlyOpened(apps: List<LaunchableApp>, usage: AppUsage, limit: Int): List<LaunchableApp> {
         if (usage.recent.isEmpty()) return emptyList()

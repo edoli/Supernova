@@ -3,9 +3,11 @@ package com.supernova.launcher
 import android.app.Application
 import android.content.Context
 import com.supernova.launcher.data.AppCatalog
+import com.supernova.launcher.data.AppListCache
 import com.supernova.launcher.data.IconPackRepository
 import com.supernova.launcher.data.LauncherPreferences
 import com.supernova.launcher.data.LauncherRepository
+import com.supernova.launcher.widget.AppActivityWidgets
 
 // The app's one instance of each service, built on first use and held by
 // SupernovaApp for the life of the process. The launcher, Settings and the
@@ -14,14 +16,15 @@ import com.supernova.launcher.data.LauncherRepository
 // repository, one preferences reader. Before this, opening Settings over the
 // launcher built a second catalog and rendered every icon again into it.
 //
-// Construction only. Nothing in here does work, and nothing reads it but the
-// activities and the view model factory: views, adapters and controllers take
-// what they need through their constructors.
+// Construction only: views, adapters and controllers take what they need
+// through their constructors.
 class AppGraph(val application: Application) {
     val preferences: LauncherPreferences by lazy { LauncherPreferences(application) }
     val repository: LauncherRepository by lazy { LauncherRepository(application) }
     val iconPacks: IconPackRepository by lazy { IconPackRepository(application) }
     val catalog: AppCatalog by lazy { AppCatalog(application, iconPacks) }
+    val appListCache: AppListCache by lazy { AppListCache(application) }
+    internal val activityWidgets: AppActivityWidgets by lazy { AppActivityWidgets(this) }
 }
 
 val Context.appGraph: AppGraph

@@ -213,6 +213,44 @@
             android:icon="@mipmap/ic_launcher_settings"
             android:label="@string/settings_launcher_label" />
 
+        <activity
+            android:name=".widget.WidgetAppLaunchActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <receiver
+            android:name=".widget.FrequentAppsWidget"
+            android:exported="false"
+            android:label="@string/widget_frequent_apps">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/app_activity_widget" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.RecentAppsWidget"
+            android:exported="false"
+            android:label="@string/widget_recent_apps">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/app_activity_widget" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.NewAndUpdatedAppsWidget"
+            android:exported="false"
+            android:label="@string/widget_new_updated_apps">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/app_activity_widget" />
+        </receiver>
+
         <!-- Android restoring the launcher's data (a new-phone transfer, a
              cloud backup) also restores its widgets under fresh ids, and
              sends the host the map from the old ones. Only the system can
