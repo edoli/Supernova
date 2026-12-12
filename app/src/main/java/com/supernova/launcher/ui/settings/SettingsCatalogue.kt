@@ -1264,10 +1264,24 @@ object SettingsCatalogue {
                     subtitle = R.string.search_recent_searches_summary
                 ),
                 SettingItem.Toggle(
-                    R.string.search_recent_apps,
+                    R.string.search_app_activity,
                     get = { it.searchRecentApps },
                     set = { viewModel.set(Pref.searchRecentApps, it) }
-                ),
+                ).searchableBy(R.string.search_recent_apps),
+                SettingItem.Slider(
+                    R.string.search_app_activity_rows,
+                    min = Pref.SEARCH_APP_ACTIVITY_ROWS.first,
+                    max = Pref.SEARCH_APP_ACTIVITY_ROWS.last,
+                    get = { it.searchAppActivityRows },
+                    set = { viewModel.set(Pref.searchAppActivityRows, it) },
+                    display = Int::toString
+                ).hiddenWhen { needsOn(R.string.search_app_activity, !it.searchRecentApps) }.nested(),
+                SettingItem.Toggle(
+                    R.string.search_app_activity_tabs,
+                    get = { it.searchAppActivityTabs },
+                    set = { viewModel.set(Pref.searchAppActivityTabs, it) },
+                    subtitle = R.string.search_app_activity_tabs_summary
+                ).hiddenWhen { needsOn(R.string.search_app_activity, !it.searchRecentApps) }.nested(),
                 SettingItem.Toggle(
                     R.string.search_contact_cards,
                     get = { it.searchContactCards },

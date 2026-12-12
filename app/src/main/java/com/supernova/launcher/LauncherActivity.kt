@@ -2198,7 +2198,10 @@ class LauncherActivity :
                             last.prefs.drawerGroups != state.prefs.drawerGroups
                         val searchAppsChanged = last.apps !== state.apps || last.pausedApps != state.pausedApps ||
                             last.model.appOverrides != state.model.appOverrides
-                        if (searchOptionsChanged || searchAppsChanged) search.refresh()
+                        val searchAppActivityChanged = last.prefs.searchRecentApps != state.prefs.searchRecentApps ||
+                            last.prefs.searchAppActivityRows != state.prefs.searchAppActivityRows ||
+                            last.prefs.searchAppActivityTabs != state.prefs.searchAppActivityTabs
+                        if (searchOptionsChanged || searchAppsChanged || searchAppActivityChanged) search.refresh()
                     }
                     // And in an open folder, which draws its icons only once.
                     if (last != null && last.pausedApps != state.pausedApps) activeFolderAdapter?.refreshIcons()

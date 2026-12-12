@@ -15,7 +15,8 @@ import android.os.UserHandle
 class AppChanges(
     context: Context,
     private val launcherApps: LauncherApps,
-    private val serialFor: (UserHandle) -> Long
+    private val serialFor: (UserHandle) -> Long,
+    private val invalidatePackageUpdateTimes: () -> Unit
 ) {
     private var callback: LauncherApps.Callback? = null
     private val listeners = java.util.concurrent.CopyOnWriteArraySet<(AppChange) -> Unit>()
@@ -41,11 +42,13 @@ class AppChanges(
             }
 
             override fun onPackagesAvailable(packageNames: Array<out String>, user: UserHandle, replacing: Boolean) {
-                dispatch(AppChange.Updated(serialFor(user), packageNames.toList()))
+                dispatch(
+                    AppChange.Updated(serialFor(user), packageNames.toList(), refreshPackageUpdateTimes = replacing)
+                )
             }
 
             override fun onPackagesUnavailable(packageNames: Array<out String>, user: UserHandle, replacing: Boolean) {
-                dispatch(AppChange.Updated(serialFor(user)))
+                dispatch(AppChange.Updated(serialFor(user), refreshPackageUpdateTimes = false))
             }
 
             override fun onPackagesSuspended(packageNames: Array<out String>, user: UserHandle) {
@@ -59,6 +62,8 @@ class AppChanges(
         callback = created
         launcherApps.registerCallback(created, Handler(Looper.getMainLooper()))
         if (launcherApps.isPrivateProfile(Process.myUserHandle())) broadcasts.register()
+        // A new session might have missed changes while there were no screens.
+        invalidatePackageUpdateTimes()
     }
 
     fun unregister(onChange: (AppChange) -> Unit) {
@@ -70,6 +75,7 @@ class AppChanges(
     }
 
     private fun dispatch(change: AppChange) {
+        if (change.refreshPackageUpdateTimes) invalidatePackageUpdateTimes()
         listeners.forEach { it(change) }
     }
 }

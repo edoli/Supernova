@@ -83,4 +83,27 @@ class DrawerOrderTest {
     fun anEmptyHistoryLeavesTheUsageRowEmpty() {
         assertEquals(emptyList<String>(), row(usage(), limit = 4))
     }
+
+    @Test
+    fun recentAndFrequentTabsUseTheirOwnHistory() {
+        val history = usage(counts = mapOf(maps to 7, camera to 1), recent = listOf(camera))
+        assertEquals(listOf(camera), DrawerOrder.recentlyOpened(apps, history, limit = 3))
+        assertEquals(listOf(maps, camera), DrawerOrder.mostUsedRow(apps, history, limit = 3))
+        assertEquals(emptyList<LaunchableApp>(), DrawerOrder.recentlyOpened(apps, usage(mapOf(maps to 7)), limit = 3))
+    }
+
+    @Test
+    fun newAndUpdatedSortsByLatestPackageChangeAndKeepsProfilesDistinct() {
+        val updated = maps.copy(updateTime = 40)
+        val alias = updated.copy(className = "Other", label = "Alternate maps")
+        val work = updated.copy(userSerial = 1, installTime = 50, work = true)
+        val unknown = app("Unknown")
+        val list = listOf(camera, updated, alias, work, unknown)
+
+        assertEquals(
+            listOf(work, alias, camera),
+            DrawerOrder.newlyInstalledOrUpdated(list, limit = 5)
+        )
+        assertEquals(listOf(work, alias), DrawerOrder.newlyInstalledOrUpdated(list, limit = 2))
+    }
 }

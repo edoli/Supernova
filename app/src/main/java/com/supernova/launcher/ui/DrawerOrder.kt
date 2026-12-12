@@ -30,18 +30,24 @@ object DrawerOrder {
     // Up to `limit` apps for the row over the list: the apps opened most
     // recently. Until there is any recency to go on, the most launched
     // stand in.
-    fun recentRow(apps: List<LaunchableApp>, usage: AppUsage, limit: Int): List<LaunchableApp> {
-        if (usage.recent.isNotEmpty()) {
-            val byKey = apps.associateBy(usage.keyOf)
-            val recent = usage.recent.mapNotNull { byKey[it] }
-            if (recent.isNotEmpty()) return recent.take(limit)
-        }
-        return mostUsedRow(apps, usage, limit)
+    fun recentRow(apps: List<LaunchableApp>, usage: AppUsage, limit: Int): List<LaunchableApp> =
+        recentlyOpened(apps, usage, limit).ifEmpty { mostUsedRow(apps, usage, limit) }
+
+    internal fun recentlyOpened(apps: List<LaunchableApp>, usage: AppUsage, limit: Int): List<LaunchableApp> {
+        if (usage.recent.isEmpty()) return emptyList()
+        val byKey = apps.associateBy(usage.keyOf)
+        return usage.recent.asSequence().mapNotNull(byKey::get).take(limit).toList()
     }
 
     // Only apps opened at least once: a never-opened app is not "most used".
-    private fun mostUsedRow(apps: List<LaunchableApp>, usage: AppUsage, limit: Int): List<LaunchableApp> =
+    internal fun mostUsedRow(apps: List<LaunchableApp>, usage: AppUsage, limit: Int): List<LaunchableApp> =
         byName(apps.filter { usage.count(it) > 0 }).sortedByDescending(usage::count).take(limit)
+
+    internal fun newlyInstalledOrUpdated(apps: List<LaunchableApp>, limit: Int): List<LaunchableApp> =
+        byName(apps.filter { it.installTime > 0L || it.updateTime > 0L })
+            .sortedByDescending { maxOf(it.installTime, it.updateTime) }
+            .distinctBy { it.userSerial to it.packageName }
+            .take(limit)
 
     // The recently opened apps newest first, then the rest by how often they
     // were opened (the recents only go back so far), then by name.

@@ -928,6 +928,14 @@
     <string name="search_recent_searches">Recent searches</string>
     <string name="search_recent_searches_summary">Kept only while Private keyboard is off</string>
     <string name="search_recent_apps">Recent apps</string>
+    <string name="search_app_activity">App activity</string>
+    <string name="search_app_activity_rows">App activity rows</string>
+    <string name="search_app_activity_tabs">App activity tabs</string>
+    <string name="search_app_activity_tabs_summary">Switch between frequent, recent, and newly installed or updated apps</string>
+    <string name="search_app_tab_frequent">Frequent</string>
+    <string name="search_app_tab_recent">Recent</string>
+    <string name="search_app_tab_new_and_updated">New / Updated</string>
+    <string name="search_app_activity_empty">No apps in this tab yet</string>
     <string name="search_bar_chips">Buttons</string>
     <string name="search_bar_chip_voice">Voice search</string>
     <string name="search_bar_chip_assistant">Assistant</string>

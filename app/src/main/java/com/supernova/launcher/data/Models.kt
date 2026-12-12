@@ -509,6 +509,8 @@ data class LauncherPrefs(
     val searchHistory: Boolean = true,
     // The recently opened apps in the empty search window (#509).
     val searchRecentApps: Boolean = true,
+    val searchAppActivityRows: Int = 1,
+    val searchAppActivityTabs: Boolean = false,
     // Sets IME_FLAG_NO_PERSONALIZED_LEARNING on the search field. On by
     // default.
     val searchPrivateKeyboard: Boolean = true,
@@ -794,7 +796,8 @@ data class LaunchableApp(
     val privateSpace: Boolean = false,
     // In a work profile: the drawer's Work tab. A clone profile's apps
     // (dual apps) are not work apps and stay on the personal list.
-    val work: Boolean = false
+    val work: Boolean = false,
+    val updateTime: Long = 0L
 )
 
 data class PrivateSpace(

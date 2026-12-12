@@ -21,10 +21,18 @@ import androidx.core.graphics.drawable.toDrawable
 import com.supernova.launcher.runLogged
 
 sealed interface AppChange {
+    val refreshPackageUpdateTimes: Boolean get() = true
+
     data class Removed(val packageName: String, val userSerial: Long) : AppChange
     data class Added(val packageName: String, val userSerial: Long) : AppChange
-    data class Updated(val userSerial: Long, val packageNames: List<String> = emptyList()) : AppChange
-    data object Suspension : AppChange
+    data class Updated(
+        val userSerial: Long,
+        val packageNames: List<String> = emptyList(),
+        override val refreshPackageUpdateTimes: Boolean = true
+    ) : AppChange
+    data object Suspension : AppChange {
+        override val refreshPackageUpdateTimes: Boolean get() = false
+    }
 }
 
 class AppCatalog(
@@ -87,12 +95,14 @@ class AppCatalog(
     // shared and mutated during render, and pre-warm runs off the main thread.
     private val renderLock = Any()
     private val waiters = IconWaiters()
-    private val appChanges = AppChanges(context, launcherApps, ::serialFor)
+    private val packageUpdateTimes = PackageUpdateTimes(pm)
+    private val appChanges = AppChanges(context, launcherApps, ::serialFor, packageUpdateTimes::invalidate)
     private val profiles = ProfileState(launcherApps, userManager, ::serialFor)
     private val diskIcons = IconDiskCache(context)
 
     fun listLaunchableApps(): List<LaunchableApp> {
         val infoCache = mutableMapOf<String, LauncherActivityInfo>()
+        val updateTimes = packageUpdateTimes.snapshot()
         val privateUser = privateSpaceUser()
         val self = android.os.Process.myUserHandle()
         val apps = launcherApps.profiles.flatMap { user ->
@@ -104,15 +114,7 @@ class AppCatalog(
             launcherApps.getActivityList(null, user).map { info ->
                 val component = info.componentName
                 infoCache["$serial/${component.packageName}/${component.className}"] = info
-                LaunchableApp(
-                    packageName = component.packageName,
-                    className = component.className,
-                    label = info.label?.toString().orEmpty(),
-                    userSerial = serial,
-                    installTime = info.firstInstallTime,
-                    privateSpace = isPrivate,
-                    work = isWork
-                )
+                info.launchableApp(serial, isPrivate, isWork, updateTimes[component.packageName] ?: 0L)
             }
         }.let { apps -> LabelOrder.sorted(OwnSettings.addedTo(apps, OwnSettings.app(context, ownSerial))) { it.label } }
         activityInfoByKey = infoCache
@@ -667,13 +669,7 @@ class AppCatalog(
         val info = runCatching { launcherApps.getActivityList(packageName, user) }
             .getOrDefault(emptyList())
             .firstOrNull { className == null || it.componentName.className == className } ?: return null
-        return LaunchableApp(
-            packageName = info.componentName.packageName,
-            className = info.componentName.className,
-            label = info.label?.toString().orEmpty(),
-            userSerial = userSerial,
-            installTime = info.firstInstallTime
-        )
+        return info.launchableApp(userSerial)
     }
 
     // ApplicationInfo.category for Smart Folders; UNDEFINED when the package
@@ -959,3 +955,19 @@ class AppCatalog(
         private const val FALLBACK_ICON_PX = 192
     }
 }
+
+private fun LauncherActivityInfo.launchableApp(
+    userSerial: Long,
+    privateSpace: Boolean = false,
+    work: Boolean = false,
+    updateTime: Long = 0L
+) = LaunchableApp(
+    packageName = componentName.packageName,
+    className = componentName.className,
+    label = label?.toString().orEmpty(),
+    userSerial = userSerial,
+    installTime = firstInstallTime,
+    privateSpace = privateSpace,
+    work = work,
+    updateTime = updateTime
+)

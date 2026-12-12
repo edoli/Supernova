@@ -138,6 +138,8 @@ object Pref {
 
     // Dock pages; the settings slider reads it too.
     const val DOCK_PAGES_MAX = 5
+    private const val MAX_SEARCH_APP_ACTIVITY_ROWS = 5
+    val SEARCH_APP_ACTIVITY_ROWS = 1..MAX_SEARCH_APP_ACTIVITY_ROWS
 
     // Background blur is a percent; the settings sliders and WindowBlur read it.
     const val BG_BLUR_MAX = 100
@@ -329,6 +331,8 @@ object Pref {
     val searchHiddenApps = bool("search_hidden_apps")
     val searchHistory = bool("search_history")
     val searchRecentApps = bool("search_recent_apps")
+    val searchAppActivityRows = int("search_app_activity_rows", SEARCH_APP_ACTIVITY_ROWS)
+    val searchAppActivityTabs = bool("search_app_activity_tabs")
     val searchPrivateKeyboard = bool("search_private_keyboard")
     val searchWindowHint = bool("search_window_hint")
     val searchQueryShortcuts = bool("search_query_shortcuts")

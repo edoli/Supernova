@@ -17,6 +17,7 @@ import androidx.core.widget.ImageViewCompat
 import androidx.core.widget.doAfterTextChanged
 import com.supernova.launcher.R
 import com.supernova.launcher.data.LaunchableApp
+import com.supernova.launcher.data.Pref
 import com.supernova.launcher.databinding.ActivityLauncherBinding
 import com.supernova.launcher.databinding.ViewSearchOverlayBinding
 import com.supernova.launcher.runLogged
@@ -171,6 +172,7 @@ class SearchController(
     // The empty window's Recent searches, newest first; read when the
     // window opens (the store is read off the main thread).
     private var recentQueries: List<String> = emptyList()
+    private var appActivityTab = SearchAppActivityTab.RECENT
 
     // Not while the keyboard is in private mode: nothing typed is kept then.
     private fun rememberQuery(query: String) {
@@ -325,6 +327,12 @@ class SearchController(
             onEmptyQuery = { showZeroState() }
         )
         overlaySurface = surface
+        surface.adapter.onAppTabSelected = { tab ->
+            if (isOpen && ui.searchInput.text.isNullOrBlank()) {
+                appActivityTab = tab
+                showZeroState()
+            }
+        }
 
         // A finger drag on the results takes the keyboard down, as in the
         // drawer, so the whole list can be read.
@@ -587,7 +595,7 @@ class SearchController(
     )
 
     // The empty search window: recent searches, suggested shortcuts, the
-    // recently opened apps, then - under a hairline - the drawer's folders
+    // app activity, then - under a hairline - the drawer's folders
     // and every app that isn't in one. The floating WINDOW card stops after
     // the recent apps, as the reference's window does: it is not a second
     // drawer, and it stays the size of what it shows (#456).
@@ -595,7 +603,13 @@ class SearchController(
         val prefs = viewModel.state.value.prefs
         // Each list has its own switch (#368, #509); the store keeps the
         // queries, so turning Recent searches back on brings them back.
-        val frequent = if (prefs.searchRecentApps) viewModel.recentApps(gridColumns()) else emptyList()
+        val appTab = appActivityTab.takeIf { prefs.searchRecentApps && prefs.searchAppActivityTabs }
+        val appLimit = gridColumns() * prefs.searchAppActivityRows.coerceIn(Pref.SEARCH_APP_ACTIVITY_ROWS)
+        val activityApps = when {
+            appTab != null -> viewModel.searchAppActivity(appTab, appLimit)
+            prefs.searchRecentApps -> viewModel.recentApps(appLimit)
+            else -> emptyList()
+        }
         val queries = if (prefs.searchHistory) recentQueries else emptyList()
         // Suggested shortcuts are app shortcuts too: "Search app shortcuts"
         // off leaves them out (#510).
@@ -629,7 +643,7 @@ class SearchController(
         val surface = overlaySurface ?: return
         styleSurface(surface)
         surface.adapter.submitZeroState(
-            prefs, shortcuts, frequent, allApps, folders, queries
+            prefs, shortcuts, activityApps, allApps, folders, queries, appTab
         )
     }
 

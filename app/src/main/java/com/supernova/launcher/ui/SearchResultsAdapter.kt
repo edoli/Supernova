@@ -19,6 +19,7 @@ import com.supernova.launcher.data.LaunchableApp
 import com.supernova.launcher.data.LauncherPrefs
 import com.supernova.launcher.data.PausedApps
 import com.supernova.launcher.databinding.ItemDrawerAppBinding
+import com.supernova.launcher.databinding.ItemSearchAppTabsBinding
 import com.supernova.launcher.databinding.ItemSearchCalcBinding
 import com.supernova.launcher.databinding.ItemSearchDividerBinding
 import com.supernova.launcher.databinding.ItemSearchHeaderBinding
@@ -77,7 +78,8 @@ class SearchResultsAdapter(
     private sealed interface Row {
         data class Result(val result: SearchResult) : Row
         data class Header(@StringRes val title: Int) : Row
-        data class Frequent(val apps: List<LaunchableApp>) : Row
+        data class ActivityApps(val apps: List<LaunchableApp>) : Row
+        data class ActivityTabs(val selected: SearchAppActivityTab) : Row
         data class Shortcuts(val pills: List<SuggestedShortcuts.Pill>) : Row
         object Divider : Row
         // Tiles; each app carries the matched ranges to embolden (none in
@@ -127,6 +129,7 @@ class SearchResultsAdapter(
     // Grid columns for the app tiles; the controller derives it from the
     // drawer's column setting.
     var columns: Int = 4
+    internal var onAppTabSelected: (SearchAppActivityTab) -> Unit = {}
     // The drawer's grid tile when its Rows are set: the app tiles take its
     // row height and fit. Null keeps them at their own height.
     var tileLook: AppDrawerAdapter.TileLook? = null
@@ -153,7 +156,8 @@ class SearchResultsAdapter(
 
     private fun rowKey(row: Row): String = when (row) {
         is Row.Header -> "header/${row.title}"
-        is Row.Frequent -> "frequent"
+        is Row.ActivityApps -> "activity-apps"
+        is Row.ActivityTabs -> "activity-tabs"
         is Row.Shortcuts -> "suggested"
         Row.Divider -> "divider"
         is Row.AppGrid -> "grid"
@@ -235,13 +239,14 @@ class SearchResultsAdapter(
 
     // The current prefs ride with every submit so the rows can't go stale (#484).
     @Suppress("LongParameterList")
-    fun submitZeroState(
+    internal fun submitZeroState(
         prefs: LauncherPrefs,
         shortcuts: List<SuggestedShortcuts.Pill>,
-        frequentApps: List<LaunchableApp>,
+        activityApps: List<LaunchableApp>,
         allApps: List<LaunchableApp>,
         folders: List<SearchResult.Folder> = emptyList(),
-        recents: List<String> = emptyList()
+        recents: List<String> = emptyList(),
+        appTab: SearchAppActivityTab? = null
     ) {
         this.prefs = prefs
         rows.clear()
@@ -250,7 +255,11 @@ class SearchResultsAdapter(
             recents.mapTo(rows) { Row.Recent(it) }
         }
         if (shortcuts.isNotEmpty()) rows.add(Row.Shortcuts(shortcuts))
-        if (frequentApps.isNotEmpty()) rows.add(Row.Frequent(frequentApps))
+        appTab?.let {
+            rows.add(Row.ActivityTabs(it))
+            if (activityApps.isEmpty()) rows.add(Row.Header(R.string.search_app_activity_empty))
+        }
+        activityApps.chunked(columns).mapTo(rows) { Row.ActivityApps(it) }
         if (allApps.isNotEmpty() || folders.isNotEmpty()) {
             rows.add(Row.Divider)
             rows.add(Row.AppGrid(allApps.map { SearchResult.App(it) }, folders))
@@ -262,7 +271,8 @@ class SearchResultsAdapter(
 
     override fun getItemViewType(position: Int): Int = when (val row = rows[position]) {
         is Row.Header -> TYPE_HEADER
-        is Row.Frequent -> TYPE_FREQUENT
+        is Row.ActivityApps -> TYPE_ACTIVITY_APPS
+        is Row.ActivityTabs -> TYPE_ACTIVITY_TABS
         is Row.Shortcuts -> TYPE_SHORTCUTS
         Row.Divider -> TYPE_DIVIDER
         is Row.AppGrid -> TYPE_GRID
@@ -270,11 +280,13 @@ class SearchResultsAdapter(
         is Row.ProviderIcons -> TYPE_PROVIDER_ICONS
         Row.RecentHeader -> TYPE_RECENT_HEADER
         is Row.Recent -> TYPE_ROW
-        is Row.Result -> when (row.result) {
-            is SearchResult.Calculation -> TYPE_CALC
-            is SearchResult.Card -> TYPE_CARD
-            else -> TYPE_ROW
-        }
+        is Row.Result -> resultViewType(row.result)
+    }
+
+    private fun resultViewType(result: SearchResult): Int = when (result) {
+        is SearchResult.Calculation -> TYPE_CALC
+        is SearchResult.Card -> TYPE_CARD
+        else -> TYPE_ROW
     }
 
     private fun fullWidth(view: View): View = view.apply {
@@ -301,7 +313,12 @@ class SearchResultsAdapter(
                 setPadding((16 * density).toInt(), (4 * density).toInt(), (16 * density).toInt(), 0)
             }) as FlowLayout)
             TYPE_PROVIDER_ICONS -> ProviderIconsHolder(fullWidth(FrequentAppsRowView(parent.context)) as FrequentAppsRowView)
-            TYPE_FREQUENT -> FrequentHolder(fullWidth(FrequentAppsRowView(parent.context)) as FrequentAppsRowView)
+            TYPE_ACTIVITY_APPS -> ActivityAppsHolder(
+                fullWidth(FrequentAppsRowView(parent.context)) as FrequentAppsRowView
+            )
+            TYPE_ACTIVITY_TABS -> SearchAppTabsHolder(ItemSearchAppTabsBinding.inflate(inflater, parent, false).root) {
+                onAppTabSelected(it)
+            }
             else -> RowHolder(ItemSearchRowBinding.inflate(inflater, parent, false))
         }
     }
@@ -309,7 +326,8 @@ class SearchResultsAdapter(
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
         when (val row = rows[position]) {
             is Row.Header -> (holder as HeaderHolder).bind(row.title)
-            is Row.Frequent -> (holder as FrequentHolder).bind(row.apps)
+            is Row.ActivityApps -> (holder as ActivityAppsHolder).bind(row.apps)
+            is Row.ActivityTabs -> (holder as SearchAppTabsHolder).bind(row.selected, textColor, accentColor)
             is Row.Shortcuts -> (holder as ShortcutsHolder).bind(row.pills)
             is Row.ProviderIcons -> (holder as ProviderIconsHolder).bind(row.query)
             Row.RecentHeader -> (holder as RecentHeaderHolder).bind()
@@ -766,8 +784,7 @@ class SearchResultsAdapter(
         }
     }
 
-    // The labelled frequent row, as on the feed page.
-    private inner class FrequentHolder(
+    private inner class ActivityAppsHolder(
         private val view: FrequentAppsRowView
     ) : RecyclerView.ViewHolder(view) {
         fun bind(apps: List<LaunchableApp>) {
@@ -794,7 +811,7 @@ class SearchResultsAdapter(
         const val TYPE_ROW = 0
         const val TYPE_CALC = 1
         const val TYPE_HEADER = 3
-        const val TYPE_FREQUENT = 4
+        const val TYPE_ACTIVITY_APPS = 4
         const val TYPE_PROVIDER_ICONS = 5
         const val TYPE_CARD = 6
         const val TYPE_TOP = 7
@@ -802,6 +819,7 @@ class SearchResultsAdapter(
         const val TYPE_SHORTCUTS = 9
         const val TYPE_DIVIDER = 10
         const val TYPE_RECENT_HEADER = 11
+        const val TYPE_ACTIVITY_TABS = 12
         // The calculator's expression, a step back from its result.
         const val CALC_EXPRESSION_ALPHA = 0xB3
         private const val APP_NAME_ALPHA = 0xB3

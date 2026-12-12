@@ -1355,6 +1355,15 @@ class LauncherViewModel(
     // in.
     fun recentApps(limit: Int): List<LaunchableApp> = DrawerOrder.recentRow(visibleApps(), usage(), limit)
 
+    internal fun searchAppActivity(tab: SearchAppActivityTab, limit: Int): List<LaunchableApp> {
+        val apps = visibleApps()
+        return when (tab) {
+            SearchAppActivityTab.FREQUENT -> DrawerOrder.mostUsedRow(apps, usage(), limit)
+            SearchAppActivityTab.RECENT -> DrawerOrder.recentlyOpened(apps, usage(), limit)
+            SearchAppActivityTab.NEW_AND_UPDATED -> DrawerOrder.newlyInstalledOrUpdated(apps, limit)
+        }
+    }
+
     fun noteLaunch(app: LaunchableApp) = persist { preferences.recordLaunch(hiddenKey(app)) }
 
     fun personalApps(): List<LaunchableApp> = visibleApps().filterNot { it.work }
