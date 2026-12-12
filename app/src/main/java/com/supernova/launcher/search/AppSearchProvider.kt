@@ -13,11 +13,11 @@ class AppSearchProvider(
     override val id: String = ID
 
     override fun search(query: String): List<SearchResult> {
-        val trimmed = query.trim().lowercase()
-        if (trimmed.isEmpty()) return emptyList()
+        if (query.isBlank()) return emptyList()
+        val matcher = AppMatcher.Query(query)
         val counts = launchCounts()
         return apps()
-            .mapNotNull { app -> AppMatcher.match(app.label, trimmed)?.let { app to it } }
+            .mapNotNull { app -> matcher.match(app.label)?.let { app to it } }
             // How well the name matches comes first, so a typo-tolerant hit
             // never outranks a real prefix however often it is launched.
             .sortedWith(

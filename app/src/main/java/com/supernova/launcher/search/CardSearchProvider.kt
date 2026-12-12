@@ -11,12 +11,12 @@ class CardSearchProvider(private val cards: () -> List<FeedCard>) : SearchProvid
     override val id: String = ID
 
     override fun search(query: String): List<SearchResult> {
-        val trimmed = query.trim().lowercase()
-        if (trimmed.isEmpty()) return emptyList()
+        if (query.isBlank()) return emptyList()
+        val matcher = AppMatcher.Query(query)
         return cards()
             .filter { card ->
                 card.enabled && card.name.isNotBlank() &&
-                    AppMatcher.matches(card.name, trimmed)
+                    matcher.match(card.name) != null
             }
             .take(MAX_RESULTS)
             .map { SearchResult.Card(it) }

@@ -78,6 +78,63 @@ class AppMatcherTest {
     }
 
     @Test
+    fun koreanQueriesFindTheAppInSearchAndDrawerFilter() {
+        val app = com.supernova.launcher.data.LaunchableApp("com.kakao.talk", "Main", "카카오톡")
+        val provider = AppSearchProvider(apps = { listOf(app) })
+        val queries = mapOf(
+            "카카오톡" to (0 until 4),
+            "카카" to (0 until 2),
+            "카오" to (1 until 3),
+            "ㅋㅋㅇㅌ" to (0 until 4),
+            "ㅋㅋ" to (0 until 2),
+            "카ㅋㅇㅌ" to (0 until 4),
+            "카ㅋ" to (0 until 2),
+            "zkzkdhxjr" to (0 until 4),
+            "zkzkdhxhr" to (0 until 4),
+            "카카요톡" to (0 until 4)
+        )
+        for ((query, range) in queries) {
+            assertEquals(query, listOf(SearchResult.App(app, listOf(range))), provider.search(query))
+            assertEquals(query, listOf(app), AppMatcher.filter(listOf(app), query) { it.label })
+        }
+        assertEquals(AppMatcher.TIER_TYPO, tier(app.label, "카카요톡"))
+        assertEquals(AppMatcher.TIER_TYPO, tier(app.label, "zkzkdhxjr"))
+        assertEquals(AppMatcher.TIER_HANGUL, tier(app.label, "zkzkdhxhr"))
+    }
+
+    @Test
+    fun incompleteSyllablesMatchFromTheirFirstKeystroke() {
+        assertEquals(listOf(0 until 2), ranges("카카오톡", "캌"))
+        assertEquals(listOf(0 until 3), ranges("카카오톡", "ㅋㅏㅋㅏㅇ"))
+        assertEquals(listOf(0 until 1), ranges("카카오톡", "z"))
+        assertEquals(listOf(1 until 2), ranges("학교", "ry"))
+        assertEquals(listOf(0 until 1), ranges("까치", "Rk"))
+        assertEquals(listOf(0 until 1), ranges("왜", "dho"))
+        assertNull(AppMatcher.match("까치", "rk"))
+        assertNull(AppMatcher.match("카카오톡", "ㅋㅋㅌ"))
+    }
+
+    @Test
+    fun hangulQueriesHighlightTheOriginalLabelCharacters() {
+        assertEquals(listOf(1 until 3), ranges("카카오톡", "카오"))
+        assertEquals(listOf(1 until 3), ranges("카카오톡", "ᄏᄋ"))
+        assertEquals(listOf(5 until 9), ranges("İ 😀 카카오톡", "zkzk"))
+        assertEquals(listOf(7 until 11), ranges("İ 😀 카카오톡", "카오"))
+    }
+
+    @Test
+    fun literalAppNamesRankAheadOfHangulKeyboardMatches() {
+        val korean = com.supernova.launcher.data.LaunchableApp("com.korean", "Main", "카카오톡")
+        val literal = com.supernova.launcher.data.LaunchableApp("com.literal", "Main", "ZKZK")
+        val provider = AppSearchProvider(
+            apps = { listOf(korean, literal) },
+            launchCounts = { mapOf(AppSearchProvider.countKey(korean) to 500) }
+        )
+        val results = provider.search("zkzk").map { it as SearchResult.App }
+        assertEquals(listOf(literal, korean), results.map { it.app })
+    }
+
+    @Test
     fun providerRanksByTierThenLaunchesThenName() {
         val apps = listOf("Olauncher", "Play Console", "Play Store", "Pro Launcher").map {
             com.supernova.launcher.data.LaunchableApp("com.$it", "com.$it.Main", it)
