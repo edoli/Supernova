@@ -1906,7 +1906,7 @@ object SettingsCatalogue {
                         val popupRows = com.supernova.launcher.ui.PopupRows
                         context.getString(
                             R.string.popup_rows_summary,
-                            popupRows.decode(prefs.popupItemsHome, popupRows.homeDefaults).size,
+                            popupRows.decodeHome(prefs.popupItemsHome).size,
                             popupRows.decode(prefs.popupItemsDrawer, popupRows.drawerDefaults).size
                         )
                     },

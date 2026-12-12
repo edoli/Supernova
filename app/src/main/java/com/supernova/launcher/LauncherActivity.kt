@@ -3959,6 +3959,7 @@ class LauncherActivity :
 
     private fun showWorkspaceItemMenu(anchor: View, item: LauncherItem): SupernovaPopupMenu {
         val locked = desktopLocked
+        val extras = PopupRows.decodeHome(viewModel.state.value.prefs.popupItemsHome)
         val menu = newItemPopup(forItem = true)
         if (item.itemType == ItemType.APP || item.itemType == ItemType.SHORTCUT) {
             addNotificationRows(menu, item.packageName, item.userSerial)
@@ -3978,7 +3979,7 @@ class LauncherActivity :
                     menu.addRow(getString(R.string.sort), R.drawable.ic_menu_sort) {
                         sortFolderWithUndo(item.id)
                     }
-                    addIconSizeRow(menu, item)
+                    addIconSizeRow(menu, item, extras)
                 }
                 addMoveToDrawerRow(menu, item)
                 // Folder Edit: name, icon, Swipe to open folder and the swipe
@@ -4055,7 +4056,7 @@ class LauncherActivity :
                         widgets.showPickerFor(item.packageName)
                     }
                 }
-                if (!locked) addIconSizeRow(menu, item)
+                if (!locked) addIconSizeRow(menu, item, extras)
                 // A launcher action or a picked activity has no package, and
                 // the row did nothing for it.
                 item.packageName?.let { pkg ->
@@ -4067,13 +4068,7 @@ class LauncherActivity :
                     showItemEditSheet(item, allowSwipe = !locked)
                 }
                 item.toLaunchableApp()?.let { app ->
-                    addExtraRows(
-                        menu,
-                        PopupRows.decode(
-                            viewModel.state.value.prefs.popupItemsHome, PopupRows.homeDefaults
-                        ),
-                        app
-                    )
+                    addExtraRows(menu, extras, app)
                 }
                 addExportPngRow(menu, anchor, item.label)
                 // Workspace semantics: tapping a shortcut launches it.
@@ -4101,8 +4096,8 @@ class LauncherActivity :
     // Large icon / Normal icon, for an icon or folder on the desktop: a large
     // one takes 2x2 cells and draws its icon twice the size. A grid too
     // small for one has no row; a page with no room says so.
-    private fun addIconSizeRow(menu: SupernovaPopupMenu, item: LauncherItem) {
-        if (item.container != ContainerType.WORKSPACE) return
+    private fun addIconSizeRow(menu: SupernovaPopupMenu, item: LauncherItem, extras: Set<PopupExtraRow>) {
+        if (PopupExtraRow.ICON_SIZE !in extras || item.container != ContainerType.WORKSPACE) return
         val prefs = viewModel.state.value.prefs
         val large = item.isLargeIcon
         if (!large && (prefs.gridCols < LARGE_ICON_SPAN || prefs.gridRows < LARGE_ICON_SPAN)) return
@@ -4609,7 +4604,7 @@ class LauncherActivity :
         member.toLaunchableApp()?.let { app ->
             addExtraRows(
                 menu,
-                PopupRows.decode(viewModel.state.value.prefs.popupItemsHome, PopupRows.homeDefaults),
+                PopupRows.decodeHome(viewModel.state.value.prefs.popupItemsHome),
                 app
             )
         }

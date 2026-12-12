@@ -33,6 +33,7 @@ import android.os.Build
 // The optional extra rows an item popup can carry, configured per surface by
 // the popupItemsHome / popupItemsDrawer prefs.
 enum class PopupExtraRow {
+    ICON_SIZE,
     HIDE,
     UNINSTALL,
     PLAY_STORE,
@@ -55,22 +56,36 @@ enum class PopupExtraRow {
 // selection needs its own spelling.
 object PopupRows {
     const val NONE_TOKEN = "NONE"
+    private const val HIDE_ICON_SIZE = "HIDE_ICON_SIZE"
 
-    // HIDE only makes sense in the drawer (the workspace has Remove).
-    val homeChoices = listOf(
+    private val sharedChoices = listOf(
         PopupExtraRow.PLAY_STORE, PopupExtraRow.CLOSE_APP,
         PopupExtraRow.RELAUNCH, PopupExtraRow.SAVE_APK
     )
-    // UNINSTALL is drawer-only too: the workspace menu removes the item, it
-    // never uninstalls the app.
-    val drawerChoices = listOf(PopupExtraRow.HIDE, PopupExtraRow.UNINSTALL) + homeChoices + PopupExtraRow.DRAWER_GROUPS
+    val homeChoices = listOf(PopupExtraRow.ICON_SIZE) + sharedChoices
+    val drawerChoices = listOf(PopupExtraRow.HIDE, PopupExtraRow.UNINSTALL) +
+        sharedChoices + PopupExtraRow.DRAWER_GROUPS
 
-    // Defaults reproduce the pre-phase-6 menus: the drawer had a Hide row,
-    // the workspace menu had no extras.
-    val homeDefaults: Set<PopupExtraRow> = emptySet()
     // Uninstall was an unconditional row before it became configurable, so it
     // has to be in the defaults for the menu to look unchanged.
     val drawerDefaults: Set<PopupExtraRow> = setOf(PopupExtraRow.HIDE, PopupExtraRow.UNINSTALL)
+
+    // Home always showed the icon-size row, including with an explicit list
+    // of extras. Only a saved opt-out can hide it.
+    fun decodeHome(stored: String): Set<PopupExtraRow> {
+        val rows = decode(stored, emptySet())
+        val hideIconSize = stored.split(',').any { it.trim().equals(HIDE_ICON_SIZE, ignoreCase = true) }
+        return if (hideIconSize) rows - PopupExtraRow.ICON_SIZE else rows + PopupExtraRow.ICON_SIZE
+    }
+
+    fun encodeHome(rows: Set<PopupExtraRow>): String {
+        val extras = rows - PopupExtraRow.ICON_SIZE
+        return when {
+            PopupExtraRow.ICON_SIZE in rows -> encode(extras)
+            extras.isEmpty() -> HIDE_ICON_SIZE
+            else -> "$HIDE_ICON_SIZE,${encode(extras)}"
+        }
+    }
 
     fun decode(stored: String, defaults: Set<PopupExtraRow>): Set<PopupExtraRow> = when {
         stored.isEmpty() -> defaults

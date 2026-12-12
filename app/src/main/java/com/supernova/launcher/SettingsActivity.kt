@@ -2636,13 +2636,11 @@ class SettingsActivity : AppCompatActivity() {
         }
     }
 
-    // Popup menu row configuration: two checkbox groups (Home / Drawer), one
-    // per optional row. OK commits both prefs; decode/encode round-trips the
-    // "" = defaults convention via the NONE token.
+    // Popup menu row configuration: one checkbox per optional row on each surface.
     private fun showPopupRowsDialog() {
         val prefs = viewModel.state.value.prefs
         val homeSelected = com.supernova.launcher.ui.PopupRows
-            .decode(prefs.popupItemsHome, com.supernova.launcher.ui.PopupRows.homeDefaults)
+            .decodeHome(prefs.popupItemsHome)
             .toMutableSet()
         val drawerSelected = com.supernova.launcher.ui.PopupRows
             .decode(prefs.popupItemsDrawer, com.supernova.launcher.ui.PopupRows.drawerDefaults)
@@ -2692,7 +2690,7 @@ class SettingsActivity : AppCompatActivity() {
             .setTitle(R.string.popup_menu_rows)
             .setView(scroll)
             .setPositiveButton(R.string.ok) { _, _ ->
-                viewModel.set(Pref.popupItemsHome, com.supernova.launcher.ui.PopupRows.encode(homeSelected))
+                viewModel.set(Pref.popupItemsHome, com.supernova.launcher.ui.PopupRows.encodeHome(homeSelected))
                 viewModel.set(Pref.popupItemsDrawer, com.supernova.launcher.ui.PopupRows.encode(drawerSelected))
             }
             .setNegativeButton(R.string.cancel, null)
