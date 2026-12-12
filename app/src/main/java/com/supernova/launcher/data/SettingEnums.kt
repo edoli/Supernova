@@ -49,3 +49,11 @@ enum class SearchWindowMode {
 
     object Names : SettingEnumSerializer<SearchWindowMode>("SearchWindowMode", entries, IMMERSIVE)
 }
+
+@kotlinx.serialization.Serializable(with = SearchWindowTransition.Names::class)
+enum class SearchWindowTransition {
+    SLIDE_UP,
+    EXPAND_FROM_TOP;
+
+    object Names : SettingEnumSerializer<SearchWindowTransition>("SearchWindowTransition", entries, SLIDE_UP)
+}

@@ -13,6 +13,7 @@ import com.supernova.launcher.data.LauncherPrefs
 import com.supernova.launcher.data.LockMethod
 import com.supernova.launcher.data.Pref
 import com.supernova.launcher.data.SearchWindowMode
+import com.supernova.launcher.data.SearchWindowTransition
 import kotlin.math.roundToInt
 import com.supernova.launcher.ui.BadgePosition
 import com.supernova.launcher.ui.BadgeStyle
@@ -1234,6 +1235,17 @@ object SettingsCatalogue {
                         }
                     }
                 ) { viewModel.set(Pref.searchWindowMode, it) },
+                rows.choice(
+                    R.string.search_window_animation, SearchWindowTransition.entries,
+                    { it.searchWindowTransition },
+                    {
+                        when (it) {
+                            SearchWindowTransition.SLIDE_UP -> R.string.transition_slide_up
+                            SearchWindowTransition.EXPAND_FROM_TOP -> R.string.search_expand_from_top
+                        }
+                    }
+                ) { viewModel.set(Pref.searchWindowTransition, it) }
+                    .blockedWhen { animationsOff(it) ?: phoneAnimationsOff(it) },
                 SettingItem.Toggle(
                     R.string.search_apps_one_row,
                     get = { it.searchAppsOneRow },

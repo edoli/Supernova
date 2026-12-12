@@ -80,6 +80,7 @@ class SearchController(
 ) {
 
     private var overlay: ViewSearchOverlayBinding? = null
+    private lateinit var windowMotion: SearchWindowMotion
     private var overlaySurface: Surface? = null
     private var drawerSurface: Surface? = null
     private var appliedStyle: List<Any?>? = null
@@ -234,30 +235,10 @@ class SearchController(
         // From the top, where Recent searches sit, whatever was scrolled to
         // last time.
         ui.searchResults.scrollToPosition(0)
-        ui.root.visibility = View.VISIBLE
-        ui.root.animate().cancel()
-        val backdrop = binding.searchBackdrop
-        backdrop.animate().cancel()
-        backdrop.visibility = if (windowMode()) View.VISIBLE else View.GONE
-        if (Animations.enabled(viewModel.state.value.prefs)) {
-            val duration = Animations.duration(viewModel.state.value.prefs, 160L)
-            ui.root.alpha = 0f
-            ui.root.translationY = binding.root.dp(24f)
-            ui.root.animate()
-                .alpha(1f).translationY(0f)
-                .setDuration(duration)
-                .setInterpolator(Motion.OUT)
-                .start()
-            backdrop.alpha = 0f
-            backdrop.animate().alpha(1f).setDuration(duration).setInterpolator(Motion.OUT).start()
-        } else {
-            ui.root.alpha = 1f
-            ui.root.translationY = 0f
-            backdrop.alpha = 1f
-        }
+        windowMotion.show(viewModel.state.value.prefs)
         ui.searchInput.requestFocus()
         ui.searchInput.post {
-            imm()?.showSoftInput(ui.searchInput, 0)
+            if (isOpen && ui.searchInput.hasFocus()) imm()?.showSoftInput(ui.searchInput, 0)
         }
     }
 
@@ -274,27 +255,7 @@ class SearchController(
         ui.searchGhost.text = null
         ui.searchInput.clearFocus()
         imm()?.hideSoftInputFromWindow(ui.searchInput.windowToken, 0)
-        ui.root.animate().cancel()
-        val backdrop = binding.searchBackdrop
-        backdrop.animate().cancel()
-        if (Animations.enabled(viewModel.state.value.prefs)) {
-            val duration = Animations.duration(viewModel.state.value.prefs, 140L)
-            ui.root.animate()
-                .alpha(0f).translationY(binding.root.dp(16f))
-                .setDuration(duration)
-                .setInterpolator(Motion.OUT)
-                .withEndAction { if (!isOpen) ui.root.visibility = View.GONE }
-                .start()
-            if (backdrop.visibility == View.VISIBLE) {
-                backdrop.animate().alpha(0f).setDuration(duration).setInterpolator(Motion.OUT)
-                    .withEndAction { if (!isOpen) backdrop.visibility = View.GONE }
-                    .start()
-            }
-        } else {
-            ui.root.alpha = 0f
-            ui.root.visibility = View.GONE
-            backdrop.visibility = View.GONE
-        }
+        windowMotion.hide(viewModel.state.value.prefs)
     }
 
     private fun windowMode(): Boolean =
@@ -336,6 +297,7 @@ class SearchController(
         overlay?.let { return it }
         val root = binding.searchStub.inflate()
         val ui = ViewSearchOverlayBinding.bind(root)
+        windowMotion = SearchWindowMotion(ui, binding.searchBackdrop)
         overlay = ui
         root.visibility = View.GONE
         // The floating window's surroundings: a tap there closes search,
