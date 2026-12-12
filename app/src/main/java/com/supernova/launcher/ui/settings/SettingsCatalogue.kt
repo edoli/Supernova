@@ -1983,6 +1983,12 @@ object SettingsCatalogue {
                     set = { viewModel.set(Pref.homeReturnToDefaultPage, it) },
                     subtitle = R.string.home_return_default_page_summary
                 ),
+                SettingItem.Toggle(
+                    R.string.drawer_home_return_default_page,
+                    get = { it.drawerHomeReturnToDefaultPage },
+                    set = { viewModel.set(Pref.drawerHomeReturnToDefaultPage, it) },
+                    subtitle = R.string.drawer_home_return_default_page_summary
+                ),
                 SettingItem.Header(R.string.action_lock_screen),
                 SettingItem.Row(
                     R.string.lock_method,

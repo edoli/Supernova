@@ -1055,6 +1055,8 @@
     <string name="home_button_main_page_only">Only on the home page</string>
     <string name="home_return_default_page">Return to default page</string>
     <string name="home_return_default_page_summary">Home from an app or after the screen turns off goes to the default page</string>
+    <string name="drawer_home_return_default_page">Return to default page from app drawer</string>
+    <string name="drawer_home_return_default_page_summary">Pressing Home in the app drawer goes to the default page</string>
 
     <!-- Phase 7: feed page -->
     <string name="settings_section_feed">Feed</string>

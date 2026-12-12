@@ -3191,11 +3191,15 @@ class LauncherActivity :
             SystemClock.uptimeMillis() - focusGainedAt > HOME_FOCUS_SETTLE_MS &&
             intent.flags and Intent.FLAG_ACTIVITY_BROUGHT_TO_FRONT == 0
 
-    // Whether a home press leaves the page where it is: one that only closed
-    // the private space's unlock prompt does, and so does one made in another
-    // app unless Return to default page is on (#317).
-    private fun keepPageForHomePress(onHome: Boolean, promptClosed: Boolean): Boolean =
-        promptClosed || (!onHome && !viewModel.state.value.prefs.homeReturnToDefaultPage)
+    private fun keepPageForHomePress(onHome: Boolean, promptClosed: Boolean): Boolean {
+        val prefs = viewModel.state.value.prefs
+        return when {
+            promptClosed -> true
+            !onHome -> !prefs.homeReturnToDefaultPage
+            ::drawer.isInitialized && drawer.isExpanded && !drawer.isClosing -> !prefs.drawerHomeReturnToDefaultPage
+            else -> false
+        }
+    }
 
     // A page change the user didn't ask for on the home screen itself (Return
     // to default page), made at once rather than scrolled.
