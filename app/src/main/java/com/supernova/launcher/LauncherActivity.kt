@@ -1171,6 +1171,7 @@ class LauncherActivity :
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         // Ahead of every route below: it has to see each stream's lift.
         if (::binding.isInitialized) pageSwipeGuard.onTouch(ev)
+        if (consumeHeldTouch(ev)) return true
         if (ev.actionMasked == MotionEvent.ACTION_DOWN) onPress()
         if (::pageDrag.isInitialized && pageDrag.isActive) {
             pageDrag.onTouch(ev)
@@ -1227,7 +1228,7 @@ class LauncherActivity :
             // dock swipes stay out of it like they do for drawer/search.
             if (feed.isOpen) return super.dispatchTouchEvent(ev)
         }
-        if (heldBySwipe(ev)) return true
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) finishPageSettleForPress()
         if (indicatorTaps.onTouch(ev)) return true
         // A second finger on a widget handling the stream: the two-finger
         // home gestures take it (#523). One finger still scrolls the widget.
@@ -1258,7 +1259,10 @@ class LauncherActivity :
             gestureDetector.moveSwipeDownAllowed = !inOneHandedZone(ev)
         }
         gestureDetector.onTouchEvent(ev)
-        if (gestureDetector.takeSwipedMidStream()) return takeStreamForSwipe(ev)
+        if (gestureDetector.takeSwipedMidStream()) {
+            takeTouchStream(ev)
+            return true
+        }
         return trackDockSwipe(ev) || super.dispatchTouchEvent(ev)
     }
 
@@ -1274,16 +1278,18 @@ class LauncherActivity :
         return true
     }
 
-    // A home swipe ran mid-stream: the views under the finger are cancelled
-    // and the rest of the stream is held from them (heldBySwipe).
-    private fun takeStreamForSwipe(ev: MotionEvent): Boolean {
-        swipeOwnsStream = true
-        val cancel = MotionEvent.obtain(ev)
+    // Cancel a gesture's old targets before showing its new UI. The rest of
+    // this touch must stay away even if the new UI normally accepts swipes.
+    private fun takeTouchStream(ev: MotionEvent? = null) {
+        holdTouchUntilLift = true
+        drawerPullArmed = false
+        val now = SystemClock.uptimeMillis()
+        val cancel = ev?.let(MotionEvent::obtain)
+            ?: MotionEvent.obtain(now, now, MotionEvent.ACTION_CANCEL, 0f, 0f, 0)
         cancel.action = MotionEvent.ACTION_CANCEL
         super.dispatchTouchEvent(cancel)
         gestureDetector.onTouchEvent(cancel)
         cancel.recycle()
-        return true
     }
 
     // A second finger landed on a widget handling the stream: the widget is
@@ -1319,17 +1325,13 @@ class LauncherActivity :
     // Set while two fingers that took the stream from a widget own it.
     private var twoFingersOwnStream = false
 
-    // Set while a home swipe that ran mid-stream owns the rest of it.
-    private var swipeOwnsStream = false
+    private var holdTouchUntilLift = false
 
-    // The rest of a stream a home swipe ran in is the swipe's: true to drop
-    // the event. A new press also finishes a nearly settled page first.
-    private fun heldBySwipe(ev: MotionEvent): Boolean {
-        val held = swipeOwnsStream && ev.actionMasked != MotionEvent.ACTION_DOWN
+    private fun consumeHeldTouch(ev: MotionEvent): Boolean {
+        val held = holdTouchUntilLift && ev.actionMasked != MotionEvent.ACTION_DOWN
         if (!held || ev.actionMasked == MotionEvent.ACTION_UP || ev.actionMasked == MotionEvent.ACTION_CANCEL) {
-            swipeOwnsStream = false
+            holdTouchUntilLift = false
         }
-        if (ev.actionMasked == MotionEvent.ACTION_DOWN) finishPageSettleForPress()
         return held
     }
 
@@ -5664,6 +5666,9 @@ class LauncherActivity :
             startPageDrag()
             return
         }
+        // Scaling the pager changes the local coordinates of the held finger.
+        // Finish that touch before the pager can read the change as a swipe.
+        takeTouchStream()
         editMode.enter()
     }
 
