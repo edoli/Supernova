@@ -18,6 +18,7 @@ import androidx.core.widget.doAfterTextChanged
 import com.supernova.launcher.R
 import com.supernova.launcher.data.LaunchableApp
 import com.supernova.launcher.data.Pref
+import com.supernova.launcher.data.SearchWindowMode
 import com.supernova.launcher.databinding.ActivityLauncherBinding
 import com.supernova.launcher.databinding.ViewSearchOverlayBinding
 import com.supernova.launcher.runLogged
@@ -261,12 +262,13 @@ class SearchController(
     }
 
     private fun windowMode(): Boolean =
-        viewModel.state.value.prefs.searchWindowMode == com.supernova.launcher.data.SearchWindowMode.WINDOW
+        viewModel.state.value.prefs.searchWindowMode == SearchWindowMode.WINDOW
 
     // The window rotated or was resized. The tiles' columns follow the
     // drawer's, which follow the width, and a query's rows were cut to the
     // old count, so a surface showing results runs its query again.
     fun onWindowResized() {
+        overlay?.let { ViewCompat.requestApplyInsets(it.root) }
         overlaySurface?.appliedStyle = null
         drawerSurface?.appliedStyle = null
         refresh()
@@ -310,11 +312,9 @@ class SearchController(
         // itself out of the system bars. The keyboard overlaps the panel, but
         // the results pad past it: a list that nearly fits can't be dragged,
         // so the drag that drops the keyboard never came and its last rows
-        // stayed under it (#284). WINDOW mode's card already starts below
-        // the status bar (its top margin clears it), so it pads only by what
-        // the margin leaves, and it is sized by its list instead of the
-        // screen: the list is capped where the keyboard (or the card's own
-        // bottom gap) begins, so a short list leaves a short card (#456).
+        // stayed under it (#284). The floating card starts below the top
+        // system inset and uses the remaining space above the keyboard
+        // to cap its list, so a short list leaves a short card (#456).
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
             padPanel(ui, view, insets)
             insets
@@ -672,10 +672,16 @@ class SearchController(
         )
         val density = view.resources.displayMetrics.density
         val imeHeight = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
-        if (windowMode()) {
-            val panelTop = (WINDOW_TOP_DP * density).toInt()
-            val top = (bars.top - panelTop).coerceAtLeast(0)
-            view.setPadding(bars.left + gutter, top, bars.right + gutter, 0)
+        val prefs = viewModel.state.value.prefs
+        val floating = prefs.searchWindowMode == SearchWindowMode.WINDOW
+        val panelTop = if (floating) bars.top + view.context.dp(prefs.searchWindowTopMargin) else 0
+        val margins = view.layoutParams as? ViewGroup.MarginLayoutParams
+        if (margins != null && margins.topMargin != panelTop) {
+            margins.topMargin = panelTop
+            view.layoutParams = margins
+        }
+        if (floating) {
+            view.setPadding(bars.left + gutter, 0, bars.right + gutter, 0)
             val reserve = maxOf(
                 (WINDOW_BOTTOM_DP * density).toInt(),
                 imeHeight + (WINDOW_IME_GAP_DP * density).toInt()
@@ -683,7 +689,7 @@ class SearchController(
             val pill = (WINDOW_PILL_DP * density).toInt()
             val screen = (view.parent as? View)?.height?.takeIf { it > 0 }
                 ?: view.resources.displayMetrics.heightPixels
-            ui.searchResults.maxHeight = (screen - panelTop - top - pill - reserve).coerceAtLeast(0)
+            ui.searchResults.maxHeight = (screen - panelTop - pill - reserve).coerceAtLeast(0)
             // The last row's own spacing already sits under it; the card
             // ends a step below, near its side margins.
             ui.searchResults.setPadding(0, 0, 0, (WINDOW_FOOT_DP * density).toInt())
@@ -706,7 +712,7 @@ class SearchController(
             prefs.searchBarConfig, prefs.themedIcons,
             prefs.styleConfig, prefs.paletteSource, prefs.paletteSeed, prefs.accentColor,
             prefs.labelSize, prefs.labelColor, prefs.labelFont, prefs.searchWindowMode,
-            prefs.searchWindowHint
+            prefs.searchWindowHint, prefs.searchWindowTopMargin, prefs.searchWindowSideMargin
         )
         if (key == appliedStyle) return
         appliedStyle = key
@@ -720,25 +726,7 @@ class SearchController(
         val resolved = styles.of(SurfaceId.DRAWER)
         val bar = styles.of(SurfaceId.SEARCH_BAR)
         val windowMode = windowMode()
-        val params = ui.root.layoutParams as? android.view.ViewGroup.MarginLayoutParams
-        if (params != null) {
-            val side = if (windowMode) binding.root.dp(14f).toInt() else 0
-            params.leftMargin = side
-            params.rightMargin = side
-            params.topMargin = if (windowMode) binding.root.dp(WINDOW_TOP_DP).toInt() else 0
-            params.bottomMargin = if (windowMode) binding.root.dp(WINDOW_BOTTOM_DP).toInt() else 0
-            // The floating card wraps its list; the full-screen sheet fills
-            // the window.
-            params.height = if (windowMode) ViewGroup.LayoutParams.WRAP_CONTENT else ViewGroup.LayoutParams.MATCH_PARENT
-            ui.root.layoutParams = params
-            // The inset listener caps the card's list from these margins.
-            ViewCompat.requestApplyInsets(ui.root)
-        }
-        (ui.searchResults.layoutParams as? LinearLayout.LayoutParams)?.let { list ->
-            list.height = if (windowMode) ViewGroup.LayoutParams.WRAP_CONTENT else 0
-            list.weight = if (windowMode) 0f else 1f
-            ui.searchResults.layoutParams = list
-        }
+        applyPanelLayout(ui, windowMode, prefs.searchWindowSideMargin)
         if (windowMode) {
             ui.root.background = com.supernova.launcher.ui.theme.SurfaceShapes.background(
                 resolved.surface, null, binding.root.dp(24f)
@@ -761,6 +749,27 @@ class SearchController(
             surface.appliedStyle = null
             styleSurface(surface)
         }
+    }
+
+    private fun applyPanelLayout(ui: ViewSearchOverlayBinding, floating: Boolean, sideDp: Int) {
+        val panel = ui.root
+        (panel.layoutParams as? ViewGroup.MarginLayoutParams)?.let { params ->
+            val side = if (floating) panel.context.dp(sideDp) else 0
+            params.leftMargin = side
+            params.rightMargin = side
+            params.bottomMargin = if (floating) panel.dp(WINDOW_BOTTOM_DP).toInt() else 0
+            params.height = if (floating) ViewGroup.LayoutParams.WRAP_CONTENT else ViewGroup.LayoutParams.MATCH_PARENT
+            panel.layoutParams = params
+        }
+        (ui.searchResults.layoutParams as? LinearLayout.LayoutParams)?.let { params ->
+            params.height = if (floating) ViewGroup.LayoutParams.WRAP_CONTENT else 0
+            params.weight = if (floating) 0f else 1f
+            ui.searchResults.layoutParams = params
+        }
+        // Position the first frame before the open animation starts. The
+        // listener follows later changes to the top inset or keyboard.
+        ViewCompat.getRootWindowInsets(panel)?.let { padPanel(ui, panel, it) }
+        ViewCompat.requestApplyInsets(panel)
     }
 
     // The home bar's shadow, as SearchBarView draws it: none on glass, which
@@ -811,10 +820,7 @@ class SearchController(
 
     private companion object {
         const val OPAQUE = 255
-        // WINDOW mode's floating card: its distance from the window's top and
-        // bottom edges, the room the pill takes, and the gap it keeps above
-        // the keyboard.
-        const val WINDOW_TOP_DP = 48f
+        // WINDOW mode's bottom reserve, space for the pill and keyboard gap.
         const val WINDOW_BOTTOM_DP = 160f
         const val WINDOW_PILL_DP = 68f
         const val WINDOW_IME_GAP_DP = 8f

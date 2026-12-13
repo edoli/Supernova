@@ -100,6 +100,8 @@ class BackupRoundTripTest {
         searchShortcuts = false,
         searchFolders = false,
         searchWindowMode = SearchWindowMode.WINDOW,
+        searchWindowTopMargin = 21,
+        searchWindowSideMargin = 28,
         searchAppsOneRow = true,
         searchContactCards = true,
         searchCards = false,

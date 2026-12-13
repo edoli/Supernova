@@ -323,6 +323,9 @@ object Pref {
     val searchShortcuts = bool("search_shortcuts")
     val searchFolders = bool("search_folders")
     val searchWindowMode = choice("search_window_mode", SearchWindowMode.entries)
+    const val SEARCH_WINDOW_MARGIN_MAX = 48
+    val searchWindowTopMargin = int("search_window_top_margin", 0..SEARCH_WINDOW_MARGIN_MAX)
+    val searchWindowSideMargin = int("search_window_side_margin", 0..SEARCH_WINDOW_MARGIN_MAX)
     val searchWindowTransition = choice("search_window_transition", SearchWindowTransition.entries)
     val searchAppsOneRow = bool("search_apps_one_row")
     val searchContactCards = bool("search_contact_cards")

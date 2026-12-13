@@ -493,6 +493,8 @@ data class LauncherPrefs(
     // Search window presentation: IMMERSIVE (full-screen, the original) or
     // WINDOW (floating rounded card).
     val searchWindowMode: SearchWindowMode = SearchWindowMode.IMMERSIVE,
+    val searchWindowTopMargin: Int = 14,
+    val searchWindowSideMargin: Int = 14,
     val searchWindowTransition: SearchWindowTransition = SearchWindowTransition.SLIDE_UP,
     // App results as one horizontal strip instead of vertical rows. On by
     // default.

@@ -87,6 +87,7 @@ class SettingsPreviewView @JvmOverloads constructor(
     // tick can show and hide them without rebuilding the window.
     private val searchRows = mutableMapOf<String, View>()
     private var searchAppsSecondRow: View? = null
+    private var searchFloatingPanel: View? = null
     // Desktop search bar preview: the bar itself, and the surface it wears,
     // resolved once at bind so a slider frame only re-applies the config.
     private var searchBar: SearchBarView? = null
@@ -143,6 +144,7 @@ class SettingsPreviewView @JvmOverloads constructor(
         searchRows.clear()
         searchFillsScreen = false
         searchAppsSecondRow = null
+        searchFloatingPanel = null
         searchBar = null
         searchBarSurface = null
         drawerField = null
@@ -385,6 +387,15 @@ class SettingsPreviewView @JvmOverloads constructor(
     }
 
     private fun tickSearch(prefs: LauncherPrefs) {
+        searchFloatingPanel?.let { panel ->
+            val margins = panel.layoutParams as LayoutParams
+            val side = dp(prefs.searchWindowSideMargin)
+            val top = dp(prefs.searchWindowTopMargin)
+            if (margins.leftMargin != side || margins.topMargin != top) {
+                margins.setMargins(side, top, side, margins.bottomMargin)
+                panel.layoutParams = margins
+            }
+        }
         searchAppsSecondRow?.visibility = if (prefs.searchAppsOneRow) GONE else VISIBLE
         searchRows["calc"]?.visibility = if (prefs.searchCalculator) VISIBLE else GONE
         searchRows["contact"]?.visibility =
@@ -1084,15 +1095,15 @@ class SettingsPreviewView @JvmOverloads constructor(
     // any height.
     private fun addSearchStage(panel: View, windowMode: Boolean) {
         val stage = FrameLayout(context)
-        val inset = if (windowMode) dp(8) else 0
-        val side = if (windowMode) dp(14) else 0
         stage.addView(
             panel,
             LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
-                setMargins(side, inset, side, inset)
+                bottomMargin = if (windowMode) dp(8) else 0
             }
         )
-        if (!windowMode) {
+        if (windowMode) {
+            searchFloatingPanel = panel
+        } else {
             background = panel.background
             panel.background = null
         }

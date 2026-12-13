@@ -1235,6 +1235,22 @@ object SettingsCatalogue {
                         }
                     }
                 ) { viewModel.set(Pref.searchWindowMode, it) },
+                SettingItem.Slider(
+                    R.string.search_window_top_margin,
+                    min = 0, max = Pref.SEARCH_WINDOW_MARGIN_MAX,
+                    get = { it.searchWindowTopMargin },
+                    set = { viewModel.set(Pref.searchWindowTopMargin, it) },
+                    display = { context.getString(R.string.padding_dp_value, it) },
+                    preview = { prefs, value -> prefs.copy(searchWindowTopMargin = value) }
+                ).hiddenWhen { dependsOn(R.string.search_window_mode, it.searchWindowMode != SearchWindowMode.WINDOW) },
+                SettingItem.Slider(
+                    R.string.search_window_side_margin,
+                    min = 0, max = Pref.SEARCH_WINDOW_MARGIN_MAX,
+                    get = { it.searchWindowSideMargin },
+                    set = { viewModel.set(Pref.searchWindowSideMargin, it) },
+                    display = { context.getString(R.string.padding_dp_value, it) },
+                    preview = { prefs, value -> prefs.copy(searchWindowSideMargin = value) }
+                ).hiddenWhen { dependsOn(R.string.search_window_mode, it.searchWindowMode != SearchWindowMode.WINDOW) },
                 rows.choice(
                     R.string.search_window_animation, SearchWindowTransition.entries,
                     { it.searchWindowTransition },
