@@ -63,6 +63,11 @@
     <string name="widget_span">%1$d × %2$d</string>
     <string name="widget_add_interrupted">Widget setup was interrupted, please try again</string>
     <string name="widget_settings">Widget settings</string>
+    <string name="widget_show_title">Show widget title</string>
+    <string name="widget_background">Background</string>
+    <string name="widget_content_padding">Content padding</string>
+    <string name="widget_padding_horizontal">Horizontal</string>
+    <string name="widget_padding_vertical">Vertical</string>
     <string name="widget_bind_failed">Couldn\'t add the widget</string>
     <string name="widget_configure_failed">Couldn\'t open widget settings</string>
     <string name="widget_provider_missing">Widget is no longer available</string>

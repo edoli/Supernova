@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingHorizontal="@dimen/space_sm"
+        android:paddingVertical="@dimen/space_xs">
+
+        <com.google.android.material.switchmaterial.SwitchMaterial
+            android:id="@+id/widgetShowTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="@dimen/space_md"
+            android:minHeight="48dp"
+            android:text="@string/widget_show_title"
+            android:textColor="@color/settingsText"
+            android:textSize="@dimen/text_body" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="@dimen/space_md"
+            android:layout_marginTop="@dimen/space_ms"
+            android:fontFamily="sans-serif-medium"
+            android:text="@string/widget_background"
+            android:textColor="@color/settingsText"
+            android:textSize="@dimen/text_body" />
+
+        <com.google.android.material.button.MaterialButtonToggleGroup
+            android:id="@+id/widgetBackground"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="@dimen/space_md"
+            android:layout_marginTop="@dimen/space_xs"
+            app:selectionRequired="true"
+            app:singleSelection="true">
+
+            <Button
+                android:id="@+id/widget_background_default"
+                style="@style/Widget.Supernova.Button.Segment"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/option_default" />
+
+            <Button
+                android:id="@+id/widget_background_none"
+                style="@style/Widget.Supernova.Button.Segment"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/option_none" />
+
+            <Button
+                android:id="@+id/widget_background_custom"
+                style="@style/Widget.Supernova.Button.Segment"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/color_hue" />
+        </com.google.android.material.button.MaterialButtonToggleGroup>
+
+        <include
+            android:id="@+id/widgetIconSize"
+            layout="@layout/item_setting_slider" />
+
+        <include
+            android:id="@+id/widgetLabelSize"
+            layout="@layout/item_setting_slider" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="@dimen/space_md"
+            android:layout_marginTop="@dimen/space_md"
+            android:accessibilityHeading="true"
+            android:fontFamily="sans-serif-medium"
+            android:text="@string/widget_content_padding"
+            android:textColor="@color/settingsText"
+            android:textSize="@dimen/text_body" />
+
+        <include
+            android:id="@+id/widgetPaddingHorizontal"
+            layout="@layout/item_setting_slider" />
+
+        <include
+            android:id="@+id/widgetPaddingVertical"
+            layout="@layout/item_setting_slider" />
+    </LinearLayout>
+</ScrollView>

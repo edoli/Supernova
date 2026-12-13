@@ -38,6 +38,7 @@ internal class AppActivityWidgets(private val graph: AppGraph) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
     private val manager by lazy { AppWidgetManager.getInstance(graph.application) }
     private val views by lazy { AppActivityWidgetViews(graph.application, graph.catalog) }
+    internal val appearance by lazy { AppActivityAppearanceStore(graph.application) }
     private val categories = MutableStateFlow(emptySet<AppActivityCategory>())
     private var hosts = emptyMap<Int, Host>()
     private var observer: Job? = null
@@ -68,7 +69,10 @@ internal class AppActivityWidgets(private val graph: AppGraph) {
                 runLogged("sync app activity widgets") {
                     hosts = types.flatMap { type ->
                         manager.getAppWidgetIds(ComponentName(graph.application, type.provider)).map { id ->
-                            id to Host(type, AppActivityWidgetSizes.from(manager.getAppWidgetOptions(id)))
+                            val style = appearance.read(id)
+                            val metrics = graph.application.resources.displayMetrics
+                            val sizes = AppActivityWidgetSizes.from(manager.getAppWidgetOptions(id), style, metrics)
+                            id to Host(type, sizes, style)
                         }
                     }.toMap()
                     displayed.keys.retainAll(hosts.keys)
@@ -99,13 +103,13 @@ internal class AppActivityWidgets(private val graph: AppGraph) {
     }
 
     private fun publish(ranked: Map<AppActivityCategory, List<LaunchableApp>>) {
-        val icons = mutableMapOf<LaunchableApp, Bitmap>()
+        val icons = mutableMapOf<Pair<LaunchableApp, Int>, Bitmap>()
         hosts.forEach { (id, host) ->
             val apps = ranked[host.type.category]?.take(host.sizes.maxApps) ?: return@forEach
             val next = Displayed(host, apps)
             if (displayed[id] != next) {
                 runLogged("draw app activity widget") {
-                    val widget = views.render(host.type.title, host.sizes, apps, icons)
+                    val widget = views.render(host.type.title, host.sizes, host.appearance, apps, icons)
                     manager.updateAppWidget(id, widget)
                     displayed[id] = next
                 }
@@ -117,7 +121,7 @@ internal class AppActivityWidgets(private val graph: AppGraph) {
         scope.launch { runLogged("record widget app launch") { graph.preferences.recordLaunch(app.activityKey()) } }
     }
 
-    private data class Host(val type: Type, val sizes: AppActivityWidgetSizes)
+    private data class Host(val type: Type, val sizes: AppActivityWidgetSizes, val appearance: AppActivityAppearance)
     private data class Displayed(val host: Host, val apps: List<LaunchableApp>)
     private data class Type(
         val provider: Class<out AppActivityWidgetProvider>,

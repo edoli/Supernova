@@ -221,6 +221,12 @@
             android:taskAffinity=""
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
+        <activity
+            android:name=".widget.AppActivityWidgetSettingsActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:theme="@style/Theme.Supernova.Transparent" />
+
         <receiver
             android:name=".widget.FrequentAppsWidget"
             android:exported="false"

@@ -20,6 +20,7 @@ abstract class AppActivityWidgetProvider : AppWidgetProvider() {
     }
 
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
+        context.appGraph.activityWidgets.appearance.remove(appWidgetIds)
         sync(context)
     }
 

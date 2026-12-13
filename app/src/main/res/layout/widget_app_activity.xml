@@ -17,6 +17,9 @@
         android:gravity="center_vertical|start"
         android:includeFontPadding="false"
         android:maxLines="1"
+        android:shadowColor="#66000000"
+        android:shadowDy="1"
+        android:shadowRadius="1.5"
         android:textColor="@color/textPrimary"
         android:textSize="14sp" />
 
@@ -26,6 +29,9 @@
         android:layout_height="0dp"
         android:layout_weight="1"
         android:gravity="center"
+        android:shadowColor="#66000000"
+        android:shadowDy="1"
+        android:shadowRadius="1.5"
         android:textColor="@color/textSecondary"
         android:textSize="12sp"
         android:visibility="gone" />
