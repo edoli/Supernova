@@ -327,6 +327,7 @@ object Pref {
     val searchWindowTopMargin = int("search_window_top_margin", 0..SEARCH_WINDOW_MARGIN_MAX)
     val searchWindowSideMargin = int("search_window_side_margin", 0..SEARCH_WINDOW_MARGIN_MAX)
     val searchWindowTransition = choice("search_window_transition", SearchWindowTransition.entries)
+    val searchTopHitCard = bool("search_top_hit_card")
     val searchAppsOneRow = bool("search_apps_one_row")
     val searchContactCards = bool("search_contact_cards")
     val searchCards = bool("search_cards")

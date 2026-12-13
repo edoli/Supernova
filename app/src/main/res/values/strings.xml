@@ -608,6 +608,7 @@
     <string name="search_window_side_margin">Side margin</string>
     <string name="search_window_animation">Search animation</string>
     <string name="search_expand_from_top">Expand from top</string>
+    <string name="search_top_hit_card">Show top app result as a card</string>
     <string name="search_apps_one_row">Limit apps to one row</string>
     <string name="search_apps_one_row_summary">App results in one row that scrolls sideways</string>
     <!-- Buttons: call or message a contact. -->

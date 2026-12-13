@@ -1263,6 +1263,11 @@ object SettingsCatalogue {
                 ) { viewModel.set(Pref.searchWindowTransition, it) }
                     .blockedWhen { animationsOff(it) ?: phoneAnimationsOff(it) },
                 SettingItem.Toggle(
+                    R.string.search_top_hit_card,
+                    get = { it.searchTopHitCard },
+                    set = { viewModel.set(Pref.searchTopHitCard, it) }
+                ),
+                SettingItem.Toggle(
                     R.string.search_apps_one_row,
                     get = { it.searchAppsOneRow },
                     set = { viewModel.set(Pref.searchAppsOneRow, it) },

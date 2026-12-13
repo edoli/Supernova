@@ -433,7 +433,8 @@ class SearchController(
 
     private fun submitResults(surface: Surface, query: String) {
         val prefs = viewModel.state.value.prefs
-        surface.adapter.submitResults(surface.lastResults, query, topHit(surface, query), prefs, prefs.searchAppsOneRow)
+        val topHit = topHit(surface, query, prefs.searchTopHitCard)
+        surface.adapter.submitResults(surface.lastResults, query, topHit, prefs, prefs.searchAppsOneRow)
     }
 
     // The list's colors and column count, per surface and only when the
@@ -490,9 +491,9 @@ class SearchController(
 
     // Top hit: once the query is a few letters and the best match
     // starts with it, that app becomes a card carrying its own shortcuts.
-    private fun topHit(surface: Surface, query: String): SearchResultsAdapter.TopHit? {
+    private fun topHit(surface: Surface, query: String, showCard: Boolean): SearchResultsAdapter.TopHit? {
         val app = (surface.lastResults.firstOrNull { it is SearchResult.App } as? SearchResult.App)?.app
-            ?.takeIf { query.length >= TOP_HIT_MIN_CHARS && it.label.startsWith(query, ignoreCase = true) }
+            ?.takeIf { showCard && query.length >= TOP_HIT_MIN_CHARS && it.label.startsWith(query, ignoreCase = true) }
         val shortcuts = surface.topHitShortcuts.forApp(app) {
             submitResults(surface, surface.input.text.toString().trim())
         }

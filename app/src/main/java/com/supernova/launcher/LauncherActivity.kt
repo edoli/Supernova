@@ -2194,6 +2194,7 @@ class LauncherActivity :
                     // install) runs a showing query again.
                     if (last != null) {
                         val searchOptionsChanged = last.prefs.searchShortcuts != state.prefs.searchShortcuts ||
+                            last.prefs.searchTopHitCard != state.prefs.searchTopHitCard ||
                             last.prefs.hiddenApps != state.prefs.hiddenApps ||
                             last.prefs.drawerGroups != state.prefs.drawerGroups
                         val searchAppsChanged = last.apps !== state.apps || last.pausedApps != state.pausedApps ||

@@ -496,6 +496,7 @@ data class LauncherPrefs(
     val searchWindowTopMargin: Int = 14,
     val searchWindowSideMargin: Int = 14,
     val searchWindowTransition: SearchWindowTransition = SearchWindowTransition.SLIDE_UP,
+    val searchTopHitCard: Boolean = true,
     // App results as one horizontal strip instead of vertical rows. On by
     // default.
     val searchAppsOneRow: Boolean = true,
