@@ -76,6 +76,7 @@ android {
     // language of res/values is named in res/resources.properties.
     androidResources {
         generateLocaleConfig = true
+        noCompress += "tflite"
     }
 
     // Settings > Language (AppLanguage) can switch to any language the app
@@ -199,6 +200,10 @@ dependencies {
     implementation(libs.serialization.json)
     implementation(libs.androidx.activity.ktx)
     implementation(libs.androidx.fragment.ktx)
+    implementation(libs.litert) {
+        // The interpreter reads a bundled asset directly.
+        exclude(group = "com.google.android.play", module = "ai-delivery")
+    }
 
     // Installs the baseline profile on devices that take one (API 28+), so a
     // fresh install runs pre-compiled code for the start-up path the

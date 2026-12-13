@@ -800,8 +800,13 @@ data class LaunchableApp(
     // (dual apps) are not work apps and stay on the personal list.
     val work: Boolean = false,
     val updateTime: Long = 0L,
-    val englishTitle: String? = null
-)
+    val englishTitle: String? = null,
+    val koreanModelNames: List<String> = emptyList()
+) {
+    internal val koreanSearchNames by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        com.supernova.launcher.search.KoreanAppSearch.names(this)
+    }
+}
 
 data class PrivateSpace(
     val userSerial: Long,

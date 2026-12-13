@@ -20,6 +20,8 @@ import android.provider.Settings
 import android.util.LruCache
 import androidx.core.graphics.drawable.toDrawable
 import com.supernova.launcher.runLogged
+import com.supernova.launcher.search.KoreanAppSearch
+import com.supernova.launcher.search.KoreanNameModel
 import java.util.Locale
 
 sealed interface AppChange {
@@ -101,6 +103,7 @@ class AppCatalog(
     private val appChanges = AppChanges(context, launcherApps, ::serialFor, packageUpdateTimes::invalidate)
     private val profiles = ProfileState(launcherApps, userManager, ::serialFor)
     private val diskIcons = IconDiskCache(context)
+    private val koreanNameModel = KoreanNameModel(context)
 
     fun listLaunchableApps(): List<LaunchableApp> {
         val infoCache = mutableMapOf<String, LauncherActivityInfo>()
@@ -120,7 +123,10 @@ class AppCatalog(
                 info.launchableApp(
                     serial, isPrivate, isWork, updateTimes[component.packageName] ?: 0L,
                     englishTitle = info.englishTitle(context, englishConfig)
-                )
+                ).let { app ->
+                    val names = KoreanAppSearch.modelNames(app, koreanNameModel::names)
+                    if (names.isEmpty()) app else app.copy(koreanModelNames = names)
+                }
             }
         }.let { apps -> LabelOrder.sorted(OwnSettings.addedTo(apps, OwnSettings.app(context, ownSerial))) { it.label } }
         activityInfoByKey = infoCache

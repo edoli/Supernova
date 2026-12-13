@@ -9,7 +9,7 @@ import com.supernova.launcher.data.LaunchableApp
 object AppMatcher {
 
     // Lower tier = better. Ranges are char indices into the label.
-    class Match(val tier: Int, val ranges: List<IntRange>)
+    class Match(val tier: Int, val ranges: List<IntRange>, internal val pronunciationRank: Int = 0)
 
     const val TIER_PREFIX = 0
     const val TIER_WORD_PREFIX = 1
@@ -41,22 +41,34 @@ object AppMatcher {
         private val literal = text.lowercase()
         private val compactLiteral = literal.filterNot(Char::isWhitespace)
         private val hangul = HangulSearch.Query(text)
+        private val pronunciation by lazy(LazyThreadSafetyMode.NONE) { KoreanAppSearch.Query(text) }
 
         fun matchApp(app: LaunchableApp): Match? {
+            val titleMatch = matchAppTitles(app)
+            if (titleMatch != null && titleMatch.tier <= TIER_HANGUL) return titleMatch
+            return pronunciation.rank(app)?.let { Match(TIER_HANGUL, emptyList(), it) } ?: titleMatch
+        }
+
+        private fun matchAppTitles(app: LaunchableApp): Match? {
             val labelMatch = match(app.label)
-            val title = app.englishTitle
-            if (compactLiteral.isEmpty() || title.isNullOrBlank() || labelMatch?.tier == TIER_PREFIX) {
-                return labelMatch
-            }
-            val englishMatch = if (title == app.label) labelMatch else match(title)
-            val tier = englishMatch?.tier?.takeIf { it <= TIER_SUBSTRING }
-                ?: compactEnglishTier(title) ?: englishMatch?.tier
+            if (compactLiteral.isEmpty() || labelMatch?.tier == TIER_PREFIX) return labelMatch
+            val tier = sequenceOf(app.englishTitle, KoreanAppNames[app.packageName]?.english)
+                .filterNotNull()
+                .filter { it.isNotBlank() && it != app.label }
+                .distinct()
+                .mapNotNull(::englishTier)
+                .minOrNull()
             // English title ranges are not offsets into the displayed label.
             return if (tier != null && (labelMatch == null || tier < labelMatch.tier)) {
                 Match(tier, emptyList())
             } else {
                 labelMatch
             }
+        }
+
+        private fun englishTier(title: String): Int? {
+            val tier = match(title)?.tier
+            return tier?.takeIf { it <= TIER_SUBSTRING } ?: compactEnglishTier(title) ?: tier
         }
 
         private fun compactEnglishTier(title: String): Int? {

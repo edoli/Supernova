@@ -24,6 +24,7 @@ class AppSearchProvider(
                 // A typo stands level with a run here, as it always has.
                 compareBy<Pair<LaunchableApp, AppMatcher.Match>> { it.second.tier.coerceAtMost(AppMatcher.TIER_LOOSE) }
                     .thenBy { it.second.ranges.isEmpty() }
+                    .thenBy { it.second.pronunciationRank }
                     .thenByDescending { counts[countKey(it.first)] ?: 0 }
                     .then(com.supernova.launcher.data.LabelOrder.by { it.first.label })
             )
