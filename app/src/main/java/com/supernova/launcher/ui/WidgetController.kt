@@ -41,6 +41,8 @@ import com.supernova.launcher.widget.WidgetHostRestore
 import com.supernova.launcher.widget.WidgetResizeFrame
 import com.supernova.launcher.widget.WidgetSizing
 import com.supernova.launcher.widget.ClockEditor
+import com.supernova.launcher.widget.ClockFontPicker
+import com.supernova.launcher.widget.WidgetCorners
 import com.supernova.launcher.widget.ClockView
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -698,9 +700,11 @@ class WidgetController(
         return hostView
     }
 
+    private val clockFonts = ClockFontPicker(activity)
+
     fun editClock(item: LauncherItem, anchor: View) {
         val spec = item.clock ?: return
-        ClockEditor(activity, viewModel.state.value.prefs, spec, anchor.width, anchor.height).show {
+        ClockEditor(activity, viewModel.state.value.prefs, spec, anchor.width, anchor.height).show(clockFonts) {
             viewModel.setClock(item.id, it)
         }
     }
@@ -742,13 +746,13 @@ class WidgetController(
     // update, because API 31+ replaces a one-time outline with the
     // framework's own rounded-corner enforcement.
     private fun applyWidgetCornerRadius(hostView: View) {
-        val radiusDp = viewModel.state.value.prefs.widgetCornerRadius
+        val radius = WidgetCorners.px(activity, viewModel.state.value.prefs)
         if (hostView is com.supernova.launcher.widget.SupernovaWidgetHostView) {
-            hostView.cornerRadiusPx = if (radiusDp > 0) activity.dp(radiusDp).toFloat() else 0f
+            hostView.cornerRadiusPx = radius
             return
         }
-        if (radiusDp > 0) {
-            hostView.outlineProvider = RoundedOutlineProvider(activity.dp(radiusDp).toFloat())
+        if (radius > 0f) {
+            hostView.outlineProvider = RoundedOutlineProvider(radius)
             hostView.clipToOutline = true
         } else {
             hostView.outlineProvider = android.view.ViewOutlineProvider.BACKGROUND

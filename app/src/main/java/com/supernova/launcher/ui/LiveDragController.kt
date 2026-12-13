@@ -1,5 +1,7 @@
 package com.supernova.launcher.ui
 
+import com.supernova.launcher.widget.WidgetCorners
+
 import android.animation.Animator
 import android.animation.ObjectAnimator
 import android.animation.ValueAnimator
@@ -872,7 +874,8 @@ class LiveDragController(
                 if (anchor.width > 0 && anchor.height > 0) {
                     // A snapshot ignores the host view's outline clip, so the
                     // corner radius is cut into the picture by hand.
-                    val radius = context.dp(viewModel.state.value.prefs.widgetCornerRadius).toFloat()
+                    // Native clocks already draw their own rounded background.
+                    val radius = if (item.clock != null) 0f else WidgetCorners.px(context, viewModel.state.value.prefs)
                     runLogged("draw drag picture") {
                         DragPicture(roundedCorners(anchor.drawToBitmap(), radius), anchor.screenRect())
                     }

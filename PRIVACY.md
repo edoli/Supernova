@@ -33,6 +33,8 @@ most are off until you turn the feature on.
 
 Your layout, settings, icons, folders, drawer groups, automatic backups and
 a crash log are kept in Supernova's private app storage on your phone.
+Fonts you import for clocks are copied to private storage on this device.
+Layout backups include the font reference, but not the font file.
 Uninstalling Supernova, or clearing its storage, deletes them.
 
 ## When something leaves your phone

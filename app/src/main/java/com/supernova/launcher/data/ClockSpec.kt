@@ -23,7 +23,10 @@ data class ClockSpec(
     val accent: Int = 0xFFACDFFF.toInt(),
     val background: Int = 0xD51A202D.toInt(),
     val radius: Int = 24,
-    val showTime: Boolean = true
+    val showTime: Boolean = true,
+    val systemRadius: Boolean = false,
+    // Private font library key. No document URI or font data in layout backups.
+    val customFont: String? = null
 ) {
     enum class Face { DIGITAL, STACKED, ANALOG }
     enum class Format { SYSTEM, H12, H24 }

@@ -17,7 +17,11 @@ import androidx.core.graphics.createBitmap
 import com.supernova.launcher.R
 import com.supernova.launcher.data.ClockSpec
 import com.supernova.launcher.data.LauncherPrefs
-import com.supernova.launcher.ui.dp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 
@@ -46,6 +50,9 @@ internal class ClockView(context: Context, initial: ClockSpec) : View(context) {
     private var time = ""
     private var date = ""
     private var active = false
+    private var fontJob: Job? = null
+    private var customTypeface: Typeface? = initial.customFont?.let(ClockFonts::cached)
+    var radiusScale = 1f
     private val tick = Runnable { refresh() }
     // Pager children can move on screen without a visibility or size change.
     private val visibilityCheck = ViewTreeObserver.OnPreDrawListener {
@@ -58,7 +65,12 @@ internal class ClockView(context: Context, initial: ClockSpec) : View(context) {
 
     var spec = initial
         set(value) {
+            val changed = field.customFont != value.customFont
             field = value
+            if (changed) {
+                customTypeface = value.customFont?.let(ClockFonts::cached)
+                if (isAttachedToWindow) loadFont()
+            }
             refresh()
         }
 
@@ -68,13 +80,25 @@ internal class ClockView(context: Context, initial: ClockSpec) : View(context) {
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
+        loadFont()
         viewTreeObserver.addOnPreDrawListener(visibilityCheck)
     }
 
     override fun onDetachedFromWindow() {
+        fontJob?.cancel()
         viewTreeObserver.removeOnPreDrawListener(visibilityCheck)
         setActive(false)
         super.onDetachedFromWindow()
+    }
+
+    private fun loadFont() {
+        fontJob?.cancel()
+        val key = spec.customFont ?: return
+        if (customTypeface != null) return
+        fontJob = CoroutineScope(Dispatchers.Main.immediate).launch {
+            customTypeface = withContext(Dispatchers.IO) { ClockFonts.load(context, key) }
+            refresh()
+        }
     }
 
     override fun onVisibilityAggregated(isVisible: Boolean) {
@@ -117,7 +141,8 @@ internal class ClockView(context: Context, initial: ClockSpec) : View(context) {
             ClockSpec.Font.SERIF -> "serif"
             ClockSpec.Font.MONO -> "monospace"
         }
-        ink.typeface = Typeface.create(Typeface.create(family, Typeface.NORMAL), spec.weight.coerceIn(100, 900), false)
+        val base = customTypeface ?: Typeface.create(family, Typeface.NORMAL)
+        ink.typeface = Typeface.create(base, spec.weight.coerceIn(100, 900), false)
         invalidate()
         if (active) {
             removeCallbacks(tick)
@@ -125,17 +150,11 @@ internal class ClockView(context: Context, initial: ClockSpec) : View(context) {
         }
     }
 
-    private fun aligned(space: Float) = when (spec.alignment) {
-        ClockSpec.Alignment.LEFT -> 0f
-        ClockSpec.Alignment.CENTER -> space / 2
-        ClockSpec.Alignment.RIGHT -> space
-    }
-
     override fun onDraw(canvas: Canvas) {
         val w = width.toFloat()
         val h = height.toFloat()
         if (w < 1 || h < 1) return
-        val radius = dp(spec.radius.coerceIn(0, 120).toFloat())
+        val radius = WidgetCorners.px(context, spec) * radiusScale
         ink.color = spec.background
         canvas.drawRoundRect(0f, 0f, w, h, radius, radius, ink)
         val scale = spec.scale.coerceIn(40, 100) / 100f
@@ -227,4 +246,10 @@ internal class ClockView(context: Context, initial: ClockSpec) : View(context) {
             return createBitmap(width, height).also { view.draw(Canvas(it)) }
         }
     }
+}
+
+private fun ClockView.aligned(space: Float) = when (spec.alignment) {
+    ClockSpec.Alignment.LEFT -> 0f
+    ClockSpec.Alignment.CENTER -> space / 2
+    ClockSpec.Alignment.RIGHT -> space
 }

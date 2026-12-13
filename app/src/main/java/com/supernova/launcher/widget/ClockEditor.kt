@@ -46,9 +46,11 @@ internal class ClockEditor(
         set(value) { preview.spec = value }
 
     private fun dp(value: Int) = context.dp(value)
-    private fun text(id: Int) = context.getString(id)
 
-    fun show(save: (ClockSpec) -> Unit) {
+    private lateinit var fontPicker: ClockFontPicker
+
+    fun show(fonts: ClockFontPicker, save: (ClockSpec) -> Unit) {
+        fontPicker = fonts
         val root = context.column()
         val stage = FrameLayout(context).apply {
             background = GradientDrawable(
@@ -59,6 +61,7 @@ internal class ClockEditor(
                 val fit = minOf((view.width - dp(16)) / widgetWidth.coerceAtLeast(1).toFloat(),
                     (view.height - dp(16)) / widgetHeight.coerceAtLeast(1).toFloat())
                 val params = preview.layoutParams
+                preview.radiusScale = fit.coerceAtLeast(0f)
                 val w = (widgetWidth * fit).toInt().coerceAtLeast(1)
                 val h = (widgetHeight * fit).toInt().coerceAtLeast(1)
                 if (params.width != w || params.height != h) {
@@ -94,49 +97,67 @@ internal class ClockEditor(
             buildControls()
         }
         if (draft.showTime) {
-            choice(R.string.clock_face, ClockPreset.entries.map { text(it.title) }, draft.face.ordinal) {
+            choice(R.string.clock_face, ClockPreset.entries.map { context.getString(it.title) }, draft.face.ordinal) {
                 draft = draft.copy(face = ClockSpec.Face.entries[it])
                 buildControls()
             }
             if (draft.face != ClockSpec.Face.ANALOG) {
                 choice(R.string.clock_format, listOf(R.string.clock_system, R.string.clock_12, R.string.clock_24)
-                    .map(::text), draft.format.ordinal) { draft = draft.copy(format = ClockSpec.Format.entries[it]) }
+                    .map(context::getString), draft.format.ordinal) {
+                    draft = draft.copy(format = ClockSpec.Format.entries[it])
+                }
             }
         }
         val zones = listOf("") + ZoneId.getAvailableZoneIds().filter { '/' in it || it == "UTC" }.sorted()
-        choice(R.string.clock_zone, zones.map { it.ifEmpty { text(R.string.clock_system) }.replace('_', ' ') },
+        val system = context.getString(R.string.clock_system)
+        choice(R.string.clock_zone, zones.map { it.ifEmpty { system }.replace('_', ' ') },
             zones.indexOf(draft.zone).coerceAtLeast(0)) { draft = draft.copy(zone = zones[it]) }
         if (draft.showTime) {
             toggle(R.string.clock_seconds, draft.seconds) { draft = draft.copy(seconds = it) }
             toggle(R.string.clock_date, draft.date) { draft = draft.copy(date = it) }
         }
+        buildAppearance()
+    }
+
+    private fun buildAppearance() {
         val defaults = ClockPreset.entries.first { it.spec.face == draft.face }.spec
         color(R.string.style_slot_text, draft.foreground, defaults.foreground) { draft = draft.copy(foreground = it) }
         if (draft.showTime) {
             color(R.string.style_slot_accent, draft.accent, defaults.accent) { draft = draft.copy(accent = it) }
         }
         color(R.string.widget_background, draft.background, defaults.background) { draft = draft.copy(background = it) }
-        if (!draft.showTime || draft.face != ClockSpec.Face.ANALOG) {
-            choice(R.string.label_card_font, listOf(R.string.font_default, R.string.font_condensed,
-                R.string.font_serif, R.string.font_monospace).map(::text), draft.font.ordinal) {
-                draft = draft.copy(font = ClockSpec.Font.entries[it])
+        if (draft.showDate || draft.face != ClockSpec.Face.ANALOG) {
+            val fontValue = label("", true).apply { maxWidth = dp(144); gravity = Gravity.END }
+            val fontRow = row(R.string.label_card_font, fontValue)
+            fontPicker.bind(fontRow, fontValue, draft) { font, key ->
+                draft = draft.copy(font = font, customFont = key)
+                buildControls()
             }
+            controls.addView(label(context.getString(R.string.clock_font_help), true))
             slider(R.string.clock_weight, 100..900 step 50, draft.weight, { it.toString() }) {
                 draft = draft.copy(weight = it)
             }
         }
         choice(R.string.clock_alignment, listOf(R.string.tab_align_start, R.string.tab_align_center,
-            R.string.clock_right).map(::text), draft.alignment.ordinal) {
+            R.string.clock_right).map(context::getString), draft.alignment.ordinal) {
             draft = draft.copy(alignment = ClockSpec.Alignment.entries[it])
         }
         slider(R.string.clock_size, 40..100, draft.scale, { context.getString(R.string.opacity_percent, it) }) {
             draft = draft.copy(scale = it)
         }
-        slider(R.string.style_corner_radius, 0..120, draft.radius,
-            { context.getString(R.string.padding_dp_value, it) }) {
-            draft = draft.copy(radius = it)
+        if (WidgetCorners.supported) {
+            toggle(R.string.clock_system_radius, draft.systemRadius, WidgetCorners.systemDp(context)) {
+                draft = draft.copy(systemRadius = it)
+                buildControls()
+            }
         }
-        controls.addView(label(text(R.string.clock_hint), true))
+        if (!WidgetCorners.supported || !draft.systemRadius) {
+            slider(R.string.style_corner_radius, 0..WidgetCorners.MAX_CLOCK_RADIUS, draft.radius,
+                { context.getString(R.string.padding_dp_value, it) }) {
+                draft = draft.copy(radius = it)
+            }
+        }
+        controls.addView(label(context.getString(R.string.clock_hint), true))
     }
 
     private fun label(value: String, secondary: Boolean = false) = TextView(context).apply {
@@ -148,7 +169,7 @@ internal class ClockEditor(
     private fun row(title: Int, end: View) = LinearLayout(context).apply {
         gravity = Gravity.CENTER_VERTICAL
         minimumHeight = dp(48)
-        addView(label(text(title)), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        addView(label(context.getString(title)), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
         addView(end)
         controls.addView(this, MATCH_PARENT, WRAP_CONTENT)
     }
@@ -167,11 +188,11 @@ internal class ClockEditor(
         }
     }
 
-    private fun toggle(title: Int, current: Boolean, update: (Boolean) -> Unit) {
+    private fun toggle(title: Int, current: Boolean, amount: Int? = null, update: (Boolean) -> Unit) {
         controls.addView(SwitchCompat(context).apply {
             showText = false
             setTextColor(context.getColor(R.color.textPrimary))
-            setText(title)
+            text = if (amount == null) context.getString(title) else context.getString(title, amount)
             minHeight = dp(48)
             textSize = 16f
             isChecked = current
