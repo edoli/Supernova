@@ -110,7 +110,9 @@ data class LauncherItem(
     // Folders only, Edit's Hide label: the icon shows no label. The name
     // stays, for the open folder, search and screen readers. Apps and
     // shortcuts keep theirs in appEdit and shortcutEdit.
-    val hideLabel: Boolean = false
+    val hideLabel: Boolean = false,
+    // A native clock has no Android host id or provider, even after restore.
+    val clock: ClockSpec? = null
 ) {
     // The label as drawn under the icon. A folder's hidden one is blank, not
     // gone, so it keeps its line and the icon stays level with its row.

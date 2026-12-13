@@ -532,6 +532,12 @@ class LauncherRepository(private val context: Context) {
             label = label,
             userSerial = userSerial
         )
+        placeWidget(widget, cols, rows, displace)
+    }
+
+    internal suspend fun placeWidget(
+        widget: LauncherItem, cols: Int, rows: Int, displace: List<WorkspaceGeometry.ReorderMove>
+    ) {
         mutateFitted(cols, rows) { original ->
             val current = applyDisplacement(original, displace, null, cols, rows) ?: original
             // The widget is already bound by now, so if the layout changed
@@ -580,6 +586,14 @@ class LauncherRepository(private val context: Context) {
             )
         }
         return saved
+    }
+
+    suspend fun setClock(itemId: String, clock: ClockSpec) {
+        mutate { model ->
+            model.copy(items = model.items.map {
+                if (it.id == itemId && it.clock != null) it.copy(clock = clock) else it
+            })
+        }
     }
 
     suspend fun setWidgetPadding(itemId: String, paddingDp: Int?) {

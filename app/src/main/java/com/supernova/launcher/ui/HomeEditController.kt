@@ -1,6 +1,5 @@
 package com.supernova.launcher.ui
 
-import android.appwidget.AppWidgetProviderInfo
 import android.content.Context
 import android.content.res.ColorStateList
 import android.os.Build
@@ -38,9 +37,9 @@ class HomeEditController(
         fun setDefaultPage(page: Int)
         fun openWallpapers()
         fun openSettings()
-        fun pickWidget(info: AppWidgetProviderInfo)
+        fun pickWidget(info: WidgetSource)
         // A widget long-pressed in the sheet; true picks it up for a drag.
-        fun dragWidget(info: AppWidgetProviderInfo, preview: View): Boolean
+        fun dragWidget(info: WidgetSource, preview: View): Boolean
         // A shortcut row long-pressed in the sheet; true picks it up.
         fun dragShortcut(target: ShortcutTarget, icon: View): Boolean
         fun pickShortcut(target: ShortcutTarget)
@@ -313,7 +312,9 @@ class HomeEditController(
             // apps follow. Later the last list stays until the new one is
             // ready: cut to one row, the sheet lost its place and came back
             // at the top every time.
-            val own = withContext(Dispatchers.Default) { WidgetPickerGroups.launcherGroup(activity, icons) }
+            val own = withContext(Dispatchers.Default) {
+                WidgetPickerGroups.launcherGroup(activity, icons, cols to rows)
+            }
             if (isOpen && adapter.isEmpty) adapter.submit(listOf(own), expandAll = false)
             val apps = withContext(Dispatchers.Default) {
                 WidgetPickerGroups.build(activity, cellWidth, cellHeight, cols, rows, icons = icons)

@@ -1,6 +1,6 @@
 # Privacy policy
 
-Effective 18 November 2026. Applies to the Supernova launcher app
+Effective 13 December 2026. Applies to the Supernova launcher app
 (`com.supernova.launcher`) wherever it is installed from: Google Play,
 F-Droid or GitHub.
 
@@ -20,6 +20,7 @@ most are off until you turn the feature on.
 | Installed apps (`QUERY_ALL_PACKAGES`) | Showing your apps in the drawer, on the home screen and in search, and the Activities picker | Granted at install; a launcher needs it to work |
 | Contacts (`READ_CONTACTS`) | Contacts in search results and the feed's contacts card | Only when you turn on contact search or that card |
 | Calendar (`READ_CALENDAR`) | The feed's upcoming events card | Only when you add that card |
+| Alarms (`SET_ALARM`) | Opening the alarm list when you tap a clock widget. Supernova does not create or change alarms. | Granted at install |
 | Notification access | Notification badges, notifications in an app's long-press menu, and the feed's media card | Only when you turn on one of these |
 | Accessibility service | Locking the screen, opening Recent apps and opening Quick settings from a gesture. It reads no screen content and nothing you type | Only after you agree in Supernova's dialog and switch it on in Android's settings |
 | Device admin (force lock only) | Locking the screen from a gesture, as an alternative to the accessibility service. It can't wipe data or change passwords | Only if you choose this lock method |

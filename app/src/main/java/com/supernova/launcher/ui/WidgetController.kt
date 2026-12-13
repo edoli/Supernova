@@ -4,6 +4,7 @@ import android.app.Activity
 import android.appwidget.AppWidgetHostView
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProviderInfo
+import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Intent
 import android.graphics.Color
@@ -39,6 +40,8 @@ import com.supernova.launcher.widget.WidgetFeatures
 import com.supernova.launcher.widget.WidgetHostRestore
 import com.supernova.launcher.widget.WidgetResizeFrame
 import com.supernova.launcher.widget.WidgetSizing
+import com.supernova.launcher.widget.ClockEditor
+import com.supernova.launcher.widget.ClockView
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlin.math.hypot
@@ -695,7 +698,28 @@ class WidgetController(
         return hostView
     }
 
+    fun editClock(item: LauncherItem, anchor: View) {
+        val spec = item.clock ?: return
+        ClockEditor(activity, viewModel.state.value.prefs, spec, anchor.width, anchor.height).show {
+            viewModel.setClock(item.id, it)
+        }
+    }
+
     fun buildWidgetView(item: LauncherItem): View {
+        item.clock?.let { clock ->
+            return ClockView(activity, clock).apply {
+                setOnLongClickListener { host.onWidgetLongPress(it, item); true }
+                setOnClickListener {
+                    try {
+                        activity.startActivity(Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS))
+                    } catch (_: ActivityNotFoundException) {
+                        Toast.makeText(activity, R.string.clock_no_alarm, Toast.LENGTH_SHORT).show()
+                    } catch (_: SecurityException) {
+                        Toast.makeText(activity, R.string.clock_alarm_denied, Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+        }
         val widgetId = item.appWidgetId ?: return fallbackWidgetView(item)
         val hostView = widgetHostViews[widgetId]?.also(::applyWidgetCornerRadius)
             ?: run {
@@ -784,7 +808,7 @@ class WidgetController(
     // refused bind stays refused.
     fun rebindRestoredWidgets(model: LauncherModel) {
         model.items
-            .filter { it.itemType == ItemType.WIDGET && it.appWidgetId == null }
+            .filter { it.itemType == ItemType.WIDGET && it.clock == null && it.appWidgetId == null }
             .forEach { item ->
                 rebindSilently(item.id, item.widgetProvider, item.userSerial) { viewModel.setWidgetId(item.id, it) }
             }
@@ -820,6 +844,26 @@ class WidgetController(
             onPickShortcut = host::pickShortcutTarget,
             icons = WidgetPickerIcons.of(viewModel.appCatalog())
         )
+    }
+
+    fun onWidgetPicked(source: WidgetSource) {
+        when (source) {
+            is WidgetSource.External -> onWidgetPicked(source.info)
+            is WidgetSource.Clock -> {
+                val state = viewModel.state.value
+                val (cols, rows) = source.preset.spans(state.prefs)
+                TappedPlacement.place(viewModel, state.currentPage, cols, rows) { spot ->
+                    place(source, Target.Workspace(spot.page, spot.cellX, spot.cellY))
+                }
+            }
+        }
+    }
+
+    fun place(source: WidgetSource, target: Target.Workspace) {
+        when (source) {
+            is WidgetSource.External -> bind(source.info, target)
+            is WidgetSource.Clock -> viewModel.addClock(target, source.preset)
+        }
     }
 
     // A widget picked for the current page: bound at its first free area.

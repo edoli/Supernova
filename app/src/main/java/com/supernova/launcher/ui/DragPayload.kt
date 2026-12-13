@@ -1,6 +1,5 @@
 package com.supernova.launcher.ui
 
-import android.appwidget.AppWidgetProviderInfo
 import com.supernova.launcher.data.DrawerGroup
 import com.supernova.launcher.data.LaunchableApp
 import com.supernova.launcher.data.LauncherItem
@@ -34,7 +33,7 @@ sealed interface DragPayload {
     }
     // A widget dragged out of the add sheet, not yet bound; the spans are
     // the provider's defaults on the current grid.
-    data class NewWidget(val info: AppWidgetProviderInfo, val spanX: Int, val spanY: Int) : DragPayload
+    data class NewWidget(val info: WidgetSource, val spanX: Int, val spanY: Int) : DragPayload
     // A shortcut row dragged out of the add sheet: the drop keeps its cell,
     // and the row's flow (an app's shortcut screen, the activities picker,
     // a launcher action) places its result there.

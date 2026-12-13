@@ -2,6 +2,8 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
+    <!-- Samsung Clock also requires this permission to show the alarm list. -->
+    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
     <!-- The Activities picker (widget sheet > Supernova > Activities) lists
          every installed package, as a launcher's does: the activity people
          pick is often in one with no drawer icon (a system settings screen),

@@ -3,7 +3,6 @@ package com.supernova.launcher.ui
 import android.animation.Animator
 import android.animation.ObjectAnimator
 import android.animation.ValueAnimator
-import android.appwidget.AppWidgetProviderInfo
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -714,11 +713,16 @@ class LiveDragController(
     // A widget long-pressed in the add sheet: arm it like an item, with the
     // preview as the picture. Its spans are the provider's defaults, the same
     // ones a tap-to-add would use.
-    fun armWidget(info: AppWidgetProviderInfo, preview: View): Boolean {
+    fun armWidget(info: WidgetSource, preview: View): Boolean {
         if (DesktopLock.refused(context, viewModel)) return false
         val prefs = viewModel.state.value.prefs
         val (cellWidth, cellHeight) = host.currentCellSizePx()
-        val spans = WidgetSizing.defaultSpans(context, info, cellWidth, cellHeight, prefs.gridCols, prefs.gridRows)
+        val spans = when (info) {
+            is WidgetSource.Clock -> info.preset.spans(prefs)
+            is WidgetSource.External -> WidgetSizing.defaultSpans(
+                context, info.info, cellWidth, cellHeight, prefs.gridCols, prefs.gridRows
+            )
+        }
         arm(preview, DragPayload.NewWidget(info, spans.first, spans.second), menu = null)
         return true
     }
@@ -895,7 +899,9 @@ class LiveDragController(
             val boxW = (cellWidth * payload.spanX - inset * 2).coerceAtLeast(context.dp(48))
             val boxH = (cellHeight * payload.spanY - inset * 2).coerceAtLeast(context.dp(48))
             val drawable = (anchor as? android.widget.ImageView)?.drawable
-                ?: runCatching { context.packageManager.getApplicationIcon(payload.info.provider.packageName) }.getOrNull()
+                ?: (payload.info as? WidgetSource.External)?.let {
+                    runCatching { context.packageManager.getApplicationIcon(it.info.provider.packageName) }.getOrNull()
+                }
                 ?: AppCompatResources.getDrawable(context, R.drawable.ic_widget)
             drawable?.let { d ->
                 // Fit the preview inside the widget's cells, keeping its shape.

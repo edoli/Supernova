@@ -108,6 +108,16 @@ class SourceRulesTest {
     }
 
     @Test
+    fun `clock taps can open the permission protected Samsung alarm list`() {
+        val manifest = DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }
+            .newDocumentBuilder().parse(File(main, "AndroidManifest.xml"))
+        val permissions = manifest.getElementsByTagName("uses-permission")
+        assertTrue("Samsung Clock requires SET_ALARM for SHOW_ALARMS", (0 until permissions.length).any {
+            (permissions.item(it) as Element).androidAttr("name") == "com.android.alarm.permission.SET_ALARM"
+        })
+    }
+
+    @Test
     fun `full screen overlays consume taps`() {
         // A tap on bare overlay background otherwise falls through to the
         // workspace and opens whatever icon is under it. Edit mode stays

@@ -1,5 +1,6 @@
 package com.supernova.launcher.ui
 
+import com.supernova.launcher.data.ClockSpec
 import android.app.Application
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -798,6 +799,8 @@ class LauncherViewModel(
     fun widgetPaddingDp(item: LauncherItem): Int = item.widgetPadding ?: state.value.prefs.widgetPadding
 
     // Null goes back to following the setting.
+    fun setClock(itemId: String, clock: ClockSpec) = persist { repository.setClock(itemId, clock) }
+
     fun setWidgetPadding(itemId: String, paddingDp: Int?) = persist { repository.setWidgetPadding(itemId, paddingDp) }
 
     fun addAppToWorkspace(
@@ -966,6 +969,19 @@ class LauncherViewModel(
 
     fun reorderFolder(folderId: String, orderedIds: List<String>) =
         persist { repository.reorderFolder(folderId, orderedIds) }
+
+    fun addClock(target: WidgetController.Target.Workspace, preset: com.supernova.launcher.widget.ClockPreset) {
+        val prefs = state.value.prefs
+        val (cols, rows) = preset.spans(prefs)
+        val item = LauncherItem(
+            id = java.util.UUID.randomUUID().toString(),
+            itemType = ItemType.WIDGET,
+            page = target.page, cellX = target.cellX, cellY = target.cellY,
+            spanX = cols, spanY = rows, clock = preset.spec,
+            label = getApplication<Application>().getString(com.supernova.launcher.R.string.clock_title)
+        )
+        viewModelScope.launch { repository.placeWidget(item, prefs.gridCols, prefs.gridRows, target.displace) }
+    }
 
     fun addWidget(
         page: Int,

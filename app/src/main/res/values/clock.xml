@@ -1,0 +1,22 @@
+<resources>
+    <string name="clock_title">Clock</string>
+    <string name="clock_digital">Digital clock</string>
+    <string name="clock_stacked">Stacked clock</string>
+    <string name="clock_analog">Analog clock</string>
+    <string name="clock_face">Clock face</string>
+    <string name="clock_format">Time format</string>
+    <string name="clock_system">Follow device</string>
+    <string name="clock_12">12-hour</string>
+    <string name="clock_24">24-hour</string>
+    <string name="clock_zone">Time zone</string>
+    <string name="clock_show_time">Show time</string>
+    <string name="clock_date">Show date</string>
+    <string name="clock_seconds">Show seconds</string>
+    <string name="clock_weight">Font weight</string>
+    <string name="clock_size">Clock size</string>
+    <string name="clock_alignment">Alignment</string>
+    <string name="clock_right">Right</string>
+    <string name="clock_no_alarm">No alarm app available</string>
+    <string name="clock_alarm_denied">Supernova doesn\'t have permission to open alarms.</string>
+    <string name="clock_hint">Tap the clock on Home to open alarms.</string>
+</resources>

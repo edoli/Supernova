@@ -1,6 +1,5 @@
 package com.supernova.launcher.ui
 
-import android.appwidget.AppWidgetProviderInfo
 import android.content.Context
 import android.graphics.PointF
 import android.os.Handler
@@ -42,7 +41,7 @@ class WorkspaceDrops(
         // Pinned to this launcher on the way.
         fun shortcutItem(shortcut: DragPayload.DrawerShortcut): ShortcutItem
 
-        fun bindWidget(info: AppWidgetProviderInfo, target: WidgetController.Target)
+        fun bindWidget(info: WidgetSource, target: WidgetController.Target.Workspace)
 
         // Runs a shortcut row's flow, its result bound for this cell.
         fun placeShortcut(target: ShortcutTarget, cell: ShortcutPlacer.DropCell)

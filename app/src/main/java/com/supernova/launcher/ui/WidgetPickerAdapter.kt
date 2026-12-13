@@ -1,6 +1,5 @@
 package com.supernova.launcher.ui
 
-import android.appwidget.AppWidgetProviderInfo
 import android.content.Context
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
@@ -24,12 +23,12 @@ import com.supernova.launcher.databinding.ItemWidgetPickerShortcutBinding
 // Add list: collapsible per-app cards, each expanding into a
 // two-column grid of widget previews followed by the app's shortcut rows.
 class WidgetPickerAdapter(
-    private val onPickWidget: (AppWidgetProviderInfo) -> Unit,
+    private val onPickWidget: (WidgetSource) -> Unit,
     private val onPickShortcut: (ShortcutTarget) -> Unit,
     // Long-press on a preview: the host may pick the widget up and drag it
     // to a spot (the in-activity add sheet does; a dialog picker cannot, its
     // touches live in another window). Returns whether it took the press.
-    private val onDragWidget: ((AppWidgetProviderInfo, View) -> Boolean)? = null,
+    private val onDragWidget: ((WidgetSource, View) -> Boolean)? = null,
     // The same for a shortcut row, lifted by its icon; its flow then runs
     // for the cell it is dropped on.
     private val onDragShortcut: ((ShortcutTarget, View) -> Boolean)? = null
@@ -287,7 +286,19 @@ class WidgetPickerAdapter(
                 res.getDimensionPixelSize(R.dimen.widget_preview_max_height)
             )
 
-            val cacheKey = widget.info.provider.flattenToString()
+            cell.setOnClickListener { onPickWidget(widget.source) }
+            cell.setOnLongClickListener { onDragWidget?.invoke(widget.source, preview) ?: false }
+            val info = when (val source = widget.source) {
+                is WidgetSource.External -> source.info
+                is WidgetSource.Clock -> {
+                    preview.tag = null
+                    preview.setImageBitmap(com.supernova.launcher.widget.ClockView.preview(
+                        context, source.preset, preview.maxWidth, preview.maxHeight
+                    ))
+                    return
+                }
+            }
+            val cacheKey = info.provider.flattenToString()
             preview.tag = cacheKey
             val cached = previewCache.get(cacheKey)
             if (cached != null) {
@@ -303,12 +314,12 @@ class WidgetPickerAdapter(
                     // nothing usable here; fall back to the app icon, as the
                     // launcher draws it. The cell shows a preview at its own
                     // size, so the stand-in icon is drawn at a fixed one.
-                    val loaded = runCatching { widget.info.loadPreviewImage(appContext, 0) }.getOrNull()
+                    val loaded = runCatching { info.loadPreviewImage(appContext, 0) }.getOrNull()
                         ?.takeIf { it.intrinsicWidth > 0 && it.intrinsicHeight > 0 }
                         ?: (
                             widget.appIcon
                                 ?: runCatching {
-                                    appContext.packageManager.getApplicationIcon(widget.info.provider.packageName)
+                                    appContext.packageManager.getApplicationIcon(info.provider.packageName)
                                 }.getOrNull()
                                 ?: AppCompatResources.getDrawable(appContext, R.drawable.ic_widget)
                             )?.let { icon ->
@@ -327,8 +338,6 @@ class WidgetPickerAdapter(
                     }
                 }
             }
-            cell.setOnClickListener { onPickWidget(widget.info) }
-            cell.setOnLongClickListener { onDragWidget?.invoke(widget.info, preview) ?: false }
         }
     }
 

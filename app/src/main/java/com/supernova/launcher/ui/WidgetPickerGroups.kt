@@ -1,5 +1,6 @@
 package com.supernova.launcher.ui
 
+import com.supernova.launcher.widget.ClockPreset
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProviderInfo
 import android.content.Context
@@ -50,6 +51,11 @@ sealed interface ShortcutTarget {
     object Activities : ShortcutTarget
 }
 
+sealed interface WidgetSource {
+    class External(val info: AppWidgetProviderInfo) : WidgetSource
+    class Clock(val preset: ClockPreset) : WidgetSource
+}
+
 sealed interface WidgetPickerEntry {
     // A collapsible app row: icon, name, "N widgets, M shortcuts".
     data class Header(
@@ -62,7 +68,7 @@ sealed interface WidgetPickerEntry {
     ) : WidgetPickerEntry
 
     data class Widget(
-        val info: AppWidgetProviderInfo,
+        val source: WidgetSource,
         val label: String,
         val appLabel: String,
         val spanX: Int,
@@ -173,10 +179,11 @@ object WidgetPickerGroups {
         val installed = groups.firstOrNull { it.key == launcher.key } ?: return listOf(launcher) + groups
         val combined = WidgetPickerGroup(
             launcher.key, launcher.label, launcher.icon,
-            installed.widgetCount, launcher.shortcutCount + installed.shortcutCount
+            launcher.widgetCount + installed.widgetCount, launcher.shortcutCount + installed.shortcutCount
         ) {
             val apps = installed.load()
-            WidgetPickerContents(apps.widgets, launcher.load().shortcuts + apps.shortcuts)
+            val own = launcher.load()
+            WidgetPickerContents(own.widgets + apps.widgets, own.shortcuts + apps.shortcuts)
         }
         return listOf(combined) + groups.filterNot { it.key == launcher.key }
     }
@@ -261,7 +268,7 @@ object WidgetPickerGroups {
     ): List<WidgetPickerEntry.Widget> = infos.map { info ->
         val spans = WidgetSizing.defaultSpans(context, info, grid.cellWidthPx, grid.cellHeightPx, grid.cols, grid.rows)
         WidgetPickerEntry.Widget(
-            info = info,
+            source = WidgetSource.External(info),
             label = runCatching { info.loadLabel(context.packageManager) }.getOrNull().orEmpty().ifBlank { appLabel },
             appLabel = appLabel,
             spanX = spans.first,
@@ -271,7 +278,18 @@ object WidgetPickerGroups {
     }.sortedWith(com.supernova.launcher.data.LabelOrder.by { it.label })
 
     // The launcher's own row, listed first: every launcher action plus the Activities picker, as shortcuts.
-    fun launcherGroup(context: Context, icons: WidgetPickerIcons): WidgetPickerGroup {
+    fun launcherGroup(
+        context: Context, icons: WidgetPickerIcons, homeGrid: Pair<Int, Int>? = null
+    ): WidgetPickerGroup {
+        // The feed and search bar accept only Android providers.
+        val clocks = homeGrid?.let { (cols, rows) ->
+            ClockPreset.entries.map { preset ->
+                WidgetPickerEntry.Widget(
+                    WidgetSource.Clock(preset), context.getString(preset.title), context.getString(R.string.app_name),
+                    minOf(preset.cols, cols), minOf(preset.rows, rows)
+                )
+            }
+        }.orEmpty()
         val renderTile = icons.render
         val launcherApps = context.getSystemService(LauncherApps::class.java)
         val hasPrivateSpace = launcherApps != null && runCatching {
@@ -287,7 +305,7 @@ object WidgetPickerGroups {
             key = context.packageName,
             label = context.getString(R.string.app_name),
             icon = context.getDrawable(R.mipmap.ic_launcher)?.let(renderTile),
-            widgetCount = 0,
+            widgetCount = clocks.size,
             shortcutCount = offered.size + 1,
         ) {
             val actions = offered.map { action ->
@@ -304,7 +322,7 @@ object WidgetPickerGroups {
                 icon = context.getDrawable(R.drawable.ic_action_drawer)?.let(renderTile),
                 target = ShortcutTarget.Activities
             )
-            WidgetPickerContents(emptyList(), actions + activities)
+            WidgetPickerContents(clocks, actions + activities)
         }
     }
 }

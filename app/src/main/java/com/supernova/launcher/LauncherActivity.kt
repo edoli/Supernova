@@ -2,7 +2,7 @@ package com.supernova.launcher
 
 import android.annotation.SuppressLint
 import android.app.WallpaperManager
-import android.appwidget.AppWidgetProviderInfo
+import com.supernova.launcher.ui.WidgetSource
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.ActivityInfo
@@ -357,9 +357,9 @@ class LauncherActivity :
                 override fun shortcutItem(shortcut: DragPayload.DrawerShortcut) =
                     this@LauncherActivity.shortcutItem(shortcut)
                 override fun bindWidget(
-                    info: android.appwidget.AppWidgetProviderInfo,
-                    target: WidgetController.Target
-                ) = widgets.bind(info, target)
+                    info: WidgetSource,
+                    target: WidgetController.Target.Workspace
+                ) = widgets.place(info, target)
                 override fun placeShortcut(
                     target: com.supernova.launcher.ui.ShortcutTarget,
                     cell: com.supernova.launcher.ui.ShortcutPlacer.DropCell
@@ -4032,7 +4032,11 @@ class LauncherActivity :
                 }
                 // The widget's own settings screen, for widgets that offer it
                 // after they are placed.
-                if (widgets.isReconfigurable(item.appWidgetId)) {
+                if (item.clock != null && !locked) {
+                    menu.addRow(getString(R.string.widget_settings), R.drawable.ic_menu_edit) {
+                        widgets.editClock(item, anchor)
+                    }
+                } else if (widgets.isReconfigurable(item.appWidgetId)) {
                     menu.addRow(getString(R.string.widget_settings), R.drawable.ic_menu_edit) {
                         widgets.openWidgetSettings(item.appWidgetId)
                     }
@@ -5835,8 +5839,8 @@ class LauncherActivity :
                 override fun openSettings() {
                     startActivity(Intent(this@LauncherActivity, SettingsActivity::class.java))
                 }
-                override fun pickWidget(info: AppWidgetProviderInfo) = widgets.onWidgetPicked(info)
-                override fun dragWidget(info: AppWidgetProviderInfo, preview: View): Boolean =
+                override fun pickWidget(info: WidgetSource) = widgets.onWidgetPicked(info)
+                override fun dragWidget(info: WidgetSource, preview: View): Boolean =
                     drag.armWidget(info, preview)
                 override fun dragShortcut(target: com.supernova.launcher.ui.ShortcutTarget, icon: View): Boolean =
                     drag.armShortcut(target, icon)

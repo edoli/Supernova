@@ -67,7 +67,7 @@ object WidgetPickerSheet {
         val adapter = WidgetPickerAdapter(
             onPickWidget = { info ->
                 dialog.dismiss()
-                onPicked(info)
+                onPicked((info as WidgetSource.External).info)
             },
             onPickShortcut = { target ->
                 dialog.dismiss()
