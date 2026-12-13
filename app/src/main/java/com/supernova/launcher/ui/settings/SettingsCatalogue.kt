@@ -1,7 +1,5 @@
 package com.supernova.launcher.ui.settings
 
-import com.supernova.launcher.widget.WidgetCorners
-
 import androidx.core.graphics.toColorInt
 import android.content.Context
 import com.supernova.launcher.R
@@ -651,16 +649,8 @@ object SettingsCatalogue {
                     set = { viewModel.set(Pref.widgetPadding, it) },
                     display = { context.getString(R.string.padding_dp_value, it) }
                 ),
-                SettingItem.Toggle(
-                    R.string.widget_system_radius,
-                    get = { it.widgetSystemRadius },
-                    set = { viewModel.set(Pref.widgetSystemRadius, it) },
-                    visibleIf = { WidgetCorners.supported },
-                    subtitleText = { context.getString(R.string.padding_dp_value, WidgetCorners.systemDp(context)) }
-                ),
                 SettingItem.Slider(
                     R.string.widget_corner_radius,
-                    visibleIf = { !WidgetCorners.supported || !it.widgetSystemRadius },
                     min = 0, max = 32,
                     step = 2,
                     get = { it.widgetCornerRadius },

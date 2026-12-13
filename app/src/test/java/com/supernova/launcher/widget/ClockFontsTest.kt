@@ -14,19 +14,33 @@ class ClockFontsTest {
     @get:Rule val folder = TemporaryFolder()
 
     @Test
-    fun fontReferencesAndManualCornersSurviveSystemMode() {
+    fun fontReferencesAndManualCornersSurviveFollowingHomeSettings() {
         val old = Json.decodeFromString<ClockSpec>("""{"radius":42}""")
-        assertFalse(old.systemRadius)
+        assertTrue(old.followWidgetRadius)
         val key = "a".repeat(64) + "_시계 Font-Bold"
-        val edited = old.copy(customFont = key, systemRadius = true)
+        val edited = old.copy(customFont = key, followWidgetRadius = false)
         val restored = Json.decodeFromString<ClockSpec>(Json.encodeToString(edited))
         assertEquals(edited, restored)
-        assertEquals(42, restored.copy(systemRadius = false).radius)
+        assertEquals(42, WidgetCorners.clockDp(restored, 8))
+        assertEquals(8, WidgetCorners.clockDp(restored.copy(followWidgetRadius = true), 8))
         assertTrue(ClockFonts.validKey(key))
         assertEquals("시계 Font-Bold", ClockFonts.label(key))
         assertFalse(ClockFonts.validKey("../$key"))
         assertFalse(ClockFonts.validKey(key + "/../../file"))
         assertFalse(ClockFonts.validKey("content://other/path"))
+    }
+
+    @Test
+    fun existingClocksAndAllPresetsFollowTheHomeSliderIncludingZero() {
+        val json = Json { ignoreUnknownKeys = true }
+        val existing = listOf(false, true).map {
+            json.decodeFromString<ClockSpec>("""{"systemRadius":$it,"radius":70}""")
+        }
+        for (spec in existing + ClockPreset.entries.map { it.spec } + ClockSpec(showTime = false)) {
+            for (radius in listOf(0, 16, 32)) {
+                assertEquals(radius, WidgetCorners.clockDp(spec, radius))
+            }
+        }
     }
 
     @Test

@@ -24,7 +24,9 @@ data class ClockSpec(
     val background: Int = 0xD51A202D.toInt(),
     val radius: Int = 24,
     val showTime: Boolean = true,
-    val systemRadius: Boolean = false,
+    // Existing and new clocks follow Home screen > Widget corner radius.
+    // Keep radius as the remembered manual value when switching modes.
+    val followWidgetRadius: Boolean = true,
     // Private font library key. No document URI or font data in layout backups.
     val customFont: String? = null
 ) {

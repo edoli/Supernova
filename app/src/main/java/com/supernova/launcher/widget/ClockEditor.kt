@@ -36,7 +36,8 @@ internal class ClockEditor(
     private val widgetWidth: Int,
     private val widgetHeight: Int
 ) {
-    private val preview = ClockView(context, initial)
+    private val widgetRadiusDp = prefs.widgetCornerRadius
+    private val preview = ClockView(context, initial, widgetRadiusDp)
     private val controls = context.column()
     private val palette = PaletteFactory.resolve(
         context, prefs.paletteSource, prefs.paletteSeed, ThemeEngine.accentColor(context, prefs.accentColor)
@@ -145,13 +146,11 @@ internal class ClockEditor(
         slider(R.string.clock_size, 40..100, draft.scale, { context.getString(R.string.opacity_percent, it) }) {
             draft = draft.copy(scale = it)
         }
-        if (WidgetCorners.supported) {
-            toggle(R.string.clock_system_radius, draft.systemRadius, WidgetCorners.systemDp(context)) {
-                draft = draft.copy(systemRadius = it)
-                buildControls()
-            }
+        toggle(R.string.clock_follow_widget_radius, draft.followWidgetRadius, widgetRadiusDp) {
+            draft = draft.copy(followWidgetRadius = it)
+            buildControls()
         }
-        if (!WidgetCorners.supported || !draft.systemRadius) {
+        if (!draft.followWidgetRadius) {
             slider(R.string.style_corner_radius, 0..WidgetCorners.MAX_CLOCK_RADIUS, draft.radius,
                 { context.getString(R.string.padding_dp_value, it) }) {
                 draft = draft.copy(radius = it)

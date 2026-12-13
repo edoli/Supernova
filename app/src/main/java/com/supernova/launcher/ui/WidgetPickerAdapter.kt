@@ -293,7 +293,7 @@ class WidgetPickerAdapter(
                 is WidgetSource.Clock -> {
                     preview.tag = null
                     preview.setImageBitmap(com.supernova.launcher.widget.ClockView.preview(
-                        context, source.preset, preview.maxWidth, preview.maxHeight
+                        context, source.preset, preview.maxWidth, preview.maxHeight, source.widgetRadiusDp
                     ))
                     return
                 }

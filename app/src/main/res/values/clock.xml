@@ -1,7 +1,6 @@
 <resources>
     <string name="clock_title">Clock</string>
-    <string name="widget_system_radius">Use system widget corner radius</string>
-    <string name="clock_system_radius">Use system corner radius (%1$d dp)</string>
+    <string name="clock_follow_widget_radius">Use Home screen widget corner radius (%1$d dp)</string>
     <string name="clock_font_import">Choose font file…</string>
     <string name="clock_font_help">Choose a TTF or OTF file up to 16 MB. Imported fonts stay on this device and can be used by other clocks.</string>
     <string name="clock_font_failed">Couldn\'t load font. Choose a valid TTF or OTF file up to 16 MB.</string>

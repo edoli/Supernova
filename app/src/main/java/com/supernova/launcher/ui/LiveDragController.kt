@@ -872,10 +872,7 @@ class LiveDragController(
             val item = itemById(payload.itemId)
             if (item?.itemType == ItemType.WIDGET) {
                 if (anchor.width > 0 && anchor.height > 0) {
-                    // A snapshot ignores the host view's outline clip, so the
-                    // corner radius is cut into the picture by hand.
-                    // Native clocks already draw their own rounded background.
-                    val radius = if (item.clock != null) 0f else WidgetCorners.px(context, viewModel.state.value.prefs)
+                    val radius = WidgetCorners.snapshotPx(context, viewModel.state.value.prefs, item)
                     runLogged("draw drag picture") {
                         DragPicture(roundedCorners(anchor.drawToBitmap(), radius), anchor.screenRect())
                     }

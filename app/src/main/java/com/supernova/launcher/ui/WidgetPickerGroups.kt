@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.Process
 import android.os.UserManager
 import com.supernova.launcher.R
+import com.supernova.launcher.data.LauncherPrefs
 import com.supernova.launcher.data.WorkProfiles
 import com.supernova.launcher.gesture.ActionShortcut
 import com.supernova.launcher.gesture.GestureAction
@@ -53,7 +54,7 @@ sealed interface ShortcutTarget {
 
 sealed interface WidgetSource {
     class External(val info: AppWidgetProviderInfo) : WidgetSource
-    class Clock(val preset: ClockPreset) : WidgetSource
+    class Clock(val preset: ClockPreset, val widgetRadiusDp: Int) : WidgetSource
 }
 
 sealed interface WidgetPickerEntry {
@@ -279,14 +280,15 @@ object WidgetPickerGroups {
 
     // The launcher's own row, listed first: every launcher action plus the Activities picker, as shortcuts.
     fun launcherGroup(
-        context: Context, icons: WidgetPickerIcons, homeGrid: Pair<Int, Int>? = null
+        context: Context, icons: WidgetPickerIcons, homePrefs: LauncherPrefs? = null
     ): WidgetPickerGroup {
         // The feed and search bar accept only Android providers.
-        val clocks = homeGrid?.let { (cols, rows) ->
+        val clocks = homePrefs?.let { prefs ->
             ClockPreset.entries.map { preset ->
+                val (cols, rows) = preset.spans(prefs)
                 WidgetPickerEntry.Widget(
-                    WidgetSource.Clock(preset), context.getString(preset.title), context.getString(R.string.app_name),
-                    minOf(preset.cols, cols), minOf(preset.rows, rows)
+                    WidgetSource.Clock(preset, prefs.widgetCornerRadius),
+                    context.getString(preset.title), context.getString(R.string.app_name), cols, rows
                 )
             }
         }.orEmpty()

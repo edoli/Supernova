@@ -78,7 +78,6 @@ class BackupRoundTripTest {
         paletteSeed = "#336699",
         styleConfig = """{"surfaces":{"DRAWER":{"alpha":0.8}}}""",
         widgetCornerRadius = 8,
-        widgetSystemRadius = true,
         pageIndicatorColor = "#FF1E88E5",
         showScrims = true,
         wallpaperZoom = false,

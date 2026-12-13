@@ -17,6 +17,7 @@ import androidx.core.graphics.createBitmap
 import com.supernova.launcher.R
 import com.supernova.launcher.data.ClockSpec
 import com.supernova.launcher.data.LauncherPrefs
+import com.supernova.launcher.ui.dp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -43,7 +44,7 @@ enum class ClockPreset(val title: Int, val cols: Int, val rows: Int, val spec: C
 
 // The picker, editor and workspace use the same drawing and sizing rules.
 @Suppress("MagicNumber") // Geometry is expressed as fractions of the measured face and dial radius.
-internal class ClockView(context: Context, initial: ClockSpec) : View(context) {
+internal class ClockView(context: Context, initial: ClockSpec, private val widgetRadiusDp: Int) : View(context) {
     private val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.ROUND }
     private val visible = Rect()
     private var now = ZonedDateTime.now(initial.zoneId())
@@ -154,7 +155,7 @@ internal class ClockView(context: Context, initial: ClockSpec) : View(context) {
         val w = width.toFloat()
         val h = height.toFloat()
         if (w < 1 || h < 1) return
-        val radius = WidgetCorners.px(context, spec) * radiusScale
+        val radius = dp(WidgetCorners.clockDp(spec, widgetRadiusDp).toFloat()) * radiusScale
         ink.color = spec.background
         canvas.drawRoundRect(0f, 0f, w, h, radius, radius, ink)
         val scale = spec.scale.coerceIn(40, 100) / 100f
@@ -240,8 +241,8 @@ internal class ClockView(context: Context, initial: ClockSpec) : View(context) {
     }
 
     companion object {
-        fun preview(context: Context, preset: ClockPreset, width: Int, height: Int): Bitmap {
-            val view = ClockView(context, preset.spec)
+        fun preview(context: Context, preset: ClockPreset, width: Int, height: Int, widgetRadiusDp: Int): Bitmap {
+            val view = ClockView(context, preset.spec, widgetRadiusDp)
             view.layout(0, 0, width, height)
             return createBitmap(width, height).also { view.draw(Canvas(it)) }
         }

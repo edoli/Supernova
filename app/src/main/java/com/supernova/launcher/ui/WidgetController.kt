@@ -711,7 +711,7 @@ class WidgetController(
 
     fun buildWidgetView(item: LauncherItem): View {
         item.clock?.let { clock ->
-            return ClockView(activity, clock).apply {
+            return ClockView(activity, clock, viewModel.state.value.prefs.widgetCornerRadius).apply {
                 setOnLongClickListener { host.onWidgetLongPress(it, item); true }
                 setOnClickListener {
                     try {

@@ -313,7 +313,7 @@ class HomeEditController(
             // ready: cut to one row, the sheet lost its place and came back
             // at the top every time.
             val own = withContext(Dispatchers.Default) {
-                WidgetPickerGroups.launcherGroup(activity, icons, cols to rows)
+                WidgetPickerGroups.launcherGroup(activity, icons, prefs)
             }
             if (isOpen && adapter.isEmpty) adapter.submit(listOf(own), expandAll = false)
             val apps = withContext(Dispatchers.Default) {

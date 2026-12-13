@@ -455,7 +455,6 @@ data class LauncherPrefs(
     val styleConfig: String = "",
     // Corner clip radius for widget host views in dp; 0 = no clip.
     val widgetCornerRadius: Int = 16,
-    val widgetSystemRadius: Boolean = false,
     val showScrims: Boolean = false,
     val wallpaperZoom: Boolean = true,
     // New installs go on the home screen. On by default.
