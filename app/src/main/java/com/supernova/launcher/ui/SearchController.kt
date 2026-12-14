@@ -15,7 +15,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.widget.ImageViewCompat
 import androidx.core.widget.doAfterTextChanged
-import androidx.recyclerview.widget.RecyclerView
+import androidx.recyclerview.widget.RecyclerView.AdapterDataObserver
 import com.supernova.launcher.R
 import com.supernova.launcher.data.LaunchableApp
 import com.supernova.launcher.data.Pref
@@ -95,7 +95,7 @@ class SearchController(
     private inner class Surface(
         val input: android.widget.EditText,
         val ghost: android.widget.TextView,
-        val results: RecyclerView,
+        val results: androidx.recyclerview.widget.RecyclerView,
         val cards: CardViewBinder?,
         // After an app or shortcut launch.
         private val onLaunched: () -> Unit,
@@ -143,7 +143,7 @@ class SearchController(
     fun attachDrawer(
         input: android.widget.EditText,
         ghost: android.widget.TextView,
-        results: RecyclerView,
+        results: androidx.recyclerview.widget.RecyclerView,
         cards: CardViewBinder?,
         afterLaunch: () -> Unit,
         dismiss: () -> Unit
@@ -344,7 +344,7 @@ class SearchController(
                 showZeroState()
             }
         }
-        surface.adapter.registerAdapterDataObserver(object : RecyclerView.AdapterDataObserver() {
+        surface.adapter.registerAdapterDataObserver(object : AdapterDataObserver() {
             override fun onChanged() = fitWindowFoot(ui)
             override fun onItemRangeInserted(positionStart: Int, itemCount: Int) = fitWindowFoot(ui)
             override fun onItemRangeRemoved(positionStart: Int, itemCount: Int) = fitWindowFoot(ui)
