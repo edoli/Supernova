@@ -15,6 +15,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.widget.ImageViewCompat
 import androidx.core.widget.doAfterTextChanged
+import androidx.recyclerview.widget.RecyclerView
 import com.supernova.launcher.R
 import com.supernova.launcher.data.LaunchableApp
 import com.supernova.launcher.data.Pref
@@ -94,7 +95,7 @@ class SearchController(
     private inner class Surface(
         val input: android.widget.EditText,
         val ghost: android.widget.TextView,
-        val results: androidx.recyclerview.widget.RecyclerView,
+        val results: RecyclerView,
         val cards: CardViewBinder?,
         // After an app or shortcut launch.
         private val onLaunched: () -> Unit,
@@ -142,7 +143,7 @@ class SearchController(
     fun attachDrawer(
         input: android.widget.EditText,
         ghost: android.widget.TextView,
-        results: androidx.recyclerview.widget.RecyclerView,
+        results: RecyclerView,
         cards: CardViewBinder?,
         afterLaunch: () -> Unit,
         dismiss: () -> Unit
@@ -173,7 +174,17 @@ class SearchController(
     // The empty window's Recent searches, newest first; read when the
     // window opens (the store is read off the main thread).
     private var recentQueries: List<String> = emptyList()
-    private var appActivityTab = AppActivityCategory.RECENT
+    private var appActivityTab: AppActivityCategory? = null
+
+    private fun restoreAppTab() {
+        scope.launch {
+            val saved = viewModel.searchAppTab()
+            // A tap while the initial read was in flight wins.
+            if (appActivityTab != null) return@launch
+            appActivityTab = saved
+            if (isOpen && overlay?.searchInput?.text.isNullOrBlank()) showZeroState()
+        }
+    }
 
     // Not while the keyboard is in private mode: nothing typed is kept then.
     private fun rememberQuery(query: String) {
@@ -309,10 +320,8 @@ class SearchController(
         binding.searchBackdrop.setOnClickListener { hide() }
 
         // The window is adjustNothing and edge-to-edge, so the panel pads
-        // itself out of the system bars. The keyboard overlaps the panel, but
-        // the results pad past it: a list that nearly fits can't be dragged,
-        // so the drag that drops the keyboard never came and its last rows
-        // stayed under it (#284). The floating card starts below the top
+        // itself out of the system bars. Results scroll above the keyboard
+        // without dismissing it (#594). The floating card starts below the top
         // system inset and uses the remaining space above the keyboard
         // to cap its list, so a short list leaves a short card (#456).
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
@@ -327,24 +336,18 @@ class SearchController(
             onEmptyQuery = { showZeroState() }
         )
         overlaySurface = surface
+        restoreAppTab()
         surface.adapter.onAppTabSelected = { tab ->
             if (isOpen && ui.searchInput.text.isNullOrBlank()) {
                 appActivityTab = tab
+                viewModel.setSearchAppTab(tab)
                 showZeroState()
             }
         }
-
-        // A finger drag on the results takes the keyboard down, as in the
-        // drawer, so the whole list can be read.
-        ui.searchResults.addOnScrollListener(object : androidx.recyclerview.widget.RecyclerView.OnScrollListener() {
-            override fun onScrollStateChanged(rv: androidx.recyclerview.widget.RecyclerView, newState: Int) {
-                if (newState == androidx.recyclerview.widget.RecyclerView.SCROLL_STATE_DRAGGING &&
-                    ui.searchInput.hasFocus()
-                ) {
-                    ui.searchInput.clearFocus()
-                    imm()?.hideSoftInputFromWindow(ui.searchInput.windowToken, 0)
-                }
-            }
+        surface.adapter.registerAdapterDataObserver(object : RecyclerView.AdapterDataObserver() {
+            override fun onChanged() = fitWindowFoot(ui)
+            override fun onItemRangeInserted(positionStart: Int, itemCount: Int) = fitWindowFoot(ui)
+            override fun onItemRangeRemoved(positionStart: Int, itemCount: Int) = fitWindowFoot(ui)
         })
 
         ui.searchInput.doAfterTextChanged { text ->
@@ -604,7 +607,9 @@ class SearchController(
         val prefs = viewModel.state.value.prefs
         // Each list has its own switch (#368, #509); the store keeps the
         // queries, so turning Recent searches back on brings them back.
-        val appTab = appActivityTab.takeIf { prefs.searchRecentApps && prefs.searchAppActivityTabs }
+        val appTab = (appActivityTab ?: AppActivityCategory.RECENT).takeIf {
+            prefs.searchRecentApps && prefs.searchAppActivityTabs
+        }
         val appLimit = gridColumns() * prefs.searchAppActivityRows.coerceIn(Pref.SEARCH_APP_ACTIVITY_ROWS)
         val activityApps = when {
             appTab != null -> viewModel.searchAppActivity(appTab, appLimit)
@@ -691,9 +696,7 @@ class SearchController(
             val screen = (view.parent as? View)?.height?.takeIf { it > 0 }
                 ?: view.resources.displayMetrics.heightPixels
             ui.searchResults.maxHeight = (screen - panelTop - pill - reserve).coerceAtLeast(0)
-            // The last row's own spacing already sits under it; the card
-            // ends a step below, near its side margins.
-            ui.searchResults.setPadding(0, 0, 0, (WINDOW_FOOT_DP * density).toInt())
+            fitWindowFoot(ui)
             return
         }
         // Navigation buttons (tappableElement; 0 for a gesture handle)
@@ -705,6 +708,19 @@ class SearchController(
         val covered = (maxOf(nav, imeHeight) - buttons).coerceAtLeast(0)
         ui.searchResults.maxHeight = BoundedRecyclerView.NO_CAP
         ui.searchResults.setPadding(0, 0, 0, (RESULTS_FOOT_DP * density).toInt() + covered)
+    }
+
+    // An empty floating card has equal space above and below the pill (#560).
+    private fun fitWindowFoot(ui: ViewSearchOverlayBinding) {
+        if (!windowMode()) return
+        val results = ui.searchResults
+        val gaps = ui.searchPill.layoutParams as ViewGroup.MarginLayoutParams
+        val foot = if ((results.adapter?.itemCount ?: 0) == 0) {
+            (gaps.topMargin - gaps.bottomMargin).coerceAtLeast(0)
+        } else {
+            results.dp(WINDOW_FOOT_DP).toInt()
+        }
+        if (results.paddingBottom != foot) results.setPadding(0, 0, 0, foot)
     }
 
     private fun applyStyle(ui: ViewSearchOverlayBinding) {

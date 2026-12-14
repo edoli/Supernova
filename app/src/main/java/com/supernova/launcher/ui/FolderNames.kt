@@ -16,4 +16,3 @@ internal fun Context.folderPaneTitle(label: String, page: Int, pages: Int): Stri
     label.isBlank() -> getString(R.string.folder)
     else -> getString(R.string.folder_pane_title, label)
 }
-

@@ -1173,6 +1173,11 @@ class LauncherViewModel(
 
     suspend fun recentSearches(): List<String> = preferences.recentSearches()
 
+    internal suspend fun searchAppTab(): AppActivityCategory =
+        AppActivityCategory.fromStored(preferences.searchAppTab())
+
+    internal fun setSearchAppTab(tab: AppActivityCategory) = persist { preferences.setSearchAppTab(tab.name) }
+
     fun recordSearch(query: String) = persist { preferences.recordSearch(query) }
 
     suspend fun removeRecentSearch(query: String) = preferences.removeRecentSearch(query)

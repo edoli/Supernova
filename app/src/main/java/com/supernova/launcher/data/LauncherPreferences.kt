@@ -257,6 +257,12 @@ class LauncherPreferences(private val context: Context) {
     private fun decodeRecents(raw: String?): List<String> =
         raw.orEmpty().split('\n').filter { it.isNotBlank() }
 
+    suspend fun searchAppTab(): String? = context.supernovaUsageStore.data.first()[UsageKeys.searchAppTab]
+
+    suspend fun setSearchAppTab(name: String) {
+        context.supernovaUsageStore.edit { it[UsageKeys.searchAppTab] = name }
+    }
+
     // Device-local dock page state for dockRememberPosition.
     suspend fun setDockPageState(value: Int) {
         context.supernovaUsageStore.edit { it[UsageKeys.dockPageState] = value.coerceAtLeast(0) }

@@ -8,7 +8,12 @@ import com.supernova.launcher.data.LaunchableApp
 internal enum class AppActivityCategory(@StringRes val title: Int) {
     FREQUENT(R.string.search_app_tab_frequent),
     RECENT(R.string.search_app_tab_recent),
-    NEW_AND_UPDATED(R.string.search_app_tab_new_and_updated)
+    NEW_AND_UPDATED(R.string.search_app_tab_new_and_updated);
+
+    companion object {
+        fun fromStored(name: String?): AppActivityCategory =
+            entries.firstOrNull { it.name == name } ?: RECENT
+    }
 }
 
 // What the drawer knows about how its apps get used: launch counts and the
@@ -62,11 +67,21 @@ object DrawerOrder {
     internal fun mostUsedRow(apps: List<LaunchableApp>, usage: AppUsage, limit: Int): List<LaunchableApp> =
         byName(apps.filter { usage.count(it) > 0 }).sortedByDescending(usage::count).take(limit)
 
-    internal fun newlyInstalledOrUpdated(apps: List<LaunchableApp>, limit: Int): List<LaunchableApp> =
-        byName(apps.filter { it.installTime > 0L || it.updateTime > 0L })
-            .sortedByDescending { maxOf(it.installTime, it.updateTime) }
-            .distinctBy { it.userSerial to it.packageName }
-            .take(limit)
+    private const val NEW_INSTALL_WINDOW_MS = 7L * 24 * 60 * 60 * 1000
+
+    // Search and widgets put this week's installs first, even when an older
+    // package received an update more recently. Preserve label order on ties.
+    internal fun newlyInstalledOrUpdated(
+        apps: List<LaunchableApp>,
+        limit: Int,
+        now: Long = System.currentTimeMillis()
+    ): List<LaunchableApp> {
+        val (fresh, rest) = byName(apps.filter { it.installTime > 0L || it.updateTime > 0L })
+            .partition { it.installTime > 0L && now - it.installTime in 0..NEW_INSTALL_WINDOW_MS }
+        val ordered = fresh.sortedByDescending { it.installTime } +
+            rest.sortedByDescending { maxOf(it.installTime, it.updateTime) }
+        return ordered.distinctBy { it.userSerial to it.packageName }.take(limit)
+    }
 
     // The recently opened apps newest first, then the rest by how often they
     // were opened (the recents only go back so far), then by name.

@@ -93,6 +93,28 @@ class DrawerOrderTest {
     }
 
     @Test
+    fun restoresKnownTabsAndDefaultsToRecent() {
+        AppActivityCategory.entries.forEach { assertEquals(it, AppActivityCategory.fromStored(it.name)) }
+        assertEquals(AppActivityCategory.RECENT, AppActivityCategory.fromStored(null))
+        assertEquals(AppActivityCategory.RECENT, AppActivityCategory.fromStored("UNKNOWN"))
+    }
+
+    @Test
+    fun thisWeeksInstallsLeadUpdatesInInstallOrder() {
+        val week = 7L * 24 * 60 * 60 * 1000
+        val now = 2 * week
+        val newest = camera.copy(installTime = now)
+        val boundary = maps.copy(installTime = now - week, updateTime = now)
+        val older = bank.copy(installTime = now - week - 1, updateTime = now)
+        val yesterday = zoom.copy(installTime = now - 24 * 60 * 60 * 1000)
+        val list = listOf(older, boundary, yesterday, newest, newest.copy(className = "Alias"))
+        assertEquals(
+            listOf(newest, yesterday, boundary, older),
+            DrawerOrder.newlyInstalledOrUpdated(list, limit = 4, now = now)
+        )
+    }
+
+    @Test
     fun newAndUpdatedSortsByLatestPackageChangeAndKeepsProfilesDistinct() {
         val updated = maps.copy(updateTime = 40)
         val alias = updated.copy(className = "Other", label = "Alternate maps")
