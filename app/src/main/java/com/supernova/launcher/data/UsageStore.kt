@@ -40,7 +40,8 @@ object UsageKeys {
     // lose recency order).
     val searchRecents: Preferences.Key<String> = stringPreferencesKey("search_recents")
 
-    // Created in the usage store, so it has no main-store key to migrate.
+    // The tab last picked over the empty search window's apps (#590), by
+    // name. Never in the main store, so not in `all`.
     val searchAppTab: Preferences.Key<String> = stringPreferencesKey("search_app_tab")
 
     val all: List<Preferences.Key<*>> = listOf(launchCounts, recentLaunches, dockPageState, searchRecents)

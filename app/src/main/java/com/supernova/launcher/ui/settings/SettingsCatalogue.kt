@@ -1285,9 +1285,10 @@ object SettingsCatalogue {
                     subtitle = R.string.search_recent_searches_summary
                 ),
                 SettingItem.Toggle(
-                    R.string.search_app_activity,
+                    R.string.search_suggested_apps,
                     get = { it.searchRecentApps },
-                    set = { viewModel.set(Pref.searchRecentApps, it) }
+                    set = { viewModel.set(Pref.searchRecentApps, it) },
+                    subtitle = R.string.search_suggested_apps_summary
                 ).searchableBy(R.string.search_recent_apps),
                 SettingItem.Slider(
                     R.string.search_app_activity_rows,
@@ -1296,13 +1297,13 @@ object SettingsCatalogue {
                     get = { it.searchAppActivityRows },
                     set = { viewModel.set(Pref.searchAppActivityRows, it) },
                     display = Int::toString
-                ).hiddenWhen { needsOn(R.string.search_app_activity, !it.searchRecentApps) }.nested(),
+                ).hiddenWhen { needsOn(R.string.search_suggested_apps, !it.searchRecentApps) }.nested(),
                 SettingItem.Toggle(
                     R.string.search_app_activity_tabs,
                     get = { it.searchAppActivityTabs },
                     set = { viewModel.set(Pref.searchAppActivityTabs, it) },
                     subtitle = R.string.search_app_activity_tabs_summary
-                ).hiddenWhen { needsOn(R.string.search_app_activity, !it.searchRecentApps) }.nested(),
+                ).hiddenWhen { needsOn(R.string.search_suggested_apps, !it.searchRecentApps) }.nested(),
                 SettingItem.Toggle(
                     R.string.search_contact_cards,
                     get = { it.searchContactCards },
@@ -2067,9 +2068,11 @@ object SettingsCatalogue {
                     R.string.lock_method,
                     subtitle = {
                         context.getString(
-                            if (it.lockMethod == LockMethod.DEVICE_ADMIN)
-                                R.string.lock_method_device_admin
-                            else R.string.lock_method_accessibility
+                            when (it.lockMethod) {
+                                LockMethod.DEVICE_ADMIN -> R.string.lock_method_device_admin
+                                LockMethod.ROOT -> R.string.lock_method_root
+                                LockMethod.ACCESSIBILITY -> R.string.lock_method_accessibility
+                            }
                         )
                     },
                     onClick = actions.pickLockMethod

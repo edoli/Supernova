@@ -15,7 +15,6 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.widget.ImageViewCompat
 import androidx.core.widget.doAfterTextChanged
-import androidx.recyclerview.widget.RecyclerView.AdapterDataObserver
 import com.supernova.launcher.R
 import com.supernova.launcher.data.LaunchableApp
 import com.supernova.launcher.data.Pref
@@ -81,6 +80,9 @@ class SearchController(
     private val privateSpaceLabel: () -> String? = { null },
     private val privateSpaceIcon: () -> android.graphics.drawable.Drawable? = { null }
 ) {
+
+    // An app's menu rows a screen reader also gets as actions on it.
+    var appActions: (LaunchableApp) -> List<IconAction> = { emptyList() }
 
     private var overlay: ViewSearchOverlayBinding? = null
     private lateinit var windowMotion: SearchWindowMotion
@@ -174,16 +176,9 @@ class SearchController(
     // The empty window's Recent searches, newest first; read when the
     // window opens (the store is read off the main thread).
     private var recentQueries: List<String> = emptyList()
-    private var appActivityTab: AppActivityCategory? = null
 
-    private fun restoreAppTab() {
-        scope.launch {
-            val saved = viewModel.searchAppTab()
-            // A tap while the initial read was in flight wins.
-            if (appActivityTab != null) return@launch
-            appActivityTab = saved
-            if (isOpen && overlay?.searchInput?.text.isNullOrBlank()) showZeroState()
-        }
+    private val appTab = SearchAppTabs.Choice(scope, viewModel) {
+        if (isOpen && overlay?.searchInput?.text.isNullOrBlank()) showZeroState()
     }
 
     // Not while the keyboard is in private mode: nothing typed is kept then.
@@ -336,19 +331,19 @@ class SearchController(
             onEmptyQuery = { showZeroState() }
         )
         overlaySurface = surface
-        restoreAppTab()
-        surface.adapter.onAppTabSelected = { tab ->
+        surface.adapter.onAppTab = { tab ->
             if (isOpen && ui.searchInput.text.isNullOrBlank()) {
-                appActivityTab = tab
-                viewModel.setSearchAppTab(tab)
+                appTab.pick(tab)
                 showZeroState()
             }
         }
-        surface.adapter.registerAdapterDataObserver(object : AdapterDataObserver() {
-            override fun onChanged() = fitWindowFoot(ui)
-            override fun onItemRangeInserted(positionStart: Int, itemCount: Int) = fitWindowFoot(ui)
-            override fun onItemRangeRemoved(positionStart: Int, itemCount: Int) = fitWindowFoot(ui)
-        })
+        SearchWindowFit.onRowCountChange(surface.adapter) { fitWindowFoot(ui) }
+
+        // A drag on the results scrolls them and leaves the keyboard up, as
+        // the reference launcher's search does, so the rows past the
+        // keyboard's top (the Search with engines last) are reached while
+        // typing. Taking the keyboard down on a drag left them out of reach
+        // until it was gone, and grew the card under the finger (#594).
 
         ui.searchInput.doAfterTextChanged { text ->
             if (suppressQueryEvents) return@doAfterTextChanged
@@ -596,7 +591,7 @@ class SearchController(
         onRecent = ::runRecentQuery,
         onRemoveRecent = ::removeRecentQuery,
         onClearRecents = ::clearRecentQueries
-    )
+    ).also { it.appActions = { app -> appActions(app) } }
 
     // The empty search window: recent searches, suggested shortcuts, the
     // app activity, then - under a hairline - the drawer's folders
@@ -607,15 +602,10 @@ class SearchController(
         val prefs = viewModel.state.value.prefs
         // Each list has its own switch (#368, #509); the store keeps the
         // queries, so turning Recent searches back on brings them back.
-        val appTab = (appActivityTab ?: AppActivityCategory.RECENT).takeIf {
-            prefs.searchRecentApps && prefs.searchAppActivityTabs
-        }
-        val appLimit = gridColumns() * prefs.searchAppActivityRows.coerceIn(Pref.SEARCH_APP_ACTIVITY_ROWS)
-        val activityApps = when {
-            appTab != null -> viewModel.searchAppActivity(appTab, appLimit)
-            prefs.searchRecentApps -> viewModel.recentApps(appLimit)
-            else -> emptyList()
-        }
+        // Suggested apps covers the tabs too.
+        val tab = appTab.tab.takeIf { prefs.searchAppActivityTabs && prefs.searchRecentApps }
+        val limit = gridColumns() * prefs.searchAppActivityRows.coerceIn(Pref.SEARCH_APP_ACTIVITY_ROWS)
+        val frequent = if (prefs.searchRecentApps) viewModel.suggestedApps(tab, limit) else emptyList()
         val queries = if (prefs.searchHistory) recentQueries else emptyList()
         // Suggested shortcuts are app shortcuts too: "Search app shortcuts"
         // off leaves them out (#510).
@@ -649,7 +639,7 @@ class SearchController(
         val surface = overlaySurface ?: return
         styleSurface(surface)
         surface.adapter.submitZeroState(
-            prefs, shortcuts, activityApps, allApps, folders, queries, appTab
+            prefs, shortcuts, frequent, allApps, folders, queries, tab
         )
     }
 
@@ -678,14 +668,9 @@ class SearchController(
         )
         val density = view.resources.displayMetrics.density
         val imeHeight = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
-        val prefs = viewModel.state.value.prefs
-        val floating = prefs.searchWindowMode == SearchWindowMode.WINDOW
-        val panelTop = if (floating) bars.top + view.context.dp(prefs.searchWindowTopMargin) else 0
-        val margins = view.layoutParams as? ViewGroup.MarginLayoutParams
-        if (margins != null && margins.topMargin != panelTop) {
-            margins.topMargin = panelTop
-            view.layoutParams = margins
-        }
+        val floating = windowMode()
+        val margin = view.context.dp(viewModel.state.value.prefs.searchWindowTopMargin)
+        val panelTop = SearchWindowFit.placeTop(view, if (floating) bars.top + margin else 0)
         if (floating) {
             view.setPadding(bars.left + gutter, 0, bars.right + gutter, 0)
             val reserve = maxOf(
@@ -710,17 +695,9 @@ class SearchController(
         ui.searchResults.setPadding(0, 0, 0, (RESULTS_FOOT_DP * density).toInt() + covered)
     }
 
-    // An empty floating card has equal space above and below the pill (#560).
     private fun fitWindowFoot(ui: ViewSearchOverlayBinding) {
         if (!windowMode()) return
-        val results = ui.searchResults
-        val gaps = ui.searchPill.layoutParams as ViewGroup.MarginLayoutParams
-        val foot = if ((results.adapter?.itemCount ?: 0) == 0) {
-            (gaps.topMargin - gaps.bottomMargin).coerceAtLeast(0)
-        } else {
-            results.dp(WINDOW_FOOT_DP).toInt()
-        }
-        if (results.paddingBottom != foot) results.setPadding(0, 0, 0, foot)
+        SearchWindowFit.fitFoot(ui.searchResults, ui.searchPill, binding.root.dp(WINDOW_FOOT_DP).toInt())
     }
 
     private fun applyStyle(ui: ViewSearchOverlayBinding) {

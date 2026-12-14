@@ -1173,11 +1173,6 @@ class LauncherViewModel(
 
     suspend fun recentSearches(): List<String> = preferences.recentSearches()
 
-    internal suspend fun searchAppTab(): AppActivityCategory =
-        AppActivityCategory.fromStored(preferences.searchAppTab())
-
-    internal fun setSearchAppTab(tab: AppActivityCategory) = persist { preferences.setSearchAppTab(tab.name) }
-
     fun recordSearch(query: String) = persist { preferences.recordSearch(query) }
 
     suspend fun removeRecentSearch(query: String) = preferences.removeRecentSearch(query)
@@ -1377,8 +1372,15 @@ class LauncherViewModel(
     // in.
     fun recentApps(limit: Int): List<LaunchableApp> = DrawerOrder.recentRow(visibleApps(), usage(), limit)
 
-    internal fun searchAppActivity(tab: AppActivityCategory, limit: Int): List<LaunchableApp> =
-        DrawerOrder.activityApps(tab, visibleApps(), usage(), limit)
+    fun suggestedApps(tab: SearchAppTab?, limit: Int): List<LaunchableApp> = if (tab == null) {
+        recentApps(limit)
+    } else {
+        SearchAppTabs.apps(tab, visibleApps(), usage(), System.currentTimeMillis(), limit)
+    }
+
+    suspend fun searchAppTab(): SearchAppTab = SearchAppTabs.of(preferences.searchAppTab())
+
+    fun setSearchAppTab(tab: SearchAppTab) = persist { preferences.setSearchAppTab(tab.name) }
 
     fun noteLaunch(app: LaunchableApp) = persist { preferences.recordLaunch(hiddenKey(app)) }
 

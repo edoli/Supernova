@@ -87,16 +87,22 @@ class DrawerOrderTest {
     @Test
     fun recentAndFrequentTabsUseTheirOwnHistory() {
         val history = usage(counts = mapOf(maps to 7, camera to 1), recent = listOf(camera))
-        assertEquals(listOf(camera), DrawerOrder.recentlyOpened(apps, history, limit = 3))
-        assertEquals(listOf(maps, camera), DrawerOrder.mostUsedRow(apps, history, limit = 3))
-        assertEquals(emptyList<LaunchableApp>(), DrawerOrder.recentlyOpened(apps, usage(mapOf(maps to 7)), limit = 3))
+        assertEquals(listOf(camera), tab(SearchAppTab.RECENT, history))
+        assertEquals(listOf(maps, camera), tab(SearchAppTab.FREQUENT, history))
+        assertEquals(emptyList<LaunchableApp>(), tab(SearchAppTab.RECENT, usage(mapOf(maps to 7))))
     }
+
+    private fun tab(tab: SearchAppTab, usage: AppUsage) = SearchAppTabs.apps(tab, apps, usage, 0L, 3)
+
+    private fun newApps(list: List<LaunchableApp>, limit: Int, now: Long = System.currentTimeMillis()) =
+        SearchAppTabs.apps(SearchAppTab.NEW_UPDATED, list, usage(), now, limit)
 
     @Test
     fun restoresKnownTabsAndDefaultsToRecent() {
-        AppActivityCategory.entries.forEach { assertEquals(it, AppActivityCategory.fromStored(it.name)) }
-        assertEquals(AppActivityCategory.RECENT, AppActivityCategory.fromStored(null))
-        assertEquals(AppActivityCategory.RECENT, AppActivityCategory.fromStored("UNKNOWN"))
+        SearchAppTab.entries.forEach { assertEquals(it, SearchAppTabs.of(it.name)) }
+        assertEquals(SearchAppTab.RECENT, SearchAppTabs.of(null))
+        assertEquals(SearchAppTab.RECENT, SearchAppTabs.of("UNKNOWN"))
+        assertEquals(SearchAppTab.NEW_UPDATED, SearchAppTabs.of("NEW_AND_UPDATED"))
     }
 
     @Test
@@ -110,7 +116,7 @@ class DrawerOrderTest {
         val list = listOf(older, boundary, yesterday, newest, newest.copy(className = "Alias"))
         assertEquals(
             listOf(newest, yesterday, boundary, older),
-            DrawerOrder.newlyInstalledOrUpdated(list, limit = 4, now = now)
+            newApps(list, limit = 4, now = now)
         )
     }
 
@@ -124,8 +130,8 @@ class DrawerOrderTest {
 
         assertEquals(
             listOf(work, alias, camera),
-            DrawerOrder.newlyInstalledOrUpdated(list, limit = 5)
+            newApps(list, limit = 5)
         )
-        assertEquals(listOf(work, alias), DrawerOrder.newlyInstalledOrUpdated(list, limit = 2))
+        assertEquals(listOf(work, alias), newApps(list, limit = 2))
     }
 }

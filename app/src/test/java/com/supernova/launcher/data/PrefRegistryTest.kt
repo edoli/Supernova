@@ -37,6 +37,20 @@ class PrefRegistryTest {
         assertEquals(LauncherPrefs(), LauncherPreferences.decode(emptyPreferences()))
     }
 
+    @Test
+    fun searchTabsDefaultToTwoRowsAndRespectSavedChoices() {
+        val fresh = LauncherPreferences.decode(emptyPreferences())
+        assertTrue(fresh.searchAppActivityTabs)
+        assertEquals(2, fresh.searchAppActivityRows)
+        for (rows in Pref.SEARCH_APP_ACTIVITY_ROWS) {
+            val saved = LauncherPreferences.decode(
+                mutablePreferencesOf(Pref.searchAppActivityRows.key to rows, Pref.searchAppActivityTabs.key to false)
+            )
+            assertEquals(rows, saved.searchAppActivityRows)
+            assertEquals(false, saved.searchAppActivityTabs)
+        }
+    }
+
     // Each key holding something other than its default, the same store has
     // to come back from a read and a write: a spec of the wrong type, or one
     // filling the wrong field, breaks it.
@@ -201,7 +215,7 @@ class PrefRegistryTest {
         drawer_tab_style:CLASSIC,BUBBLE
         drawer_sort:ALPHA,ALPHA_REVERSE,INSTALL_DATE,MOST_USED
         icon_glass:OFF,FROSTED,CLEAR,SMOKED
-        lock_method:ACCESSIBILITY,DEVICE_ADMIN
+        lock_method:ACCESSIBILITY,DEVICE_ADMIN,ROOT
         badge_position:TOP_RIGHT,TOP_LEFT,BOTTOM_RIGHT,BOTTOM_LEFT
         folder_preview_style:GRID,STACK,FAN,LINE,RADIAL,RADIAL_DENSE,GRID_3X3
         folder_mode:WINDOW,IMMERSIVE

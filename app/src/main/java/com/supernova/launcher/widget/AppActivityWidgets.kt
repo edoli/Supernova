@@ -11,9 +11,9 @@ import com.supernova.launcher.data.activityKey
 import com.supernova.launcher.data.isVisibleOutsidePrivateSpace
 import com.supernova.launcher.data.withLabelOverride
 import com.supernova.launcher.runLogged
-import com.supernova.launcher.ui.AppActivityCategory
+import com.supernova.launcher.ui.SearchAppTab
 import com.supernova.launcher.ui.AppUsage
-import com.supernova.launcher.ui.DrawerOrder
+import com.supernova.launcher.ui.SearchAppTabs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -39,7 +39,7 @@ internal class AppActivityWidgets(private val graph: AppGraph) {
     private val manager by lazy { AppWidgetManager.getInstance(graph.application) }
     private val views by lazy { AppActivityWidgetViews(graph.application, graph.catalog) }
     internal val appearance by lazy { AppActivityAppearanceStore(graph.application) }
-    private val categories = MutableStateFlow(emptySet<AppActivityCategory>())
+    private val categories = MutableStateFlow(emptySet<SearchAppTab>())
     private var hosts = emptyMap<Int, Host>()
     private var observer: Job? = null
     private val displayed = mutableMapOf<Int, Displayed>()
@@ -56,7 +56,8 @@ internal class AppActivityWidgets(private val graph: AppGraph) {
             visible, graph.preferences.launchCountsFlow, graph.preferences.recentLaunchesFlow, categories
         ) { apps, counts, recent, active ->
             val usage = AppUsage(counts, recent, LaunchableApp::activityKey)
-            active.associateWith { DrawerOrder.activityApps(it, apps, usage, AppActivityGrid.MAX_APPS) }
+            val now = System.currentTimeMillis()
+            active.associateWith { SearchAppTabs.apps(it, apps, usage, now, AppActivityGrid.MAX_APPS) }
         }.retryWhen { failure, attempts ->
             failure is IOException && attempts < 1
         }.catch { Diagnostics.caught("observe widget apps", it) }
@@ -102,7 +103,7 @@ internal class AppActivityWidgets(private val graph: AppGraph) {
         }
     }
 
-    private fun publish(ranked: Map<AppActivityCategory, List<LaunchableApp>>) {
+    private fun publish(ranked: Map<SearchAppTab, List<LaunchableApp>>) {
         val icons = mutableMapOf<Pair<LaunchableApp, Int>, Bitmap>()
         hosts.forEach { (id, host) ->
             val apps = ranked[host.type.category]?.take(host.sizes.maxApps) ?: return@forEach
@@ -125,18 +126,18 @@ internal class AppActivityWidgets(private val graph: AppGraph) {
     private data class Displayed(val host: Host, val apps: List<LaunchableApp>)
     private data class Type(
         val provider: Class<out AppActivityWidgetProvider>,
-        val category: AppActivityCategory,
+        val category: SearchAppTab,
         val title: Int
     )
 
     private companion object {
         const val BROADCAST_WAIT_MS = 5_000L
         val types = listOf(
-            Type(FrequentAppsWidget::class.java, AppActivityCategory.FREQUENT, R.string.widget_frequent_apps),
-            Type(RecentAppsWidget::class.java, AppActivityCategory.RECENT, R.string.widget_recent_apps),
+            Type(FrequentAppsWidget::class.java, SearchAppTab.FREQUENT, R.string.widget_frequent_apps),
+            Type(RecentAppsWidget::class.java, SearchAppTab.RECENT, R.string.widget_recent_apps),
             Type(
                 NewAndUpdatedAppsWidget::class.java,
-                AppActivityCategory.NEW_AND_UPDATED,
+                SearchAppTab.NEW_UPDATED,
                 R.string.widget_new_updated_apps
             )
         )

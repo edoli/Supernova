@@ -377,7 +377,7 @@ data class LauncherPrefs(
     // Synthesize a monochrome layer for apps that ship none (D8). On, so
     // Themed icons alone themes every app.
     val themedIconsAutogen: Boolean = true,
-    // Screen-lock mechanism: ACCESSIBILITY (default) or DEVICE_ADMIN.
+    // Screen-lock mechanism: ACCESSIBILITY (default), DEVICE_ADMIN or ROOT.
     val lockMethod: LockMethod = LockMethod.ACCESSIBILITY,
     val badgeColor: String = "",
     val badgePosition: BadgePosition = BadgePosition.TOP_RIGHT,
@@ -514,8 +514,8 @@ data class LauncherPrefs(
     val searchHistory: Boolean = true,
     // The recently opened apps in the empty search window (#509).
     val searchRecentApps: Boolean = true,
-    val searchAppActivityRows: Int = 1,
-    val searchAppActivityTabs: Boolean = false,
+    val searchAppActivityRows: Int = 2,
+    val searchAppActivityTabs: Boolean = true,
     // Sets IME_FLAG_NO_PERSONALIZED_LEARNING on the search field. On by
     // default.
     val searchPrivateKeyboard: Boolean = true,

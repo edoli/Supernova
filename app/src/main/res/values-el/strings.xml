@@ -912,7 +912,6 @@
     <string name="search_window_hint_text">Εμφάνιση κειμένου «Αναζήτηση»</string>
     <string name="search_recent_searches">Πρόσφατες αναζητήσεις</string>
     <string name="search_recent_searches_summary">Διατηρούνται μόνο όσο το Ιδιωτικό πληκτρολόγιο είναι ανενεργό</string>
-    <string name="search_recent_apps">Πρόσφατες εφαρμογές</string>
     <string name="search_bar_chips">Κουμπιά</string>
     <string name="search_bar_chip_voice">Φωνητική αναζήτηση</string>
     <string name="search_bar_chip_assistant">Βοηθός</string>
@@ -1250,11 +1249,6 @@
     <string name="a11y_move_right">Μετακίνηση δεξιά</string>
     <string name="a11y_move_up">Μετακίνηση πάνω</string>
     <string name="a11y_move_down">Μετακίνηση κάτω</string>
-    <string name="a11y_move_previous_page">Μετακίνηση στην προηγούμενη σελίδα</string>
-    <string name="a11y_move_next_page">Μετακίνηση στην επόμενη σελίδα</string>
-    <string name="a11y_move_to_dock">Μετακίνηση στο Dock</string>
-    <string name="a11y_move_to_home">Μετακίνηση στην αρχική οθόνη</string>
-    <string name="a11y_moved">Μετακινήθηκε</string>
     <string name="a11y_swatch_tone">%1$s, τόνος %2$d</string>
     <string name="a11y_expanded">Ανεπτυγμένο</string>
     <string name="a11y_collapsed">Συμπτυγμένο</string>

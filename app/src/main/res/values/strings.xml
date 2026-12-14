@@ -957,19 +957,21 @@
     <string name="search_recent_searches">Recent searches</string>
     <string name="search_recent_searches_summary">Kept only while Private keyboard is off</string>
     <string name="search_recent_apps">Recent apps</string>
-    <string name="search_app_activity">App activity</string>
     <string name="search_app_activity_rows">App activity rows</string>
     <string name="search_app_activity_tabs">App activity tabs</string>
     <string name="search_app_activity_tabs_summary">Switch between frequent, recent, and newly installed or updated apps</string>
-    <string name="search_app_tab_frequent">Frequent</string>
-    <string name="search_app_tab_recent">Recent</string>
-    <string name="search_app_tab_new_and_updated">New / Updated</string>
     <string name="widget_frequent_apps">Frequent Apps</string>
     <string name="widget_recent_apps">Recently Opened Apps</string>
     <string name="widget_new_updated_apps">New &amp; Updated Apps</string>
     <string name="widget_no_used_apps">Apps you open in Supernova will appear here.</string>
     <string name="widget_no_new_apps">No new or updated apps yet.</string>
     <string name="search_app_activity_empty">No apps in this tab yet</string>
+    <string name="search_suggested_apps">Suggested apps</string>
+    <string name="search_suggested_apps_summary">Show recent apps or switch between Frequent, Recent and New/Updated</string>
+    <string name="search_tab_frequent">Frequent</string>
+    <string name="search_tab_recent">Recent</string>
+    <!-- Apps installed or updated lately. -->
+    <string name="search_tab_new_updated">New/Updated</string>
     <string name="search_bar_chips">Buttons</string>
     <string name="search_bar_chip_voice">Voice search</string>
     <string name="search_bar_chip_assistant">Assistant</string>
@@ -1048,6 +1050,12 @@
     <string name="lock_method_device_admin">Device admin</string>
     <string name="lock_admin_explanation">Allows Supernova to lock the screen. It never wipes data or manages passwords.</string>
     <string name="lock_admin_note">Device admin locks instantly, but biometric unlock is disabled right after; turn admin off before uninstalling.</string>
+    <string name="lock_method_root">Root</string>
+    <string name="root_asking">Asking for root access…</string>
+    <string name="root_granted">Root access granted</string>
+    <string name="root_unavailable">Root isn\'t available on this device</string>
+    <string name="root_denied">Root access was denied</string>
+    <string name="root_timed_out">The root request timed out</string>
     <string name="voice_search_unavailable">No voice search app found</string>
     <string name="page_number">Page %1$d</string>
 
@@ -1309,16 +1317,28 @@
         <item quantity="other">%d activities</item>
     </plurals>
     <string name="launch_failed">Couldn\'t launch that</string>
-    <!-- Screen reader actions on a home screen icon: moving it without a drag. -->
+    <!-- Screen reader actions on a home screen widget: moving it a cell without a drag. -->
     <string name="a11y_move_left">Move left</string>
     <string name="a11y_move_right">Move right</string>
     <string name="a11y_move_up">Move up</string>
     <string name="a11y_move_down">Move down</string>
-    <string name="a11y_move_previous_page">Move to previous page</string>
-    <string name="a11y_move_next_page">Move to next page</string>
-    <string name="a11y_move_to_dock">Move to dock</string>
-    <string name="a11y_move_to_home">Move to home screen</string>
-    <string name="a11y_moved">Moved</string>
+    <!-- Move item (#607): a screen reader's way to pick where a home, dock or
+         folder icon goes. The spots it explores say where they are; a double
+         tap drops the icon and says where it landed. -->
+    <string name="a11y_move_item">Move item</string>
+    <string name="a11y_cancel_move">Cancel move</string>
+    <string name="a11y_move_cancelled">Move cancelled</string>
+    <string name="a11y_moving">Moving %1$s. Pick where it goes, or go back to cancel.</string>
+    <string name="a11y_spot_cell">Row %1$d, Column %2$d</string>
+    <string name="a11y_moved_to_cell">Moved to Row %1$d, Column %2$d</string>
+    <string name="a11y_spot_dock">Dock position %1$d</string>
+    <string name="a11y_moved_to_dock">Moved to dock position %1$d</string>
+    <string name="a11y_spot_new_folder">Create folder with %1$s</string>
+    <string name="a11y_folder_created">Folder created with %1$s</string>
+    <string name="a11y_spot_into_folder">Add to folder %1$s</string>
+    <string name="a11y_added_to_folder">Added to folder %1$s</string>
+    <string name="a11y_spot_position">Position %1$d of %2$d</string>
+    <string name="a11y_moved_to_position">Moved to position %1$d of %2$d</string>
     <string name="a11y_swatch_tone">%1$s, tone %2$d</string>
     <string name="a11y_expanded">Expanded</string>
     <string name="a11y_collapsed">Collapsed</string>

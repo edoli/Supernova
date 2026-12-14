@@ -1,20 +1,7 @@
 package com.supernova.launcher.ui
 
-import androidx.annotation.StringRes
-import com.supernova.launcher.R
 import com.supernova.launcher.data.LabelOrder
 import com.supernova.launcher.data.LaunchableApp
-
-internal enum class AppActivityCategory(@StringRes val title: Int) {
-    FREQUENT(R.string.search_app_tab_frequent),
-    RECENT(R.string.search_app_tab_recent),
-    NEW_AND_UPDATED(R.string.search_app_tab_new_and_updated);
-
-    companion object {
-        fun fromStored(name: String?): AppActivityCategory =
-            entries.firstOrNull { it.name == name } ?: RECENT
-    }
-}
 
 // What the drawer knows about how its apps get used: launch counts and the
 // recently opened apps (newest first), both by app key.
@@ -43,45 +30,18 @@ object DrawerOrder {
     // Up to `limit` apps for the row over the list: the apps opened most
     // recently. Until there is any recency to go on, the most launched
     // stand in.
-    fun recentRow(apps: List<LaunchableApp>, usage: AppUsage, limit: Int): List<LaunchableApp> =
-        recentlyOpened(apps, usage, limit).ifEmpty { mostUsedRow(apps, usage, limit) }
-
-    internal fun activityApps(
-        category: AppActivityCategory,
-        apps: List<LaunchableApp>,
-        usage: AppUsage,
-        limit: Int
-    ): List<LaunchableApp> = when (category) {
-        AppActivityCategory.FREQUENT -> mostUsedRow(apps, usage, limit)
-        AppActivityCategory.RECENT -> recentlyOpened(apps, usage, limit)
-        AppActivityCategory.NEW_AND_UPDATED -> newlyInstalledOrUpdated(apps, limit)
-    }
-
-    internal fun recentlyOpened(apps: List<LaunchableApp>, usage: AppUsage, limit: Int): List<LaunchableApp> {
-        if (usage.recent.isEmpty()) return emptyList()
-        val byKey = apps.associateBy(usage.keyOf)
-        return usage.recent.asSequence().mapNotNull(byKey::get).take(limit).toList()
+    fun recentRow(apps: List<LaunchableApp>, usage: AppUsage, limit: Int): List<LaunchableApp> {
+        if (usage.recent.isNotEmpty()) {
+            val byKey = apps.associateBy(usage.keyOf)
+            val recent = usage.recent.mapNotNull { byKey[it] }
+            if (recent.isNotEmpty()) return recent.take(limit)
+        }
+        return mostUsedRow(apps, usage, limit)
     }
 
     // Only apps opened at least once: a never-opened app is not "most used".
-    internal fun mostUsedRow(apps: List<LaunchableApp>, usage: AppUsage, limit: Int): List<LaunchableApp> =
+    private fun mostUsedRow(apps: List<LaunchableApp>, usage: AppUsage, limit: Int): List<LaunchableApp> =
         byName(apps.filter { usage.count(it) > 0 }).sortedByDescending(usage::count).take(limit)
-
-    private const val NEW_INSTALL_WINDOW_MS = 7L * 24 * 60 * 60 * 1000
-
-    // Search and widgets put this week's installs first, even when an older
-    // package received an update more recently. Preserve label order on ties.
-    internal fun newlyInstalledOrUpdated(
-        apps: List<LaunchableApp>,
-        limit: Int,
-        now: Long = System.currentTimeMillis()
-    ): List<LaunchableApp> {
-        val (fresh, rest) = byName(apps.filter { it.installTime > 0L || it.updateTime > 0L })
-            .partition { it.installTime > 0L && now - it.installTime in 0..NEW_INSTALL_WINDOW_MS }
-        val ordered = fresh.sortedByDescending { it.installTime } +
-            rest.sortedByDescending { maxOf(it.installTime, it.updateTime) }
-        return ordered.distinctBy { it.userSerial to it.packageName }.take(limit)
-    }
 
     // The recently opened apps newest first, then the rest by how often they
     // were opened (the recents only go back so far), then by name.

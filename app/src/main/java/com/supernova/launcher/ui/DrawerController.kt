@@ -75,6 +75,9 @@ class DrawerController(
     private val onSearchBarLongPress: (View) -> Unit = {}
 ) {
 
+    // An app's menu rows a screen reader also gets as actions on it.
+    var appActions: (LaunchableApp) -> List<IconAction> = { emptyList() }
+
     // Tab identity: null = All (or Personal when the work tab is on).
     private object WorkTab
 
@@ -108,6 +111,7 @@ class DrawerController(
         onFolderClick = { view, folder -> onFolderClick(view, folder.group, folder.members) },
         onFolderLongPress = { view, folder -> onFolderLongPress(view, folder.group, folder.members) }
     ).apply {
+        appActions = { this@DrawerController.appActions(it) }
         onFolderTouched = { folder, down -> this@DrawerController.onFolderTouched?.invoke(folder.members.size, down) }
     }
 
@@ -2409,7 +2413,8 @@ class DrawerController(
                 // The round after late icons draws any still missing now,
                 // so it can't ask again (#289).
                 decorateIcon(catalog.cachedIcon(app) ?: catalog.iconFor(app).takeIf { lateRound }, app),
-                onLongPress = { view -> onAppLongPress(view, app) }
+                onLongPress = { view -> onAppLongPress(view, app) },
+                actions = { appActions(app) }
             ) { view ->
                 onAppClick(view, app)
             }
