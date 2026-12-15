@@ -1,6 +1,8 @@
 package com.supernova.launcher
 
 import android.content.Context
+import android.content.DialogInterface
+import android.widget.CompoundButton
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.test.core.app.ActivityScenario
@@ -10,14 +12,20 @@ import com.supernova.launcher.data.ItemType
 import com.supernova.launcher.data.LaunchableApp
 import com.supernova.launcher.data.LauncherItem
 import com.supernova.launcher.data.LauncherModel
+import com.supernova.launcher.data.LauncherPrefs
 import com.supernova.launcher.data.RestoredWidgets
 import com.supernova.launcher.feed.FeedCard
 import com.supernova.launcher.ui.SearchAppTab
+import com.supernova.launcher.ui.WidgetPickerGroups
+import com.supernova.launcher.ui.WidgetPickerIcons
+import com.supernova.launcher.ui.WidgetSource
 import com.supernova.launcher.ui.dp
 import com.supernova.launcher.widget.ActivityContent
 import com.supernova.launcher.widget.AppActivityAppearance
+import com.supernova.launcher.widget.AppActivityEditor
 import com.supernova.launcher.widget.AppActivitySpec
 import com.supernova.launcher.widget.AppActivityView
+import com.supernova.launcher.widget.ClockPreset
 import com.supernova.launcher.widget.nativeActivityWidgets
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.serialization.json.Json
@@ -32,6 +40,56 @@ import org.junit.runner.RunWith
 class NativeActivityWidgetTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context = instrumentation.targetContext
+
+    @Test
+    fun pickerShowsOneEntryPerFamilyAndFindsAlternateNames() {
+        val icons = WidgetPickerIcons()
+        val group = WidgetPickerGroups.launcherGroup(context, icons, LauncherPrefs())
+        val widgets = group.load().widgets
+        assertEquals(2, group.widgetCount)
+        assertEquals(2, widgets.size)
+        val clock = widgets.single { it.source is WidgetSource.Clock }
+        val apps = widgets.single { it.source is WidgetSource.Apps }
+        assertEquals(ClockPreset.DIGITAL, (clock.source as WidgetSource.Clock).preset)
+        assertEquals(SearchAppTab.RECENT, (apps.source as WidgetSource.Apps).spec.tab)
+        assertTrue(clock.matches(context.getString(R.string.clock_analog)))
+        assertTrue(apps.matches(context.getString(R.string.widget_frequent_apps)))
+        val feed = WidgetPickerGroups.launcherGroup(context, icons)
+        assertEquals(1, feed.widgetCount)
+        assertTrue(feed.load().widgets.single().source is WidgetSource.Apps)
+    }
+
+    @Test
+    fun editorSwitchesListsOnlyOnSaveAndKeepsAppearance() {
+        val look = AppActivityAppearance(showTitle = false, background = 0, iconDp = 48, labelSp = 13)
+        var spec = AppActivitySpec(SearchAppTab.RECENT, look)
+        ActivityScenario.launch(LauncherActivity::class.java).use { scenario ->
+            val choices = listOf(
+                SearchAppTab.RECENT to R.id.widget_recent,
+                SearchAppTab.FREQUENT to R.id.widget_frequent,
+                SearchAppTab.NEW_UPDATED to R.id.widget_new_updated
+            )
+            for ((index, choice) in choices.withIndex()) {
+                val next = choices[(index + 1) % choices.size]
+                scenario.onActivity { activity ->
+                    val dialog = AppActivityEditor(activity, spec).show(LauncherPrefs()) { spec = it }
+                    assertTrue(dialog.findViewById<CompoundButton>(choice.second)!!.isChecked)
+                    dialog.findViewById<CompoundButton>(next.second)!!.performClick()
+                    assertEquals(choice.first, spec.tab)
+                    dialog.getButton(DialogInterface.BUTTON_POSITIVE).performClick()
+                }
+                instrumentation.waitForIdleSync()
+                assertEquals(AppActivitySpec(next.first, look), spec)
+            }
+            scenario.onActivity { activity ->
+                val dialog = AppActivityEditor(activity, spec).show(LauncherPrefs()) { spec = it }
+                dialog.findViewById<CompoundButton>(R.id.widget_frequent)!!.performClick()
+                dialog.getButton(DialogInterface.BUTTON_NEGATIVE).performClick()
+            }
+            instrumentation.waitForIdleSync()
+            assertEquals(AppActivitySpec(SearchAppTab.RECENT, look), spec)
+        }
+    }
 
     @Test
     fun oldPlacementsKeepSizeAndStyleAndNeedNoAndroidRebind() {

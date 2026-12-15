@@ -121,7 +121,7 @@ class WidgetPickerAdapter(
             val widgets = when {
                 loaded == null -> emptyList()
                 groupMatches -> loaded.widgets
-                else -> loaded.widgets.filter { it.label.lowercase().contains(q) }
+                else -> loaded.widgets.filter { it.matches(q) }
             }
             val shortcuts = when {
                 loaded == null -> emptyList()

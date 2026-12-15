@@ -594,10 +594,14 @@ class LauncherRepository(private val context: Context) {
         mutate { model ->
             model.copy(
                 items = model.items.map {
-                    if (it.id == id && it.activityWidget != null) it.copy(activityWidget = spec) else it
+                    if (it.id == id && it.activityWidget != null) {
+                        it.copy(activityWidget = spec, label = context.getString(spec.title))
+                    } else it
                 },
                 feedCards = model.feedCards.map {
-                    if (it.id == id && it.activityWidget != null) it.copy(activityWidget = spec) else it
+                    if (it.id == id && it.activityWidget != null) {
+                        it.copy(activityWidget = spec, featuredTarget = spec.tab.name)
+                    } else it
                 }
             )
         }

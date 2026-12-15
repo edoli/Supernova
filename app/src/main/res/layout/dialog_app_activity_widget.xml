@@ -11,6 +11,47 @@
         android:paddingHorizontal="@dimen/space_sm"
         android:paddingVertical="@dimen/space_xs">
 
+        <com.google.android.material.chip.ChipGroup
+            android:id="@+id/widgetActivityType"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="@dimen/space_md"
+            app:chipSpacingHorizontal="@dimen/space_xs"
+            app:chipSpacingVertical="0dp"
+            app:selectionRequired="true"
+            app:singleSelection="true">
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/widget_frequent"
+                style="@style/Widget.Supernova.Chip.Choice"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/search_tab_frequent"
+                android:contentDescription="@string/widget_frequent_apps"
+                app:chipStartPadding="@dimen/space_xs"
+                app:chipEndPadding="@dimen/space_xs" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/widget_recent"
+                style="@style/Widget.Supernova.Chip.Choice"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/search_tab_recent"
+                android:contentDescription="@string/widget_recent_apps"
+                app:chipStartPadding="@dimen/space_xs"
+                app:chipEndPadding="@dimen/space_xs" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/widget_new_updated"
+                style="@style/Widget.Supernova.Chip.Choice"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/search_tab_new_updated"
+                android:contentDescription="@string/widget_new_updated_apps"
+                app:chipStartPadding="@dimen/space_xs"
+                app:chipEndPadding="@dimen/space_xs" />
+        </com.google.android.material.chip.ChipGroup>
+
         <com.google.android.material.switchmaterial.SwitchMaterial
             android:id="@+id/widgetShowTitle"
             android:layout_width="match_parent"

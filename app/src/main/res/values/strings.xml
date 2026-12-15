@@ -964,6 +964,7 @@
     <string name="search_app_activity_rows">App activity rows</string>
     <string name="search_app_activity_tabs">App activity tabs</string>
     <string name="search_app_activity_tabs_summary">Switch between frequent, recent, and newly installed or updated apps</string>
+    <string name="widget_app_activity">App activity</string>
     <string name="widget_frequent_apps">Frequent Apps</string>
     <string name="widget_recent_apps">Recently Opened Apps</string>
     <string name="widget_new_updated_apps">New &amp; Updated Apps</string>

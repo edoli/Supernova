@@ -2,6 +2,7 @@ package com.supernova.launcher.widget
 
 import android.graphics.Color
 import android.widget.SeekBar
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.graphics.toColorInt
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -9,6 +10,7 @@ import com.supernova.launcher.R
 import com.supernova.launcher.data.LauncherPrefs
 import com.supernova.launcher.databinding.DialogAppActivityWidgetBinding
 import com.supernova.launcher.databinding.ItemSettingSliderBinding
+import com.supernova.launcher.ui.SearchAppTab
 import com.supernova.launcher.ui.Steppers
 import com.supernova.launcher.ui.settings.ColorPick
 import com.supernova.launcher.ui.settings.ColorSheet
@@ -24,12 +26,18 @@ internal class AppActivityEditor(
 ) {
     private var draft = spec.appearance.clamped()
 
-    fun show(prefs: LauncherPrefs, save: (AppActivitySpec) -> Unit) {
+    fun show(prefs: LauncherPrefs, save: (AppActivitySpec) -> Unit): AlertDialog {
         val palette = PaletteFactory.resolve(
             activity, prefs.paletteSource, prefs.paletteSeed, ThemeEngine.accentColor(activity, prefs.accentColor)
         )
         val current = draft
         val binding = DialogAppActivityWidgetBinding.inflate(activity.layoutInflater)
+        val types = mapOf(
+            SearchAppTab.FREQUENT to R.id.widget_frequent,
+            SearchAppTab.RECENT to R.id.widget_recent,
+            SearchAppTab.NEW_UPDATED to R.id.widget_new_updated
+        )
+        binding.widgetActivityType.check(types.getValue(spec.tab))
         binding.widgetShowTitle.isChecked = current.showTitle
         binding.widgetShowTitle.setOnCheckedChangeListener { _, checked -> edit { copy(showTitle = checked) } }
         bindBackground(binding, palette)
@@ -40,11 +48,14 @@ internal class AppActivityEditor(
             R.string.label_size, R.string.label_size_value, AppActivityAppearance.LABEL_RANGE, current.labelSp
         ) { size -> edit { copy(labelSp = size) } }
         bindPadding(binding, current.padding)
-        MaterialAlertDialogBuilder(activity)
-            .setTitle(spec.title)
+        return MaterialAlertDialogBuilder(activity)
+            .setTitle(R.string.widget_app_activity)
             .setView(binding.root)
             .setNegativeButton(R.string.cancel, null)
-            .setPositiveButton(R.string.save) { _, _ -> save(spec.copy(appearance = draft)) }
+            .setPositiveButton(R.string.save) { _, _ ->
+                val tab = types.entries.first { it.value == binding.widgetActivityType.checkedChipId }.key
+                save(spec.copy(tab = tab, appearance = draft))
+            }
             .showTracked()
     }
 

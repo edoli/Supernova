@@ -89,8 +89,12 @@ sealed interface WidgetPickerEntry {
         val spanX: Int,
         val spanY: Int,
         // Its app's icon, standing in for a preview the provider has none of.
-        val appIcon: Drawable? = null
-    ) : WidgetPickerEntry
+        val appIcon: Drawable? = null,
+        val aliases: List<String> = emptyList()
+    ) : WidgetPickerEntry {
+        fun matches(query: String): Boolean =
+            label.contains(query, ignoreCase = true) || aliases.any { it.contains(query, ignoreCase = true) }
+    }
 
     // Two widgets side by side - a two-column preview grid.
     data class WidgetRow(val first: Widget, val second: Widget?) : WidgetPickerEntry
@@ -296,24 +300,24 @@ object WidgetPickerGroups {
     fun launcherGroup(
         context: Context, icons: WidgetPickerIcons, homePrefs: LauncherPrefs? = null
     ): WidgetPickerGroup {
-        val activityWidgets = SearchAppTab.entries.map { tab ->
-            val source = WidgetSource.Apps(AppActivitySpec(tab))
-            val (cols, rows) = homePrefs?.let(source::spans) ?: (WidgetSource.Apps.COLUMNS to WidgetSource.Apps.ROWS)
-            WidgetPickerEntry.Widget(
-                source, context.getString(source.spec.title), context.getString(R.string.app_name), cols, rows
-            )
-        }
-        // Clocks are workspace-only. App activity widgets are also available to cards.
-        val clocks = homePrefs?.let { prefs ->
-            val radius = WidgetCorners.clockOverrideDp(context, prefs)
-            ClockPreset.entries.map { preset ->
-                val (cols, rows) = preset.spans(prefs)
-                WidgetPickerEntry.Widget(
-                    WidgetSource.Clock(preset, radius),
-                    context.getString(preset.title), context.getString(R.string.app_name), cols, rows
-                )
+        val appName = context.getString(R.string.app_name)
+        val widgets = buildList {
+            // The clock is workspace-only. The editor exposes all faces and app lists.
+            if (homePrefs != null) {
+                val clock = WidgetSource.Clock(ClockPreset.DIGITAL, WidgetCorners.clockOverrideDp(context, homePrefs))
+                val (cols, rows) = clock.spans(homePrefs)
+                add(WidgetPickerEntry.Widget(
+                    clock, context.getString(R.string.clock_title), appName, cols, rows,
+                    aliases = ClockPreset.entries.map { context.getString(it.title) }
+                ))
             }
-        }.orEmpty()
+            val apps = WidgetSource.Apps(AppActivitySpec(SearchAppTab.RECENT))
+            val (cols, rows) = homePrefs?.let(apps::spans) ?: (WidgetSource.Apps.COLUMNS to WidgetSource.Apps.ROWS)
+            add(WidgetPickerEntry.Widget(
+                apps, context.getString(R.string.widget_app_activity), appName, cols, rows,
+                aliases = SearchAppTab.entries.map { context.getString(AppActivitySpec(it).title) }
+            ))
+        }
         val renderTile = icons.render
         val launcherApps = context.getSystemService(LauncherApps::class.java)
         val hasPrivateSpace = launcherApps != null && runCatching {
@@ -327,9 +331,9 @@ object WidgetPickerGroups {
         // when it is opened.
         return WidgetPickerGroup(
             key = context.packageName,
-            label = context.getString(R.string.app_name),
+            label = appName,
             icon = context.getDrawable(R.mipmap.ic_launcher)?.let(renderTile),
-            widgetCount = clocks.size + activityWidgets.size,
+            widgetCount = widgets.size,
             shortcutCount = offered.size + 1,
         ) {
             val actions = offered.map { action ->
@@ -346,7 +350,7 @@ object WidgetPickerGroups {
                 icon = context.getDrawable(R.drawable.ic_action_drawer)?.let(renderTile),
                 target = ShortcutTarget.Activities
             )
-            WidgetPickerContents(clocks + activityWidgets, actions + activities)
+            WidgetPickerContents(widgets, actions + activities)
         }
     }
 }
