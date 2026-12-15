@@ -1,0 +1,5 @@
+<resources>
+    <string name="agent_title" translatable="false">Supernova Agent</string>
+    <string name="agent_summary">Manage the Porter server and preview apps on a virtual display</string>
+    <string name="agent_unavailable">Install the matching Supernova Agent signed with the same key.</string>
+</resources>

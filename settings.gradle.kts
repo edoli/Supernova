@@ -16,4 +16,5 @@ dependencyResolutionManagement {
 
 rootProject.name = "Supernova"
 include(":app")
+include(":agent")
 include(":baselineprofile")

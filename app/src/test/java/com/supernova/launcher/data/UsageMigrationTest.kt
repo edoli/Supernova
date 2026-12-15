@@ -1,8 +1,10 @@
 package com.supernova.launcher.data
 
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.okio.OkioStorage
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.PreferencesSerializer
 import androidx.datastore.preferences.core.edit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -10,6 +12,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import okio.FileSystem
+import okio.Path.Companion.toOkioPath
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -32,9 +36,12 @@ class UsageMigrationTest {
 
     private fun store(name: String, migration: UsageMigration? = null): DataStore<Preferences> =
         PreferenceDataStoreFactory.create(
+            // File.renameTo cannot replace the previous preferences file on Windows.
+            storage = OkioStorage(FileSystem.SYSTEM, PreferencesSerializer) {
+                folder.root.resolve("$name.preferences_pb").toOkioPath()
+            },
             migrations = listOfNotNull(migration),
-            scope = scope,
-            produceFile = { folder.root.resolve("$name.preferences_pb") }
+            scope = scope
         )
 
     @Test

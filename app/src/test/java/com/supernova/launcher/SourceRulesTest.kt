@@ -18,7 +18,7 @@ class SourceRulesTest {
 
     private val kotlin: List<File> by lazy { java.walk().filter { it.extension == "kt" }.toList() }
 
-    private fun File.rel() = relativeTo(java).path
+    private fun File.rel() = relativeTo(java).invariantSeparatorsPath
 
     private fun filesMatching(regex: Regex) =
         kotlin.filter { regex.containsMatchIn(it.readText()) }.map { it.rel() }.sorted()

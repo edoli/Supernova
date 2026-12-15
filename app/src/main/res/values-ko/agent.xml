@@ -1,0 +1,4 @@
+<resources>
+    <string name="agent_summary">Porter 서버 관리 및 가상 화면에서 앱 미리보기</string>
+    <string name="agent_unavailable">런처와 같은 키로 서명된 Supernova Agent를 설치해 주세요.</string>
+</resources>

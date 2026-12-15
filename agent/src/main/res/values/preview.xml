@@ -1,0 +1,16 @@
+<resources>
+    <string name="preview_title">Virtual display</string>
+    <string name="preview_start">Open an app on a virtual display</string>
+    <string name="preview_hint">Choose an app for a read-only preview. Leaving this screen closes the display. An existing app window may move. Some apps block previews.</string>
+    <string name="search_apps">Search apps or packages</string>
+    <string name="no_apps">No matching apps</string>
+    <string name="live_preview">Live · 720 × 1280</string>
+    <string name="frame_captured">Captured frame · In memory only</string>
+    <string name="capture_frame">Capture frame</string>
+    <string name="resume_preview">Back to live</string>
+    <string name="close_preview">End preview</string>
+    <string name="preview_unavailable">App preview unavailable. Check the server and try another app.</string>
+    <string name="frame_missing">No display data received. This app may restrict previews.</string>
+    <string name="capture_failed">Could not capture this frame.</string>
+    <string name="preview_offline">The server disconnected.</string>
+</resources>

@@ -2202,6 +2202,11 @@ object SettingsCatalogue {
         SettingsSection(
             R.string.labs,
             listOf(
+                SettingItem.Row(
+                    R.string.agent_title,
+                    subtitle = { context.getString(R.string.agent_summary) },
+                    onClick = { AgentSettings.open(context) }
+                ).describedBy(R.string.agent_summary),
                 SettingItem.Toggle(
                     R.string.labs_show_component,
                     get = { it.labsShowComponent },
