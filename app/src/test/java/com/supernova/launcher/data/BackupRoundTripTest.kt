@@ -77,6 +77,7 @@ class BackupRoundTripTest {
         paletteSource = PaletteSourceMode.WALLPAPER,
         paletteSeed = "#336699",
         styleConfig = """{"surfaces":{"DRAWER":{"alpha":0.8}}}""",
+        widgetCornerMode = WidgetCornerMode.CUSTOM,
         widgetCornerRadius = 8,
         pageIndicatorColor = "#FF1E88E5",
         showScrims = true,

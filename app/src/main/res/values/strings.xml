@@ -805,6 +805,10 @@
     <string name="ok">OK</string>
     <string name="desktop_grid">Desktop grid</string>
     <string name="grid_value">%1$d × %2$d</string>
+    <string name="widget_corner_mode">Widget corners</string>
+    <string name="widget_corner_system">System default (%1$ddp)</string>
+    <string name="widget_corner_custom">Custom</string>
+    <string name="widget_corner_original">Keep original</string>
     <string name="widget_corner_radius">Widget corner radius</string>
     <string name="show_scrims">Show shadow</string>
     <string name="show_scrims_summary">A soft shade behind the status bar and the dock</string>

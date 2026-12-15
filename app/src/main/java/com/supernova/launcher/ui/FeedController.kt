@@ -1,6 +1,5 @@
 package com.supernova.launcher.ui
 
-import com.supernova.launcher.widget.WidgetCorners
 
 import android.view.MotionEvent
 import android.view.VelocityTracker
@@ -610,8 +609,7 @@ class FeedController(
         fillPages = FeedFillPages(
             adapter,
             cardBinder,
-            cardHeld = { cardDrag.holding },
-            cornerRadiusPx = { WidgetCorners.px(context, viewModel.state.value.prefs) }
+            cardHeld = { cardDrag.holding }
         )
             .also {
                 it.attach(pane.feedRecycler, pane.feedHeaderRow)

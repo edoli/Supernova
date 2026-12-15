@@ -28,10 +28,7 @@ class FeedFillPages(
     private val adapter: FeedAdapter,
     private val binder: CardViewBinder,
     // A card is being dragged to a new place: no snapping under it.
-    private val cardHeld: () -> Boolean,
-    // The corner radius a widget has on this launcher, which a card
-    // pulled off the screen rounds up to.
-    private val cornerRadiusPx: () -> Float = { 0f }
+    private val cardHeld: () -> Boolean
 ) {
     private var applied: CardFill.Box? = null
     // The way the list last moved: towards later items or back.
@@ -169,7 +166,7 @@ class FeedFillPages(
                 widget.cardInset = SupernovaWidgetHostView.CardInset(
                     x = list.paddingLeft * pulled,
                     y = gap * pulled,
-                    radius = cornerRadiusPx() * pulled
+                    radius = (widget.cornerRadiusPx ?: 0f) * pulled
                 )
             }
         }

@@ -884,6 +884,7 @@ class LauncherActivity :
         widgets.clearReportedSizes()
 
         val state = viewModel.state.value
+        widgets.refreshWidgetCorners(state.prefs)
         applySystemChrome(state.prefs)
         applyWindowInsets()
         renderDock(state)
@@ -2235,6 +2236,11 @@ class LauncherActivity :
                         }
                     )
                     applySystemChrome(state.prefs)
+                    if (last?.prefs?.widgetCornerMode != state.prefs.widgetCornerMode ||
+                        last.prefs.widgetCornerRadius != state.prefs.widgetCornerRadius
+                    ) {
+                        widgets.refreshWidgetCorners(state.prefs)
+                    }
                     feed.onPrefs(state.prefs)
                     // Unlocked from the "locked" message, or relocked, with
                     // edit mode open: its sheet follows (#539).

@@ -301,6 +301,7 @@ object Pref {
     val paletteSource = choice("palette_source", PaletteSourceMode.entries)
     val paletteSeed = text("palette_seed")
     val styleConfig = text("style_config")
+    val widgetCornerMode = choice("widget_corner_mode", WidgetCornerMode.entries)
     val widgetCornerRadius = int("widget_corner_radius", 0..WIDGET_RADIUS_MAX)
     val showScrims = bool("show_scrims")
     val wallpaperZoom = bool("wallpaper_zoom")

@@ -36,7 +36,7 @@ internal class ClockEditor(
     private val widgetWidth: Int,
     private val widgetHeight: Int
 ) {
-    private val widgetRadiusDp = prefs.widgetCornerRadius
+    private val widgetRadiusDp = WidgetCorners.clockOverrideDp(context, prefs)
     private val preview = ClockView(context, initial, widgetRadiusDp)
     private val controls = context.column()
     private val palette = PaletteFactory.resolve(
@@ -146,7 +146,7 @@ internal class ClockEditor(
         slider(R.string.clock_size, 40..100, draft.scale, { context.getString(R.string.opacity_percent, it) }) {
             draft = draft.copy(scale = it)
         }
-        toggle(R.string.clock_follow_widget_radius, draft.followWidgetRadius, widgetRadiusDp) {
+        toggle(R.string.clock_follow_widget_radius, draft.followWidgetRadius, widgetRadiusDp ?: draft.radius) {
             draft = draft.copy(followWidgetRadius = it)
             buildControls()
         }

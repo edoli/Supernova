@@ -17,6 +17,7 @@ class ClockFontsTest {
     fun fontReferencesAndManualCornersSurviveFollowingHomeSettings() {
         val old = Json.decodeFromString<ClockSpec>("""{"radius":42}""")
         assertTrue(old.followWidgetRadius)
+        assertEquals(42, WidgetCorners.clockDp(old, null))
         val key = "a".repeat(64) + "_시계 Font-Bold"
         val edited = old.copy(customFont = key, followWidgetRadius = false)
         val restored = Json.decodeFromString<ClockSpec>(Json.encodeToString(edited))

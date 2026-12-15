@@ -44,7 +44,7 @@ enum class ClockPreset(val title: Int, val cols: Int, val rows: Int, val spec: C
 
 // The picker, editor and workspace use the same drawing and sizing rules.
 @Suppress("MagicNumber") // Geometry is expressed as fractions of the measured face and dial radius.
-internal class ClockView(context: Context, initial: ClockSpec, private val widgetRadiusDp: Int) : View(context) {
+internal class ClockView(context: Context, initial: ClockSpec, private val widgetRadiusDp: Int?) : View(context) {
     private val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.ROUND }
     private val visible = Rect()
     private var now = ZonedDateTime.now(initial.zoneId())
@@ -241,7 +241,7 @@ internal class ClockView(context: Context, initial: ClockSpec, private val widge
     }
 
     companion object {
-        fun preview(context: Context, preset: ClockPreset, width: Int, height: Int, widgetRadiusDp: Int): Bitmap {
+        fun preview(context: Context, preset: ClockPreset, width: Int, height: Int, widgetRadiusDp: Int?): Bitmap {
             val view = ClockView(context, preset.spec, widgetRadiusDp)
             view.layout(0, 0, width, height)
             return createBitmap(width, height).also { view.draw(Canvas(it)) }

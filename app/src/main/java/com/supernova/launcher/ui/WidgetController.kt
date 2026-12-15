@@ -385,7 +385,7 @@ class WidgetController(
         when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 touchedWidget = widgetHostUnder(ev.rawX, ev.rawY)
-                scrollingWidget = touchedWidget?.takeIf { it.hasScrollableContent() }
+                scrollingWidget = touchedWidget?.takeIf { it.hasScrollableContent }
             }
             MotionEvent.ACTION_MOVE -> if (scrollingWidget == null) {
                 touchedWidget?.takeIf { it.contentOwnsTouch }?.let {
@@ -471,6 +471,7 @@ class WidgetController(
             hostedSearchWidgetId = 0
             return null
         }
+        applyWidgetCornerRadius(view)
         view.setOnLongClickListener { host.onSearchBarWidgetLongPress(slot); true }
         slot.addView(
             view,
@@ -711,7 +712,8 @@ class WidgetController(
 
     fun buildWidgetView(item: LauncherItem): View {
         item.clock?.let { clock ->
-            return ClockView(activity, clock, viewModel.state.value.prefs.widgetCornerRadius).apply {
+            val radius = WidgetCorners.clockOverrideDp(activity, viewModel.state.value.prefs)
+            return ClockView(activity, clock, radius).apply {
                 setOnLongClickListener { host.onWidgetLongPress(it, item); true }
                 setOnClickListener {
                     try {
@@ -740,30 +742,17 @@ class WidgetController(
         return hostView
     }
 
-    // Changes propagate like widgetPadding: the pref is part of the page
-    // signature, so bound widgets rebuild through here on the next emission.
-    // Our host-view subclass re-asserts the clip after every RemoteViews
-    // update, because API 31+ replaces a one-time outline with the
-    // framework's own rounded-corner enforcement.
     private fun applyWidgetCornerRadius(hostView: View) {
-        val radius = WidgetCorners.px(activity, viewModel.state.value.prefs)
-        if (hostView is com.supernova.launcher.widget.SupernovaWidgetHostView) {
-            hostView.cornerRadiusPx = radius
-            return
-        }
-        if (radius > 0f) {
-            hostView.outlineProvider = RoundedOutlineProvider(radius)
-            hostView.clipToOutline = true
-        } else {
-            hostView.outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
-            hostView.clipToOutline = false
+        if (hostView is SupernovaWidgetHostView) {
+            hostView.cornerRadiusPx = WidgetCorners.px(activity, viewModel.state.value.prefs)
         }
     }
 
-    private class RoundedOutlineProvider(private val radiusPx: Float) : android.view.ViewOutlineProvider() {
-        override fun getOutline(view: View, outline: android.graphics.Outline) {
-            outline.setRoundRect(0, 0, view.width, view.height, radiusPx)
-        }
+    // Feed cards and the search slot may stay bound across a settings change.
+    fun refreshWidgetCorners(prefs: LauncherPrefs) {
+        val radius = WidgetCorners.px(activity, prefs)
+        cardWidgetViews.values.forEach { (it as? SupernovaWidgetHostView)?.cornerRadiusPx = radius }
+        (binding.desktopSearchWidget.getChildAt(0) as? SupernovaWidgetHostView)?.cornerRadiusPx = radius
     }
 
     // A widget with no live id: its name, and if its provider is installed, a

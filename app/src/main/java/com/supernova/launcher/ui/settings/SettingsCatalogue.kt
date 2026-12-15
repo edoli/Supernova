@@ -12,6 +12,8 @@ import com.supernova.launcher.data.IconShape
 import com.supernova.launcher.data.LauncherPrefs
 import com.supernova.launcher.data.LockMethod
 import com.supernova.launcher.data.Pref
+import com.supernova.launcher.data.WidgetCornerMode
+import com.supernova.launcher.widget.WidgetCorners
 import com.supernova.launcher.data.SearchWindowMode
 import com.supernova.launcher.data.SearchWindowTransition
 import kotlin.math.roundToInt
@@ -649,6 +651,19 @@ object SettingsCatalogue {
                     set = { viewModel.set(Pref.widgetPadding, it) },
                     display = { context.getString(R.string.padding_dp_value, it) }
                 ),
+                rows.choiceText(
+                    R.string.widget_corner_mode, WidgetCornerMode.entries,
+                    { it.widgetCornerMode },
+                    { mode ->
+                        when (mode) {
+                            WidgetCornerMode.SYSTEM -> context.getString(
+                                R.string.widget_corner_system, WidgetCorners.systemDp(context)
+                            )
+                            WidgetCornerMode.CUSTOM -> context.getString(R.string.widget_corner_custom)
+                            WidgetCornerMode.ORIGINAL -> context.getString(R.string.widget_corner_original)
+                        }
+                    }
+                ) { viewModel.set(Pref.widgetCornerMode, it) },
                 SettingItem.Slider(
                     R.string.widget_corner_radius,
                     min = 0, max = 32,
@@ -656,7 +671,7 @@ object SettingsCatalogue {
                     get = { it.widgetCornerRadius },
                     set = { viewModel.set(Pref.widgetCornerRadius, it) },
                     display = { context.getString(R.string.padding_dp_value, it) }
-                )
+                ).hiddenWhen { dependsOn(R.string.widget_corner_mode, it.widgetCornerMode != WidgetCornerMode.CUSTOM) }
             )
         ),
         SettingsSection(

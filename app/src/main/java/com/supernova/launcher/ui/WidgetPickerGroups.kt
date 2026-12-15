@@ -1,6 +1,7 @@
 package com.supernova.launcher.ui
 
 import com.supernova.launcher.widget.ClockPreset
+import com.supernova.launcher.widget.WidgetCorners
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProviderInfo
 import android.content.Context
@@ -54,7 +55,7 @@ sealed interface ShortcutTarget {
 
 sealed interface WidgetSource {
     class External(val info: AppWidgetProviderInfo) : WidgetSource
-    class Clock(val preset: ClockPreset, val widgetRadiusDp: Int) : WidgetSource
+    class Clock(val preset: ClockPreset, val widgetRadiusDp: Int?) : WidgetSource
 }
 
 sealed interface WidgetPickerEntry {
@@ -284,10 +285,11 @@ object WidgetPickerGroups {
     ): WidgetPickerGroup {
         // The feed and search bar accept only Android providers.
         val clocks = homePrefs?.let { prefs ->
+            val radius = WidgetCorners.clockOverrideDp(context, prefs)
             ClockPreset.entries.map { preset ->
                 val (cols, rows) = preset.spans(prefs)
                 WidgetPickerEntry.Widget(
-                    WidgetSource.Clock(preset, prefs.widgetCornerRadius),
+                    WidgetSource.Clock(preset, radius),
                     context.getString(preset.title), context.getString(R.string.app_name), cols, rows
                 )
             }

@@ -7,7 +7,6 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import android.content.IntentSender
-import android.graphics.Outline
 import android.os.Bundle
 import android.text.TextUtils
 import android.view.MotionEvent
@@ -15,8 +14,9 @@ import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
-import com.supernova.launcher.ui.PendingStarts
+import android.widget.RemoteViews
 import android.widget.TextView
+import com.supernova.launcher.ui.PendingStarts
 import java.util.Collections
 import java.util.WeakHashMap
 import kotlin.math.abs
@@ -99,12 +99,13 @@ class SupernovaWidgetHostView(context: Context) : AppWidgetHostView(context) {
         //    asked for focus stays at "...", as in any other host (#370).
         setOnHierarchyChangeListener(object : OnHierarchyChangeListener {
             override fun onChildViewAdded(parent: View?, child: View?) {
+                cornerClip.backgrounds.clear()
                 post {
                     WidgetMarquees.select(this@SupernovaWidgetHostView, marqueeHolders, restart = false)
                 }
             }
 
-            override fun onChildViewRemoved(parent: View?, child: View?) = Unit
+            override fun onChildViewRemoved(parent: View?, child: View?) = cornerClip.backgrounds.clear()
         })
         addOnAttachStateChangeListener(object : OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(v: View) {
@@ -129,20 +130,34 @@ class SupernovaWidgetHostView(context: Context) : AppWidgetHostView(context) {
         super.requestChildFocus(child, focused)
     }
 
-    var cornerRadiusPx: Float = 0f
+    internal val cornerClip = WidgetCornerClip(this)
+
+    var cornerRadiusPx: Float? = null
         set(value) {
             if (field == value) return
             field = value
-            applyCornerClip()
+            cornerClip.update()
         }
+
+    override fun updateAppWidget(remoteViews: RemoteViews?) {
+        // Even a reapply to the same root can change which branches are visible.
+        cornerClip.backgrounds.clear()
+        super.updateAppWidget(remoteViews)
+    }
+
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        super.onLayout(changed, left, top, right, bottom)
+        cornerClip.update()
+    }
 
     // A "Fullscreen" card's widget is the whole screen, which has no
     // corners to round: the launcher pins a square outline and keeps the
     // framework's own rounding out, the way a chosen radius does.
     var squareCorners: Boolean = false
         set(value) {
+            if (field == value) return
             field = value
-            applyCornerClip()
+            cornerClip.update(force = true)
         }
 
     // How far inside its own bounds a fullscreen widget is drawn, and how
@@ -162,36 +177,20 @@ class SupernovaWidgetHostView(context: Context) : AppWidgetHostView(context) {
             // The inset carries its own radius while it lasts; the card's
             // own (WidgetController's, from the user's setting) is left
             // alone, so a card that stops being fullscreen keeps it.
-            if (was.inUse != value.inUse) applyCornerClip() else invalidateOutline()
+            if (was.inUse != value.inUse) cornerClip.applyOutline() else invalidateOutline()
         }
-
-    private val outline = object : ViewOutlineProvider() {
-        override fun getOutline(view: View, outline: Outline) {
-            val inset = cardInset
-            val radius = when {
-                inset.inUse -> inset.radius
-                squareCorners -> 0f
-                else -> cornerRadiusPx
-            }
-            outline.setRoundRect(
-                inset.x.toInt(), inset.y.toInt(),
-                (view.width - inset.x).toInt(), (view.height - inset.y).toInt(),
-                radius
-            )
-        }
-    }
 
     // The S+ host applies RemoteViews asynchronously and finishes each apply
     // by installing or resetting its own corner enforcement through these two
     // public setters - long after any synchronous re-assertion. While the
     // launcher owns a radius, competing writes are ignored.
     override fun setOutlineProvider(provider: ViewOutlineProvider?) {
-        if (pinned && provider !== outline) return
+        if (cornerClip.pinned && provider !== cornerClip) return
         super.setOutlineProvider(provider)
     }
 
     override fun setClipToOutline(clip: Boolean) {
-        if (pinned && !clip) return
+        if (cornerClip.pinned && !clip) return
         super.setClipToOutline(clip)
     }
 
@@ -199,22 +198,7 @@ class SupernovaWidgetHostView(context: Context) : AppWidgetHostView(context) {
         super.setAppWidget(appWidgetId, info)
         // setAppWidget is where the framework applies its default padding.
         setPadding(0, 0, 0, 0)
-        applyCornerClip()
-    }
-
-    // The launcher owns the shape: a radius it was given, or the square
-    // of a full-page widget. Otherwise the framework keeps its own.
-    private val pinned: Boolean get() = cornerRadiusPx > 0f || squareCorners || cardInset.inUse
-
-    private fun applyCornerClip() {
-        if (pinned) {
-            super.setOutlineProvider(outline)
-            super.setClipToOutline(true)
-            invalidateOutline()
-        } else {
-            super.setOutlineProvider(ViewOutlineProvider.BACKGROUND)
-            super.setClipToOutline(false)
-        }
+        cornerClip.applyOutline()
     }
 
     private var longPressFired = false
@@ -231,7 +215,7 @@ class SupernovaWidgetHostView(context: Context) : AppWidgetHostView(context) {
         when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 longPressFired = false
-                contentOwnsTouch = hasScrollableContent()
+                contentOwnsTouch = hasScrollableContent
                 downX = ev.x
                 downY = ev.y
                 postDelayed(longPressCheck, ViewConfiguration.getLongPressTimeout().toLong())
@@ -282,7 +266,7 @@ class SupernovaWidgetHostView(context: Context) : AppWidgetHostView(context) {
 
     // Scrollable content announces itself up front, before the finger has
     // moved far enough for anything to claim the stream.
-    fun hasScrollableContent(): Boolean = scrollsVertically(this)
+    val hasScrollableContent: Boolean get() = scrollsVertically(this)
 
     // The workspace pager calls this on children when it takes over the
     // gesture for a page swipe.

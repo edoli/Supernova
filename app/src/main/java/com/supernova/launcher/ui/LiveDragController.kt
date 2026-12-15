@@ -1,6 +1,6 @@
 package com.supernova.launcher.ui
 
-import com.supernova.launcher.widget.WidgetCorners
+import com.supernova.launcher.widget.SupernovaWidgetHostView
 
 import android.animation.Animator
 import android.animation.ObjectAnimator
@@ -889,9 +889,10 @@ class LiveDragController(
             val item = itemById(payload.itemId)
             if (item?.itemType == ItemType.WIDGET) {
                 if (anchor.width > 0 && anchor.height > 0) {
-                    val radius = WidgetCorners.snapshotPx(context, viewModel.state.value.prefs, item)
+                    val bounds = Rect()
+                    val radius = (anchor as? SupernovaWidgetHostView)?.cornerClip?.snapshotRadius(bounds) ?: 0f
                     runLogged("draw drag picture") {
-                        DragPicture(roundedCorners(anchor.drawToBitmap(), radius), anchor.screenRect())
+                        DragPicture(roundedCorners(anchor.drawToBitmap(), bounds, radius), anchor.screenRect())
                     }
                         .getOrNull()
                 } else {
@@ -932,13 +933,12 @@ class LiveDragController(
         }
     }
 
-    private fun roundedCorners(bitmap: Bitmap, radiusPx: Float): Bitmap {
+    private fun roundedCorners(bitmap: Bitmap, bounds: Rect, radiusPx: Float): Bitmap {
         if (radiusPx <= 0f) return bitmap
         val out = Bitmap.createBitmap(bitmap.width, bitmap.height, Bitmap.Config.ARGB_8888)
         val canvas = android.graphics.Canvas(out)
         val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
-        val rect = RectF(0f, 0f, bitmap.width.toFloat(), bitmap.height.toFloat())
-        canvas.drawRoundRect(rect, radiusPx, radiusPx, paint)
+        canvas.drawRoundRect(RectF(bounds), radiusPx, radiusPx, paint)
         paint.xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SRC_IN)
         canvas.drawBitmap(bitmap, 0f, 0f, paint)
         return out

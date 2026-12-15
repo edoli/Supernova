@@ -453,7 +453,8 @@ data class LauncherPrefs(
     val paletteSource: PaletteSourceMode = PaletteSourceMode.SYSTEM,
     val paletteSeed: String = "",
     val styleConfig: String = "",
-    // Corner clip radius for widget host views in dp; 0 = no clip.
+    val widgetCornerMode: WidgetCornerMode = WidgetCornerMode.SYSTEM,
+    // Last custom radius in dp, retained when choosing a different mode.
     val widgetCornerRadius: Int = 16,
     val showScrims: Boolean = false,
     val wallpaperZoom: Boolean = true,
