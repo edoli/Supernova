@@ -24,6 +24,7 @@ import android.os.Build
 // The home edit mode hosts the same adapter in an in-activity sheet.
 object WidgetPickerSheet {
 
+    @Suppress("LongParameterList") // The existing sheet options are shared by home, feed and search.
     fun show(
         activity: AppCompatActivity,
         cellWidthPx: Int,
@@ -37,7 +38,7 @@ object WidgetPickerSheet {
         filter: ((AppWidgetProviderInfo) -> Boolean)? = null,
         // Current prefs, for the drawer surface color the sheet wears.
         prefs: com.supernova.launcher.data.LauncherPrefs,
-        onPicked: (AppWidgetProviderInfo) -> Unit,
+        onPicked: (WidgetSource) -> Unit,
         onPickShortcut: ((ShortcutTarget) -> Unit)? = null,
         // How the sheet draws its icons; the launcher's own customizations.
         icons: WidgetPickerIcons = WidgetPickerIcons()
@@ -67,7 +68,7 @@ object WidgetPickerSheet {
         val adapter = WidgetPickerAdapter(
             onPickWidget = { info ->
                 dialog.dismiss()
-                onPicked((info as WidgetSource.External).info)
+                onPicked(info)
             },
             onPickShortcut = { target ->
                 dialog.dismiss()
@@ -93,7 +94,7 @@ object WidgetPickerSheet {
         activity.lifecycleScope.launch {
             // The launcher's own actions are not search widgets either. Its
             // row heads the list, so it shows at once while the apps load.
-            val own = if (singleApp || filter != null) null
+            val own = if ((singleApp && filterPackage != activity.packageName) || filter != null) null
             else withContext(Dispatchers.Default) { WidgetPickerGroups.launcherGroup(activity, icons) }
             own?.let { adapter.submit(listOf(it), expandAll = false) }
             val groups = withContext(Dispatchers.Default) {

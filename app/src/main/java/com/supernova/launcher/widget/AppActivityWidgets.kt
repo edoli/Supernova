@@ -1,145 +1,61 @@
 package com.supernova.launcher.widget
 
-import android.appwidget.AppWidgetManager
-import android.content.ComponentName
-import android.graphics.Bitmap
-import com.supernova.launcher.AppGraph
-import com.supernova.launcher.Diagnostics
-import com.supernova.launcher.R
 import com.supernova.launcher.data.LaunchableApp
+import com.supernova.launcher.data.LauncherPreferences
 import com.supernova.launcher.data.activityKey
 import com.supernova.launcher.data.isVisibleOutsidePrivateSpace
 import com.supernova.launcher.data.withLabelOverride
-import com.supernova.launcher.runLogged
-import com.supernova.launcher.ui.SearchAppTab
 import com.supernova.launcher.ui.AppUsage
+import com.supernova.launcher.ui.LauncherUiState
+import com.supernova.launcher.ui.SearchAppTab
 import com.supernova.launcher.ui.SearchAppTabs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.retryWhen
-import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
-import java.io.IOException
+import kotlinx.coroutines.flow.shareIn
 
-// One observer while any activity widget is placed. Provider events discover
-// instances and sizes, and the normal launcher scans supply their app list.
-internal class AppActivityWidgets(private val graph: AppGraph) {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
-    private val manager by lazy { AppWidgetManager.getInstance(graph.application) }
-    private val views by lazy { AppActivityWidgetViews(graph.application, graph.catalog) }
-    internal val appearance by lazy { AppActivityAppearanceStore(graph.application) }
-    private val categories = MutableStateFlow(emptySet<SearchAppTab>())
-    private var hosts = emptyMap<Int, Host>()
-    private var observer: Job? = null
-    private val displayed = mutableMapOf<Int, Displayed>()
-    private val content by lazy {
-        val visible = combine(
-            graph.appListCache.snapshots.filterNotNull(),
-            graph.preferences.flow.map { it.hiddenApps }.distinctUntilChanged(),
-            graph.repository.modelFlow.map { it.appOverrides }.distinctUntilChanged()
-        ) { apps, hidden, overrides ->
-            apps.filter { it.isVisibleOutsidePrivateSpace(hidden) }
-                .map { it.withLabelOverride(overrides[it.activityKey()]) }
-        }
-        combine(
-            visible, graph.preferences.launchCountsFlow, graph.preferences.recentLaunchesFlow, categories
-        ) { apps, counts, recent, active ->
-            val usage = AppUsage(counts, recent, LaunchableApp::activityKey)
-            val now = System.currentTimeMillis()
-            active.associateWith { SearchAppTabs.apps(it, apps, usage, now, AppActivityGrid.MAX_APPS) }
-        }.retryWhen { failure, attempts ->
-            failure is IOException && attempts < 1
-        }.catch { Diagnostics.caught("observe widget apps", it) }
-            .stateIn(scope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0), null)
-    }
+internal data class ActivityContent(val apps: List<LaunchableApp>, val generation: Int)
 
-    fun syncHosts(forceIds: IntArray = intArrayOf(), finish: () -> Unit = {}) {
-        scope.launch {
-            try {
-                runLogged("sync app activity widgets") {
-                    hosts = types.flatMap { type ->
-                        manager.getAppWidgetIds(ComponentName(graph.application, type.provider)).map { id ->
-                            val style = appearance.read(id)
-                            val metrics = graph.application.resources.displayMetrics
-                            val sizes = AppActivityWidgetSizes.from(manager.getAppWidgetOptions(id), style, metrics)
-                            id to Host(type, sizes, style)
-                        }
-                    }.toMap()
-                    displayed.keys.retainAll(hosts.keys)
-                    forceIds.forEach { displayed.remove(it) }
-                    categories.value = hosts.values.mapTo(mutableSetOf()) { it.type.category }
-                    updateObserver()
-                }
-            } finally {
-                finish()
-            }
-        }
-    }
+// One shared ranking per active tab, even if the same widget appears twice.
+// Scrolling the pager or moving a widget does not change any ranking inputs.
+internal class AppActivityWidgets(
+    state: Flow<LauncherUiState>,
+    preferences: LauncherPreferences,
+    scope: CoroutineScope
+) {
+    private val active = SharingStarted.WhileSubscribed(replayExpirationMillis = 0)
+    private val visible = state.filter { it.iconsReady }.distinctUntilChanged { a, b ->
+        a.apps === b.apps && a.iconGeneration == b.iconGeneration &&
+            a.prefs.hiddenApps == b.prefs.hiddenApps && a.model.appOverrides == b.model.appOverrides
+    }.map { current ->
+        val apps = current.apps.filter { it.isVisibleOutsidePrivateSpace(current.prefs.hiddenApps) }
+            .map { it.withLabelOverride(current.model.appOverrides[it.activityKey()]) }
+        ActivityContent(apps, current.iconGeneration)
+    }.flowOn(Dispatchers.Default).shareIn(scope, active, replay = 1)
 
-    private suspend fun updateObserver() {
-        if (hosts.isEmpty()) {
-            observer?.cancel()
-            observer = null
-            return
-        }
-        if (observer?.isActive != true) {
-            graph.appListCache.load()
-            observer = scope.launch { content.filterNotNull().collect(::publish) }
-        }
-        // Keep the receiver alive through its first draw after a cold start.
-        withTimeoutOrNull(BROADCAST_WAIT_MS) {
-            content.filterNotNull().first { it.keys.containsAll(categories.value) }.let(::publish)
-        }
-    }
-
-    private fun publish(ranked: Map<SearchAppTab, List<LaunchableApp>>) {
-        val icons = mutableMapOf<Pair<LaunchableApp, Int>, Bitmap>()
-        hosts.forEach { (id, host) ->
-            val apps = ranked[host.type.category]?.take(host.sizes.maxApps) ?: return@forEach
-            val next = Displayed(host, apps)
-            if (displayed[id] != next) {
-                runLogged("draw app activity widget") {
-                    val widget = views.render(host.type.title, host.sizes, host.appearance, apps, icons)
-                    manager.updateAppWidget(id, widget)
-                    displayed[id] = next
-                }
-            }
-        }
-    }
-
-    internal fun recordLaunch(app: LaunchableApp) {
-        scope.launch { runLogged("record widget app launch") { graph.preferences.recordLaunch(app.activityKey()) } }
-    }
-
-    private data class Host(val type: Type, val sizes: AppActivityWidgetSizes, val appearance: AppActivityAppearance)
-    private data class Displayed(val host: Host, val apps: List<LaunchableApp>)
-    private data class Type(
-        val provider: Class<out AppActivityWidgetProvider>,
-        val category: SearchAppTab,
-        val title: Int
-    )
-
-    private companion object {
-        const val BROADCAST_WAIT_MS = 5_000L
-        val types = listOf(
-            Type(FrequentAppsWidget::class.java, SearchAppTab.FREQUENT, R.string.widget_frequent_apps),
-            Type(RecentAppsWidget::class.java, SearchAppTab.RECENT, R.string.widget_recent_apps),
-            Type(
-                NewAndUpdatedAppsWidget::class.java,
-                SearchAppTab.NEW_UPDATED,
-                R.string.widget_new_updated_apps
+    private val rankings = SearchAppTab.entries.associateWith { tab ->
+        val usage = when (tab) {
+            SearchAppTab.FREQUENT -> preferences.launchCountsFlow.distinctUntilChanged()
+                .map { AppUsage(it, emptyList(), LaunchableApp::activityKey) }
+            SearchAppTab.RECENT -> preferences.recentLaunchesFlow.distinctUntilChanged()
+                .map { AppUsage(emptyMap(), it, LaunchableApp::activityKey) }
+            SearchAppTab.NEW_UPDATED -> kotlinx.coroutines.flow.flowOf(
+                AppUsage(emptyMap(), emptyList(), LaunchableApp::activityKey)
             )
-        )
+        }
+        combine(visible, usage) { content, counts ->
+            val apps = SearchAppTabs.apps(
+                tab, content.apps, counts, System.currentTimeMillis(), AppActivityGrid.MAX_APPS
+            )
+            content.copy(apps = apps)
+        }.distinctUntilChanged().flowOn(Dispatchers.Default).shareIn(scope, active, replay = 1)
     }
+
+    fun forTab(tab: SearchAppTab): Flow<ActivityContent> = rankings.getValue(tab)
 }

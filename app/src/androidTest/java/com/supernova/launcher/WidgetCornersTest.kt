@@ -1,9 +1,11 @@
 package com.supernova.launcher
 
-import android.appwidget.AppWidgetManager
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
-import android.widget.RemoteViews
+import com.supernova.launcher.ui.SearchAppTab
+import com.supernova.launcher.widget.AppActivityView
+import com.supernova.launcher.widget.AppActivitySpec
+import kotlinx.coroutines.flow.emptyFlow
 import android.graphics.Outline
 import android.graphics.Rect
 import android.os.Build
@@ -85,26 +87,16 @@ class WidgetCornersTest {
 
     @Test
     fun activityWidgetCanShrinkBelowItsOwnRadiusAndRestoreIt() = instrumentation.runOnMainSync {
-        val info = AppWidgetManager.getInstance(context).installedProviders.first {
-            it.provider.packageName == context.packageName
-        }
-        val host = SupernovaWidgetHostView(context)
-        host.setAppWidget(0, info)
-        host.cornerRadiusPx = context.dp(4f)
-        repeat(2) {
-            host.updateAppWidget(RemoteViews(context.packageName, R.layout.widget_app_activity))
-            host.measure(View.MeasureSpec.makeMeasureSpec(400, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(250, View.MeasureSpec.EXACTLY))
-            host.layout(0, 0, 400, 250)
-            assertEquals(0f, (host.getChildAt(0).background as GradientDrawable).cornerRadius)
-            assertEquals(context.dp(4f), host.cornerClip.snapshotRadius(Rect()))
-        }
-        host.cornerRadiusPx = 0f
-        assertFalse(host.clipToOutline)
-        assertEquals(0f, (host.getChildAt(0).background as GradientDrawable).cornerRadius)
-        host.cornerRadiusPx = null
-        assertEquals(context.resources.getDimension(R.dimen.app_activity_widget_radius),
-            (host.getChildAt(0).background as GradientDrawable).cornerRadius)
+        val view = AppActivityView(context, AppActivitySpec(SearchAppTab.RECENT), emptyFlow(), context.appGraph.catalog) { _, _ -> }
+        val plate = view.getChildAt(0).background as GradientDrawable
+        view.cornerRadiusPx = context.dp(4f)
+        assertEquals(context.dp(4f), plate.cornerRadius)
+        view.cornerRadiusPx = 0f
+        assertEquals(0f, plate.cornerRadius)
+        view.cornerRadiusPx = null
+        assertEquals(context.resources.getDimension(R.dimen.app_activity_widget_radius), plate.cornerRadius)
+        view.squareCorners = true
+        assertEquals(0f, plate.cornerRadius)
     }
 
     @Test

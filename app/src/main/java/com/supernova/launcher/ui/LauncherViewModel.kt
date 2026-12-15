@@ -1,6 +1,5 @@
 package com.supernova.launcher.ui
 
-import com.supernova.launcher.data.ClockSpec
 import android.app.Application
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -13,6 +12,7 @@ import androidx.lifecycle.viewModelScope
 import com.supernova.launcher.AppGraph
 import com.supernova.launcher.R
 import com.supernova.launcher.appGraph
+import com.supernova.launcher.data.ClockSpec
 import com.supernova.launcher.data.imports.withPacks
 import com.supernova.launcher.data.AppCatalog
 import com.supernova.launcher.data.AppItemEdits
@@ -60,6 +60,8 @@ import com.supernova.launcher.gesture.GestureSurface
 import com.supernova.launcher.onboarding.DefaultLayoutBuilder
 import com.supernova.launcher.ui.ScrollEffect
 import com.supernova.launcher.runLogged
+import com.supernova.launcher.widget.AppActivitySpec
+import com.supernova.launcher.widget.AppActivityWidgets
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.BufferOverflow
@@ -153,6 +155,8 @@ class LauncherViewModel(
             iconsReady = generation > 0
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, placeholderState)
+
+    internal val activityWidgets by lazy { AppActivityWidgets(state, preferences, viewModelScope) }
 
     // A setting's write: off the main thread, fire and forget. Every plain
     // setter below is one of these.
@@ -972,6 +976,24 @@ class LauncherViewModel(
 
     fun reorderFolder(folderId: String, orderedIds: List<String>) =
         persist { repository.reorderFolder(folderId, orderedIds) }
+
+    fun updateActivityWidget(id: String, spec: AppActivitySpec) = persist { repository.updateActivityWidget(id, spec) }
+
+    fun addActivityCard(cardId: String, spec: AppActivitySpec) = persist {
+        repository.setCardWidget(cardId, null, null, spec)
+    }
+
+    fun addActivityWidget(target: WidgetController.Target.Workspace, source: WidgetSource.Apps) {
+        val prefs = state.value.prefs
+        val (cols, rows) = source.spans(prefs)
+        val item = LauncherItem(
+            id = java.util.UUID.randomUUID().toString(), itemType = ItemType.WIDGET,
+            page = target.page, cellX = target.cellX, cellY = target.cellY,
+            spanX = cols, spanY = rows, activityWidget = source.spec,
+            label = getApplication<Application>().getString(source.spec.title)
+        )
+        viewModelScope.launch { repository.placeWidget(item, prefs.gridCols, prefs.gridRows, target.displace) }
+    }
 
     fun addClock(target: WidgetController.Target.Workspace, preset: com.supernova.launcher.widget.ClockPreset) {
         val prefs = state.value.prefs

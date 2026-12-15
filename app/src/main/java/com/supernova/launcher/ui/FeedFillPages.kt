@@ -10,6 +10,7 @@ import androidx.recyclerview.widget.SnapHelper
 import com.supernova.launcher.feed.CardFill
 import com.supernova.launcher.feed.FillSnap
 import com.supernova.launcher.widget.SupernovaWidgetHostView
+import com.supernova.launcher.widget.WidgetCardShape
 
 // "Fullscreen" cards in the feed list: their widget is sized to the
 // list's whole box, padding included (CardViewBinder.fillSpace), so the
@@ -160,7 +161,7 @@ class FeedFillPages(
         if (list != null) {
             val gap = list.context.dp(CardViewBinder.CARD_GAP_DP).toFloat()
             onScreen.forEach { row ->
-                val widget = widgetIn(row) as? SupernovaWidgetHostView ?: return@forEach
+                val widget = widgetIn(row) as? WidgetCardShape ?: return@forEach
                 val pulled =
                     if (headerSpace > 0) (row.top.toFloat() / headerSpace).coerceIn(0f, 1f) else 0f
                 widget.cardInset = SupernovaWidgetHostView.CardInset(
@@ -340,7 +341,7 @@ class FeedFillPages(
 
 // The hosted widget inside a card's row, if it has one.
 fun widgetIn(view: View): View? = when {
-    view is android.appwidget.AppWidgetHostView -> view
+    view is WidgetCardShape -> view
     view is ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull { widgetIn(view.getChildAt(it)) }
     else -> null
 }

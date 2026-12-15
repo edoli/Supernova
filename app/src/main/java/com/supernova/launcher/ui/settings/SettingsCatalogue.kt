@@ -2,9 +2,9 @@ package com.supernova.launcher.ui.settings
 
 import androidx.core.graphics.toColorInt
 import android.content.Context
+import android.graphics.Color
 import com.supernova.launcher.R
 import com.supernova.launcher.SupernovaApp
-import android.graphics.Color
 import com.supernova.launcher.data.IconGlass
 import com.supernova.launcher.data.GlassPrefs
 import com.supernova.launcher.data.LauncherPreferences
@@ -2430,6 +2430,7 @@ object SettingsCatalogue {
 
     // An unnamed card's row: its featured app or widget, else "Card".
     private fun cardFallbackName(context: Context, card: com.supernova.launcher.feed.FeedCard): String {
+        card.activityWidget?.let { return context.getString(it.title) }
         val widgetId = card.appWidgetId
         val label = if (com.supernova.launcher.feed.CardItems.isWidget(card) && widgetId != null) {
             runCatching {

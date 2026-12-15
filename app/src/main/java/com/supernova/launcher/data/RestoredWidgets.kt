@@ -8,7 +8,9 @@ internal object RestoredWidgets {
 
     // What the import's message counts: widgets and widget cards with no id.
     fun needingRebind(model: LauncherModel): Int =
-        model.items.count { it.itemType == ItemType.WIDGET && it.clock == null && it.appWidgetId == null } +
+        model.items.count {
+            it.itemType == ItemType.WIDGET && it.clock == null && it.activityWidget == null && it.appWidgetId == null
+        } +
             model.feedCards.count { it.widgetProvider != null && it.appWidgetId == null }
 
     // Android's own restore (WidgetHostRestore) re-bound every widget under a

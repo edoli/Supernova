@@ -22,7 +22,6 @@ class SupernovaApp : Application() {
         com.supernova.launcher.data.StoreRecovery.install(this)
         applyStoredTheme()
         AppLanguage.install(this)
-        graph.activityWidgets.syncHosts()
     }
 
     // Android 12 and older: the app's strings in the language picked in

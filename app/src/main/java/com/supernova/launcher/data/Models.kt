@@ -1,5 +1,6 @@
 package com.supernova.launcher.data
 
+import com.supernova.launcher.widget.AppActivitySpec
 import com.supernova.launcher.search.WebProvider
 import com.supernova.launcher.ui.AnimationSpeed
 import com.supernova.launcher.ui.BadgePosition
@@ -112,7 +113,8 @@ data class LauncherItem(
     // shortcuts keep theirs in appEdit and shortcutEdit.
     val hideLabel: Boolean = false,
     // A native clock has no Android host id or provider, even after restore.
-    val clock: ClockSpec? = null
+    val clock: ClockSpec? = null,
+    val activityWidget: AppActivitySpec? = null
 ) {
     // The label as drawn under the icon. A folder's hidden one is blank, not
     // gone, so it keeps its line and the icon stays level with its row.

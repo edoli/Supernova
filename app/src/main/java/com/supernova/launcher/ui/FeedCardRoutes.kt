@@ -153,7 +153,11 @@ class FeedCardRoutes(
         }
         // The widget's own settings screen, as its menu on the home screen
         // offers (#417).
-        if (widget && widgets().isReconfigurable(card.appWidgetId)) {
+        if (widget && card.activityWidget != null) {
+            add(R.string.widget_settings, R.drawable.ic_menu_edit) {
+                widgets().editActivityWidget(card.id, card.activityWidget)
+            }
+        } else if (widget && widgets().isReconfigurable(card.appWidgetId)) {
             add(R.string.widget_settings, R.drawable.ic_menu_edit) { widgets().openWidgetSettings(card.appWidgetId) }
         }
         if (widget) {

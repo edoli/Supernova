@@ -26,6 +26,7 @@ import androidx.lifecycle.lifecycleScope
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.supernova.launcher.R
 import com.supernova.launcher.data.ItemType
+import com.supernova.launcher.data.LaunchableApp
 import com.supernova.launcher.data.LauncherItem
 import com.supernova.launcher.data.LauncherModel
 import com.supernova.launcher.feed.FeaturedType
@@ -33,7 +34,11 @@ import com.supernova.launcher.data.LauncherPrefs
 import com.supernova.launcher.data.LauncherRepository
 import com.supernova.launcher.data.WorkspaceGeometry
 import com.supernova.launcher.databinding.ActivityLauncherBinding
+import com.supernova.launcher.feed.FeedCard
 import com.supernova.launcher.runLogged
+import com.supernova.launcher.widget.AppActivityEditor
+import com.supernova.launcher.widget.AppActivitySpec
+import com.supernova.launcher.widget.AppActivityView
 import com.supernova.launcher.widget.SupernovaWidgetHost
 import com.supernova.launcher.widget.SupernovaWidgetHostView
 import com.supernova.launcher.widget.WidgetFeatures
@@ -74,6 +79,7 @@ class WidgetController(
 
         // A workspace widget's long-press: the item menu, armed for a drag.
         fun onWidgetLongPress(view: View, item: LauncherItem)
+        fun openWidgetApp(app: LaunchableApp, anchor: View)
         fun onSearchBarWidgetLongPress(anchor: View)
 
         // The picker's shortcut rows (create, action, activities).
@@ -125,7 +131,10 @@ class WidgetController(
     // its cards as it opens and on every media, calendar or contacts change,
     // and a fresh view each time blanked and reloaded the widget, scrolling
     // a list widget back to its top on every track change.
-    fun cardWidgetView(appWidgetId: Int): View? {
+    fun cardWidgetView(card: FeedCard): View? =
+        card.activityWidget?.let { activityView(card.id, it) } ?: card.appWidgetId?.let(::externalCardView)
+
+    private fun externalCardView(appWidgetId: Int): View? {
         val info = appWidgetManager.getAppWidgetInfo(appWidgetId)
         return if (info == null) {
             cardWidgetViews.remove(appWidgetId)
@@ -495,7 +504,7 @@ class WidgetController(
                 info.widgetCategory and AppWidgetProviderInfo.WIDGET_CATEGORY_SEARCHBOX != 0
             },
             prefs = prefs,
-            onPicked = { info -> bind(info, Target.SearchBar) },
+            onPicked = { source -> if (source is WidgetSource.External) bind(source.info, Target.SearchBar) },
             icons = WidgetPickerIcons.of(viewModel.appCatalog())
         )
     }
@@ -710,7 +719,27 @@ class WidgetController(
         }
     }
 
+    private val nativeViews = mutableMapOf<String, AppActivityView>()
+
+    private fun activityView(id: String, spec: AppActivitySpec): AppActivityView {
+        val existing = nativeViews[id]
+        val view = if (existing?.spec == spec) existing else AppActivityView(
+            activity, spec, viewModel.activityWidgets.forTab(spec.tab), viewModel.appCatalog(), host::openWidgetApp
+        ).also { nativeViews[id] = it }
+        view.cornerRadiusPx = WidgetCorners.px(activity, viewModel.state.value.prefs)
+        return view
+    }
+
+    fun editActivityWidget(id: String, spec: AppActivitySpec) {
+        AppActivityEditor(activity, spec).show(viewModel.state.value.prefs) { viewModel.updateActivityWidget(id, it) }
+    }
+
     fun buildWidgetView(item: LauncherItem): View {
+        item.activityWidget?.let { spec ->
+            return activityView(item.id, spec).apply {
+                setOnLongClickListener { view -> host.onWidgetLongPress(view, item); true }
+            }
+        }
         item.clock?.let { clock ->
             val radius = WidgetCorners.clockOverrideDp(activity, viewModel.state.value.prefs)
             return ClockView(activity, clock, radius).apply {
@@ -751,6 +780,7 @@ class WidgetController(
     // Feed cards and the search slot may stay bound across a settings change.
     fun refreshWidgetCorners(prefs: LauncherPrefs) {
         val radius = WidgetCorners.px(activity, prefs)
+        nativeViews.values.forEach { it.cornerRadiusPx = radius }
         cardWidgetViews.values.forEach { (it as? SupernovaWidgetHostView)?.cornerRadiusPx = radius }
         (binding.desktopSearchWidget.getChildAt(0) as? SupernovaWidgetHostView)?.cornerRadiusPx = radius
     }
@@ -800,13 +830,22 @@ class WidgetController(
     // The rest wait on their placeholder's tap. Once per item a session, as a
     // refused bind stays refused.
     fun rebindRestoredWidgets(model: LauncherModel) {
+        if (nativeViews.isNotEmpty()) {
+            nativeViews.keys.removeAll { id ->
+                model.items.none { it.id == id && it.activityWidget != null } &&
+                    model.feedCards.none { it.id == id && it.activityWidget != null }
+            }
+        }
         model.items
-            .filter { it.itemType == ItemType.WIDGET && it.clock == null && it.appWidgetId == null }
+            .filter { it.itemType == ItemType.WIDGET && it.widgetProvider != null && it.appWidgetId == null }
             .forEach { item ->
                 rebindSilently(item.id, item.widgetProvider, item.userSerial) { viewModel.setWidgetId(item.id, it) }
             }
         model.feedCards
-            .filter { FeaturedType.fromName(it.featuredType) == FeaturedType.WIDGET && it.appWidgetId == null }
+            .filter {
+                it.widgetProvider != null && it.appWidgetId == null &&
+                    FeaturedType.fromName(it.featuredType) == FeaturedType.WIDGET
+            }
             .forEach { card ->
                 val provider = card.widgetProvider.orEmpty()
                 rebindSilently(card.id, provider) { viewModel.setCardWidget(card.id, it, provider) }
@@ -842,9 +881,9 @@ class WidgetController(
     fun onWidgetPicked(source: WidgetSource) {
         when (source) {
             is WidgetSource.External -> onWidgetPicked(source.info)
-            is WidgetSource.Clock -> {
+            is WidgetSource.Native -> {
                 val state = viewModel.state.value
-                val (cols, rows) = source.preset.spans(state.prefs)
+                val (cols, rows) = source.spans(state.prefs)
                 TappedPlacement.place(viewModel, state.currentPage, cols, rows) { spot ->
                     place(source, Target.Workspace(spot.page, spot.cellX, spot.cellY))
                 }
@@ -855,6 +894,7 @@ class WidgetController(
     fun place(source: WidgetSource, target: Target.Workspace) {
         when (source) {
             is WidgetSource.External -> bind(source.info, target)
+            is WidgetSource.Apps -> viewModel.addActivityWidget(target, source)
             is WidgetSource.Clock -> viewModel.addClock(target, source.preset)
         }
     }
@@ -875,8 +915,12 @@ class WidgetController(
     }
 
     // Widget-featured custom card: bind into the card instead of a cell.
-    fun bindToCard(info: AppWidgetProviderInfo, cardId: String) {
-        bind(info, Target.Card(cardId))
+    fun bindToCard(source: WidgetSource, cardId: String) {
+        when (source) {
+            is WidgetSource.External -> bind(source.info, Target.Card(cardId))
+            is WidgetSource.Apps -> viewModel.addActivityCard(cardId, source.spec)
+            is WidgetSource.Clock -> Unit
+        }
     }
 
     fun bind(info: AppWidgetProviderInfo, target: Target) {
@@ -920,7 +964,7 @@ class WidgetController(
 
     // The picker over a card's editor: the pick goes back to the editor, which
     // saves the card and then binds (bindToCard).
-    fun showPickerForCard(onPicked: (AppWidgetProviderInfo) -> Unit) {
+    fun showPickerForCard(onPicked: (WidgetSource) -> Unit) {
         val prefs = viewModel.state.value.prefs
         val (cellWidth, cellHeight) = host.currentCellSizePx()
         WidgetPickerSheet.show(

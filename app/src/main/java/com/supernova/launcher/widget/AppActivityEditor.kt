@@ -1,77 +1,35 @@
 package com.supernova.launcher.widget
 
-import android.appwidget.AppWidgetManager
-import android.content.ComponentName
-import android.content.Intent
 import android.graphics.Color
-import android.os.Bundle
 import android.widget.SeekBar
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.graphics.toColorInt
-import androidx.lifecycle.lifecycleScope
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.supernova.launcher.R
-import com.supernova.launcher.appGraph
+import com.supernova.launcher.data.LauncherPrefs
 import com.supernova.launcher.databinding.DialogAppActivityWidgetBinding
 import com.supernova.launcher.databinding.ItemSettingSliderBinding
 import com.supernova.launcher.ui.Steppers
 import com.supernova.launcher.ui.settings.ColorPick
 import com.supernova.launcher.ui.settings.ColorSheet
+import com.supernova.launcher.ui.showTracked
 import com.supernova.launcher.ui.theme.PaletteFactory
 import com.supernova.launcher.ui.theme.ThemeEngine
 import com.supernova.launcher.ui.theme.TonalPalette
-import kotlinx.coroutines.launch
 import java.util.Locale
 
-class AppActivityWidgetSettingsActivity : AppCompatActivity() {
-    private val widgets get() = appGraph.activityWidgets
-    private var draft: AppActivityAppearance? = null
-    private var dialog: AlertDialog? = null
+internal class AppActivityEditor(
+    private val activity: AppCompatActivity,
+    private val spec: AppActivitySpec
+) {
+    private var draft = spec.appearance.clamped()
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        val manager = AppWidgetManager.getInstance(this)
-        val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
-        val result = Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
-        setResult(RESULT_CANCELED, result)
-        val info = manager.getAppWidgetInfo(id)
-        if (info?.configure != ComponentName(this, javaClass)) {
-            finish()
-            return
-        }
-        draft = savedInstanceState?.getString(DRAFT)?.let(AppActivityAppearance::decode) ?: widgets.appearance.read(id)
-        lifecycleScope.launch {
-            val prefs = appGraph.preferences.snapshot()
-            ThemeEngine.applyAccent(this@AppActivityWidgetSettingsActivity, prefs.accentColor)
-            val palette = PaletteFactory.resolve(
-                this@AppActivityWidgetSettingsActivity, prefs.paletteSource, prefs.paletteSeed,
-                ThemeEngine.accentColor(this@AppActivityWidgetSettingsActivity, prefs.accentColor)
-            )
-            showSettings(info.loadLabel(packageManager), palette) { appearance ->
-                if (manager.getAppWidgetInfo(id)?.configure == info.configure) {
-                    widgets.appearance.write(id, appearance)
-                    widgets.syncHosts(intArrayOf(id))
-                    setResult(RESULT_OK, result)
-                }
-            }
-        }
-    }
-
-    override fun onSaveInstanceState(outState: Bundle) {
-        super.onSaveInstanceState(outState)
-        draft?.let { outState.putString(DRAFT, it.encode()) }
-    }
-
-    override fun onDestroy() {
-        dialog?.setOnDismissListener(null)
-        dialog?.dismiss()
-        super.onDestroy()
-    }
-
-    private fun showSettings(label: String, palette: TonalPalette, save: (AppActivityAppearance) -> Unit) {
-        val current = requireNotNull(draft)
-        val binding = DialogAppActivityWidgetBinding.inflate(layoutInflater)
+    fun show(prefs: LauncherPrefs, save: (AppActivitySpec) -> Unit) {
+        val palette = PaletteFactory.resolve(
+            activity, prefs.paletteSource, prefs.paletteSeed, ThemeEngine.accentColor(activity, prefs.accentColor)
+        )
+        val current = draft
+        val binding = DialogAppActivityWidgetBinding.inflate(activity.layoutInflater)
         binding.widgetShowTitle.isChecked = current.showTitle
         binding.widgetShowTitle.setOnCheckedChangeListener { _, checked -> edit { copy(showTitle = checked) } }
         bindBackground(binding, palette)
@@ -82,15 +40,12 @@ class AppActivityWidgetSettingsActivity : AppCompatActivity() {
             R.string.label_size, R.string.label_size_value, AppActivityAppearance.LABEL_RANGE, current.labelSp
         ) { size -> edit { copy(labelSp = size) } }
         bindPadding(binding, current.padding)
-        dialog = MaterialAlertDialogBuilder(this)
-            .setTitle(label)
+        MaterialAlertDialogBuilder(activity)
+            .setTitle(spec.title)
             .setView(binding.root)
             .setNegativeButton(R.string.cancel, null)
-            .setPositiveButton(R.string.save) { _, _ -> save(requireNotNull(draft)) }
-            .create().apply {
-                setOnDismissListener { finish() }
-                show()
-            }
+            .setPositiveButton(R.string.save) { _, _ -> save(spec.copy(appearance = draft)) }
+            .showTracked()
     }
 
     private fun bindBackground(binding: DialogAppActivityWidgetBinding, palette: TonalPalette) {
@@ -102,16 +57,16 @@ class AppActivityWidgetSettingsActivity : AppCompatActivity() {
             }
             binding.widgetBackground.check(button)
         }
-        select(draft?.background)
+        select(draft.background)
         binding.widgetBackgroundDefault.setOnClickListener { edit { copy(background = null) } }
         binding.widgetBackgroundNone.setOnClickListener { edit { copy(background = Color.TRANSPARENT) } }
         binding.widgetBackgroundCustom.setOnClickListener {
-            val fill = draft?.background
+            val fill = draft.background
             select(fill)
             val custom = fill?.takeIf { Color.alpha(it) != 0 }
                 ?.let { String.format(Locale.ROOT, "#%08X", it) }.orEmpty()
-            val pick = ColorPick(R.string.widget_background, custom, getColor(R.color.surface))
-            ColorSheet(this, palette, pick).show { color ->
+            val pick = ColorPick(R.string.widget_background, custom, activity.getColor(R.color.surface))
+            ColorSheet(activity, palette, pick).show { color ->
                 val picked = color.takeIf { it.isNotEmpty() }?.toColorInt()
                 edit { copy(background = picked) }
                 select(picked)
@@ -141,13 +96,13 @@ class AppActivityWidgetSettingsActivity : AppCompatActivity() {
     ) {
         root.isSaveFromParentEnabled = false
         settingTitle.setText(title)
-        settingSeek.contentDescription = getString(title)
+        settingSeek.contentDescription = activity.getString(title)
         settingSeek.min = range.first
         settingSeek.max = range.last
         settingSeek.progress = initial
-        settingValue.text = getString(format, initial)
+        settingValue.text = activity.getString(format, initial)
         fun change(value: Int) {
-            settingValue.text = getString(format, value)
+            settingValue.text = activity.getString(format, value)
             update(value)
         }
         settingSeek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
@@ -162,10 +117,6 @@ class AppActivityWidgetSettingsActivity : AppCompatActivity() {
     }
 
     private fun edit(update: AppActivityAppearance.() -> AppActivityAppearance) {
-        draft = requireNotNull(draft).update()
-    }
-
-    private companion object {
-        const val DRAFT = "widget_appearance_draft"
+        draft = draft.update()
     }
 }

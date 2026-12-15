@@ -66,6 +66,12 @@ private class WidgetClickContext(base: Context) : ContextWrapper(base) {
     )
 }
 
+interface WidgetCardShape {
+    var cornerRadiusPx: Float?
+    var squareCorners: Boolean
+    var cardInset: SupernovaWidgetHostView.CardInset
+}
+
 // Jobs the stock AppWidgetHostView can't do:
 //
 // 1. Corner clip that survives updates. On API 31+ the framework re-runs its
@@ -78,7 +84,7 @@ private class WidgetClickContext(base: Context) : ContextWrapper(base) {
 //    (the children receive a cancel), mirroring Launcher3's helper.
 // 3. Reporting when the hosted content is driving the gesture, so the home
 //    swipe gestures can stay off a widget the user is scrolling.
-class SupernovaWidgetHostView(context: Context) : AppWidgetHostView(context) {
+class SupernovaWidgetHostView(context: Context) : AppWidgetHostView(context), WidgetCardShape {
 
     init {
         // The framework insets widget content with a default padding, which
@@ -132,7 +138,7 @@ class SupernovaWidgetHostView(context: Context) : AppWidgetHostView(context) {
 
     internal val cornerClip = WidgetCornerClip(this)
 
-    var cornerRadiusPx: Float? = null
+    override var cornerRadiusPx: Float? = null
         set(value) {
             if (field == value) return
             field = value
@@ -153,7 +159,7 @@ class SupernovaWidgetHostView(context: Context) : AppWidgetHostView(context) {
     // A "Fullscreen" card's widget is the whole screen, which has no
     // corners to round: the launcher pins a square outline and keeps the
     // framework's own rounding out, the way a chosen radius does.
-    var squareCorners: Boolean = false
+    override var squareCorners: Boolean = false
         set(value) {
             if (field == value) return
             field = value
@@ -169,7 +175,7 @@ class SupernovaWidgetHostView(context: Context) : AppWidgetHostView(context) {
         val inUse: Boolean get() = x > 0f || y > 0f || radius > 0f
     }
 
-    var cardInset: CardInset = CardInset()
+    override var cardInset: CardInset = CardInset()
         set(value) {
             if (field == value) return
             val was = field

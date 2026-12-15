@@ -1,5 +1,6 @@
 package com.supernova.launcher.feed
 
+import com.supernova.launcher.widget.AppActivitySpec
 import kotlinx.serialization.Serializable
 
 // Model-v5 custom feed cards. Every field is default-supplied or nullable so
@@ -39,7 +40,8 @@ data class FeedCard(
     // "Fullscreen": a featured widget grows so the whole card fills the
     // feed page's visible height (CardFill). Elsewhere (search, previews)
     // it keeps widgetHeight. Absent in older stores, so off.
-    val fillPage: Boolean = false
+    val fillPage: Boolean = false,
+    val activityWidget: AppActivitySpec? = null
 ) {
     // The stored widget height, kept to the stepper's range: a backup or an
     // old store may hold anything.

@@ -288,8 +288,18 @@ class WidgetPickerAdapter(
 
             cell.setOnClickListener { onPickWidget(widget.source) }
             cell.setOnLongClickListener { onDragWidget?.invoke(widget.source, preview) ?: false }
+            bindPreview(widget, preview)
+        }
+
+        private fun bindPreview(widget: WidgetPickerEntry.Widget, preview: ImageView) {
+            val context = preview.context
             val info = when (val source = widget.source) {
                 is WidgetSource.External -> source.info
+                is WidgetSource.Apps -> {
+                    preview.tag = null
+                    preview.setImageResource(R.drawable.app_activity_widget_preview)
+                    return
+                }
                 is WidgetSource.Clock -> {
                     preview.tag = null
                     preview.setImageBitmap(com.supernova.launcher.widget.ClockView.preview(

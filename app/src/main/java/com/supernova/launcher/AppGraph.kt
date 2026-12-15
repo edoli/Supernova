@@ -7,7 +7,6 @@ import com.supernova.launcher.data.AppListCache
 import com.supernova.launcher.data.IconPackRepository
 import com.supernova.launcher.data.LauncherPreferences
 import com.supernova.launcher.data.LauncherRepository
-import com.supernova.launcher.widget.AppActivityWidgets
 
 // The app's one instance of each service, built on first use and held by
 // SupernovaApp for the life of the process. The launcher, Settings and the
@@ -24,7 +23,6 @@ class AppGraph(val application: Application) {
     val iconPacks: IconPackRepository by lazy { IconPackRepository(application) }
     val catalog: AppCatalog by lazy { AppCatalog(application, iconPacks) }
     val appListCache: AppListCache by lazy { AppListCache(application) }
-    internal val activityWidgets: AppActivityWidgets by lazy { AppActivityWidgets(this) }
 }
 
 val Context.appGraph: AppGraph

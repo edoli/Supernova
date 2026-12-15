@@ -737,7 +737,7 @@ class LiveDragController(
         val prefs = viewModel.state.value.prefs
         val (cellWidth, cellHeight) = host.currentCellSizePx()
         val spans = when (info) {
-            is WidgetSource.Clock -> info.preset.spans(prefs)
+            is WidgetSource.Native -> info.spans(prefs)
             is WidgetSource.External -> WidgetSizing.defaultSpans(
                 context, info.info, cellWidth, cellHeight, prefs.gridCols, prefs.gridRows
             )

@@ -1,7 +1,5 @@
 package com.supernova.launcher.ui
 
-import com.supernova.launcher.widget.ClockPreset
-import com.supernova.launcher.widget.WidgetCorners
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProviderInfo
 import android.content.Context
@@ -17,6 +15,9 @@ import com.supernova.launcher.data.WorkProfiles
 import com.supernova.launcher.gesture.ActionShortcut
 import com.supernova.launcher.gesture.GestureAction
 import com.supernova.launcher.ui.settings.EnumLabels
+import com.supernova.launcher.widget.AppActivitySpec
+import com.supernova.launcher.widget.ClockPreset
+import com.supernova.launcher.widget.WidgetCorners
 import com.supernova.launcher.widget.WidgetFeatures
 import com.supernova.launcher.widget.WidgetSizing
 
@@ -55,7 +56,19 @@ sealed interface ShortcutTarget {
 
 sealed interface WidgetSource {
     class External(val info: AppWidgetProviderInfo) : WidgetSource
-    class Clock(val preset: ClockPreset, val widgetRadiusDp: Int?) : WidgetSource
+    sealed interface Native : WidgetSource {
+        fun spans(prefs: LauncherPrefs): Pair<Int, Int>
+    }
+    class Apps(val spec: AppActivitySpec) : Native {
+        override fun spans(prefs: LauncherPrefs) = minOf(COLUMNS, prefs.gridCols) to minOf(ROWS, prefs.gridRows)
+        companion object {
+            const val COLUMNS = 4
+            const val ROWS = 2
+        }
+    }
+    class Clock(val preset: ClockPreset, val widgetRadiusDp: Int?) : Native {
+        override fun spans(prefs: LauncherPrefs) = preset.spans(prefs)
+    }
 }
 
 sealed interface WidgetPickerEntry {
@@ -115,7 +128,7 @@ object WidgetPickerGroups {
         val widgets = runCatching {
             AppWidgetManager.getInstance(context).getInstalledProvidersForPackage(packageName, null)
         }.getOrDefault(emptyList())
-        if (widgets.any(WidgetFeatures::listable)) return true
+        if (packageName == context.packageName || widgets.any(WidgetFeatures::listable)) return true
         return runCatching {
             context.packageManager.queryIntentActivities(
                 Intent(Intent.ACTION_CREATE_SHORTCUT).setPackage(packageName), 0
@@ -283,7 +296,14 @@ object WidgetPickerGroups {
     fun launcherGroup(
         context: Context, icons: WidgetPickerIcons, homePrefs: LauncherPrefs? = null
     ): WidgetPickerGroup {
-        // The feed and search bar accept only Android providers.
+        val activityWidgets = SearchAppTab.entries.map { tab ->
+            val source = WidgetSource.Apps(AppActivitySpec(tab))
+            val (cols, rows) = homePrefs?.let(source::spans) ?: (WidgetSource.Apps.COLUMNS to WidgetSource.Apps.ROWS)
+            WidgetPickerEntry.Widget(
+                source, context.getString(source.spec.title), context.getString(R.string.app_name), cols, rows
+            )
+        }
+        // Clocks are workspace-only. App activity widgets are also available to cards.
         val clocks = homePrefs?.let { prefs ->
             val radius = WidgetCorners.clockOverrideDp(context, prefs)
             ClockPreset.entries.map { preset ->
@@ -309,7 +329,7 @@ object WidgetPickerGroups {
             key = context.packageName,
             label = context.getString(R.string.app_name),
             icon = context.getDrawable(R.mipmap.ic_launcher)?.let(renderTile),
-            widgetCount = clocks.size,
+            widgetCount = clocks.size + activityWidgets.size,
             shortcutCount = offered.size + 1,
         ) {
             val actions = offered.map { action ->
@@ -326,7 +346,7 @@ object WidgetPickerGroups {
                 icon = context.getDrawable(R.drawable.ic_action_drawer)?.let(renderTile),
                 target = ShortcutTarget.Activities
             )
-            WidgetPickerContents(clocks, actions + activities)
+            WidgetPickerContents(clocks + activityWidgets, actions + activities)
         }
     }
 }

@@ -36,8 +36,8 @@ object CustomCardEditorSheet {
     // into a card id already saved. Null where no widget can be bound
     // (Settings): Change then hides.
     class WidgetFlow(
-        val pick: (onPicked: (android.appwidget.AppWidgetProviderInfo) -> Unit) -> Unit,
-        val bind: (info: android.appwidget.AppWidgetProviderInfo, cardId: String) -> Unit
+        val pick: (onPicked: (WidgetSource) -> Unit) -> Unit,
+        val bind: (info: WidgetSource, cardId: String) -> Unit
     )
 
     // The editor's working copy, committed only on Save. A widget card's
@@ -130,9 +130,11 @@ object CustomCardEditorSheet {
             val info = base.appWidgetId?.let {
                 android.appwidget.AppWidgetManager.getInstance(activity).getAppWidgetInfo(it)
             }
-            binding.cardWidgetLabel.text = info?.loadLabel(activity.packageManager)
+            binding.cardWidgetLabel.text = base.activityWidget?.let { activity.getString(it.title) }
+                ?: info?.loadLabel(activity.packageManager)
                 ?: activity.getString(R.string.card_widget_unavailable)
-            binding.cardWidgetIcon.setImageDrawable(info?.loadIcon(activity, 0))
+            if (base.activityWidget != null) binding.cardWidgetIcon.setImageResource(R.mipmap.ic_launcher)
+            else binding.cardWidgetIcon.setImageDrawable(info?.loadIcon(activity, 0))
             binding.cardWidgetChange.visibility = if (widgetFlow == null) View.GONE else View.VISIBLE
             binding.cardWidgetChange.setOnClickListener {
                 widgetFlow?.pick { picked ->

@@ -2,7 +2,6 @@ package com.supernova.launcher
 
 import android.annotation.SuppressLint
 import android.app.WallpaperManager
-import com.supernova.launcher.ui.WidgetSource
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.ActivityInfo
@@ -46,6 +45,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.supernova.launcher.ui.ShortcutItem
+import com.supernova.launcher.ui.WidgetSource
 import com.supernova.launcher.ui.dp
 import com.supernova.launcher.ui.showTracked
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -4165,6 +4165,10 @@ class LauncherActivity :
                     menu.addRow(getString(R.string.widget_settings), R.drawable.ic_menu_edit) {
                         widgets.editClock(item, anchor)
                     }
+                } else if (item.activityWidget != null && !locked) {
+                    menu.addRow(getString(R.string.widget_settings), R.drawable.ic_menu_edit) {
+                        widgets.editActivityWidget(item.id, item.activityWidget)
+                    }
                 } else if (widgets.isReconfigurable(item.appWidgetId)) {
                     menu.addRow(getString(R.string.widget_settings), R.drawable.ic_menu_edit) {
                         widgets.openWidgetSettings(item.appWidgetId)
@@ -6114,6 +6118,8 @@ class LauncherActivity :
     override fun cancelGesture(cancel: MotionEvent) {
         gestureDetector.onTouchEvent(cancel)
     }
+
+    override fun openWidgetApp(app: LaunchableApp, anchor: View) = launchApp(app, anchor)
 
     override fun onWidgetLongPress(view: View, item: LauncherItem) {
         if (liftPageFromItem(view, item)) return

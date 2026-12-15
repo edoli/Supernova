@@ -1,7 +1,5 @@
 package com.supernova.launcher.widget
 
-import android.content.Context
-import androidx.core.content.edit
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
@@ -11,7 +9,7 @@ import kotlinx.serialization.json.JsonTransformingSerializer
 import kotlinx.serialization.json.intOrNull
 
 @Serializable
-internal data class AppActivityAppearance(
+data class AppActivityAppearance(
     val showTitle: Boolean = true,
     val background: Int? = null,
     val iconDp: Int = 36,
@@ -19,6 +17,12 @@ internal data class AppActivityAppearance(
     @Serializable(with = AppActivityPaddingSerializer::class)
     val padding: AppActivityPadding = AppActivityPadding()
 ) {
+    fun clamped() = copy(
+        iconDp = iconDp.coerceIn(ICON_RANGE),
+        labelSp = labelSp.coerceIn(LABEL_RANGE),
+        padding = padding.clamped()
+    )
+
     fun encode(): String = Json.encodeToString(this)
 
     companion object {
@@ -28,17 +32,13 @@ internal data class AppActivityAppearance(
         fun decode(value: String?): AppActivityAppearance {
             val appearance = value?.let { runCatching { Json.decodeFromString<AppActivityAppearance>(it) }.getOrNull() }
                 ?: AppActivityAppearance()
-            return appearance.copy(
-                iconDp = appearance.iconDp.coerceIn(ICON_RANGE),
-                labelSp = appearance.labelSp.coerceIn(LABEL_RANGE),
-                padding = appearance.padding.clamped()
-            )
+            return appearance.clamped()
         }
     }
 }
 
 @Serializable
-internal data class AppActivityPadding(
+data class AppActivityPadding(
     val horizontal: Int = 12,
     val vertical: Int = 10
 ) {
@@ -79,23 +79,4 @@ private object AppActivityPaddingSerializer :
     }
 
     private val legacyEdges = setOf("left", "right", "top", "bottom")
-}
-
-// AppWidgetManager keeps the host's sizing options. Appearance is stored
-// separately by widget id so resizing and app-list updates keep the choice.
-internal class AppActivityAppearanceStore(context: Context) {
-    private val prefs = context.getSharedPreferences("app_activity_widget_appearance", Context.MODE_PRIVATE)
-
-    fun read(id: Int): AppActivityAppearance = AppActivityAppearance.decode(prefs.getString(id.toString(), null))
-
-    fun write(id: Int, appearance: AppActivityAppearance) {
-        prefs.edit {
-            if (appearance == AppActivityAppearance()) remove(id.toString())
-            else putString(id.toString(), appearance.encode())
-        }
-    }
-
-    fun remove(ids: IntArray) {
-        prefs.edit { ids.forEach { remove(it.toString()) } }
-    }
 }

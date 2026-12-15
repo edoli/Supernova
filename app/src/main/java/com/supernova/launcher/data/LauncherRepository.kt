@@ -7,6 +7,8 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import com.supernova.launcher.R
 import com.supernova.launcher.runLogged
+import com.supernova.launcher.widget.AppActivitySpec
+import com.supernova.launcher.widget.nativeActivityWidgets
 import java.util.UUID
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -73,7 +75,7 @@ class LauncherRepository(private val context: Context) {
                 }
             }
             .getOrNull()
-            ?.let(ModelMigrations::migrate)
+            ?.let(ModelMigrations::migrate)?.nativeActivityWidgets(context)
     }
 
     // The retired folder A-Z setting (StoreKeys.retiredFolderSortAz): left
@@ -588,6 +590,19 @@ class LauncherRepository(private val context: Context) {
         return saved
     }
 
+    internal suspend fun updateActivityWidget(id: String, spec: AppActivitySpec) {
+        mutate { model ->
+            model.copy(
+                items = model.items.map {
+                    if (it.id == id && it.activityWidget != null) it.copy(activityWidget = spec) else it
+                },
+                feedCards = model.feedCards.map {
+                    if (it.id == id && it.activityWidget != null) it.copy(activityWidget = spec) else it
+                }
+            )
+        }
+    }
+
     suspend fun setClock(itemId: String, clock: ClockSpec) {
         mutate { model ->
             model.copy(items = model.items.map {
@@ -923,7 +938,7 @@ class LauncherRepository(private val context: Context) {
     // widget is bound, so a card that doesn't exist yet is made here, at the
     // end of the feed (a cancelled pick leaves no empty card behind), and
     // made as a new widget card is: without its background.
-    suspend fun setCardWidget(cardId: String, appWidgetId: Int, provider: String) {
+    suspend fun setCardWidget(cardId: String, appWidgetId: Int?, provider: String?, native: AppActivitySpec? = null) {
         mutate { current ->
             val known = current.feedCards.any { it.id == cardId }
             val cards = current.feedCards.takeIf { known }
@@ -932,7 +947,8 @@ class LauncherRepository(private val context: Context) {
                 if (card.id == cardId) {
                     card.copy(
                         featuredType = com.supernova.launcher.feed.FeaturedType.WIDGET.name,
-                        featuredTarget = appWidgetId.toString(),
+                        featuredTarget = native?.tab?.name ?: appWidgetId.toString(),
+                        activityWidget = native,
                         appWidgetId = appWidgetId,
                         widgetProvider = provider
                     )
@@ -1093,7 +1109,7 @@ class LauncherRepository(private val context: Context) {
         snapshotFirst: Boolean = true,
         preview: Boolean = false
     ): ImportResult {
-        val migrated = ModelMigrations.migrate(payload.model)
+        val migrated = ModelMigrations.migrate(payload.model).nativeActivityWidgets(context)
 
         // Apps that vanished since the backup would render as dead icons.
         val missing = migrated.items.filter { item ->
