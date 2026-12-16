@@ -1,0 +1,19 @@
+<resources>
+    <string name="inspect_access">Supernova app controls</string>
+    <string name="inspect_access_description">Inspect and operate the selected app on a virtual display or during a phone task you start. Visible labels and positions may be sent to OpenAI for the task. Password fields are excluded. Android grants broader screen access.</string>
+    <string name="input_text">Type</string>
+    <string name="input_replace">Replace text</string>
+    <string name="input_back">Back</string>
+    <string name="input_del">Delete</string>
+    <string name="input_enter">Enter</string>
+    <string name="input_error">Could not send input to the selected app.</string>
+    <string name="input_hint">Type English characters or replace the whole field using accessibility for other languages.</string>
+    <string name="inspect">Inspect screen</string>
+    <string name="inspect_none">No readable elements found.</string>
+    <string name="inspect_enable">Accessibility settings</string>
+    <string name="keep_display">Keep for 10 min</string>
+    <string name="display_running">Private display active · Tap to return</string>
+    <string name="require_notifications">Allow notifications to keep a display open.</string>
+    <string name="pip">Floating window</string>
+    <string name="ask_codex">Ask with ChatGPT</string>
+</resources>

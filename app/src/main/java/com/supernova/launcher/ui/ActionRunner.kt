@@ -103,6 +103,7 @@ class ActionRunner(
             }
             GestureAction.RECENTS -> globalAction(SupernovaAccessibilityService.showRecents())
             GestureAction.QUICK_SETTINGS -> globalAction(SupernovaAccessibilityService.showQuickSettings())
+            GestureAction.OPEN_AGENT -> com.supernova.launcher.ui.settings.AgentSettings.ask(activity)
             GestureAction.ASSISTANT -> {
                 if (!AssistantLaunch.start(activity)) {
                     Toast.makeText(activity, R.string.assistant_unavailable, Toast.LENGTH_SHORT).show()

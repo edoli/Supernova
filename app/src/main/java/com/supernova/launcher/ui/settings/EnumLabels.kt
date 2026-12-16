@@ -70,6 +70,7 @@ object EnumLabels {
         GestureAction.RECENTS -> R.string.action_recents
         GestureAction.QUICK_SETTINGS -> R.string.action_quick_settings
         GestureAction.ASSISTANT -> R.string.action_assistant
+        GestureAction.OPEN_AGENT -> R.string.agent_title
         GestureAction.LAUNCH_APP -> R.string.action_launch_app
         GestureAction.LAUNCH_SHORTCUT -> R.string.action_launch_shortcut
         GestureAction.LAUNCH_FOLDER_ITEM -> R.string.action_first_item_in_folder
@@ -128,6 +129,7 @@ object EnumLabels {
         com.supernova.launcher.search.SearchChip.WIKIPEDIA -> R.string.chip_wikipedia
         com.supernova.launcher.search.SearchChip.SPOTIFY -> R.string.chip_spotify
         com.supernova.launcher.search.SearchChip.GOOGLE -> R.string.chip_google
+        com.supernova.launcher.search.SearchChip.AGENT -> R.string.agent_title
     }
 
     @StringRes
@@ -139,6 +141,7 @@ object EnumLabels {
         PopupExtraRow.CLOSE_APP -> R.string.popup_row_close_app
         PopupExtraRow.RELAUNCH -> R.string.popup_row_relaunch
         PopupExtraRow.SAVE_APK -> R.string.popup_row_save_apk
+        PopupExtraRow.AGENT -> R.string.agent_title
         PopupExtraRow.DRAWER_GROUPS -> R.string.drawer_groups
     }
 

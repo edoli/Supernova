@@ -1,0 +1,29 @@
+<resources>
+    <string name="plan_title">ChatGPT account</string>
+    <string name="continue_chatgpt">Continue with ChatGPT</string>
+    <string name="plan_status">Using ChatGPT plan · %1$s</string>
+    <string name="active_account">Active account · %1$s</string>
+    <string name="plan_info">Sign in through the phone browser. Eligible requests use your ChatGPT plan or credits. Internet access is required for AI requests. File organization works offline.</string>
+    <string name="plan_browser">Complete authorization in the browser, then return here. The request expires after 5 minutes.</string>
+    <string name="plan_return">Return to Supernova Agent to see your sign-in result. You can close this tab.</string>
+    <string name="plan_usage">Manage usage</string>
+    <string name="plan_welcome">Your ChatGPT plan will be used for eligible AI requests. You can manage usage and limits in ChatGPT settings.</string>
+    <string name="select_model">Model · %1$s</string>
+    <string name="auto_model">First available model</string>
+    <string name="plan_add">Add another ChatGPT account</string>
+    <string name="plan_switch">Switch account</string>
+    <string name="plan_sign_out">Sign out</string>
+    <string name="plan_sign_out_check">Stop pending tasks for this account and remove its credentials? The local task history will remain.</string>
+    <string name="plan_revoke_failed">Signed out on this phone. The online session could not be revoked. Check your ChatGPT settings.</string>
+    <string name="plan_denied">Permission was declined. No request was sent.</string>
+    <string name="plan_login">Select the original account or sign in again before sending.</string>
+    <string name="plan_identity">Could not verify the account. Sign in again.</string>
+    <string name="plan_timeout">Sign-in expired. Please try again.</string>
+    <string name="plan_network">The connection was interrupted. Check your internet connection and try again.</string>
+    <string name="plan_limit">Usage limit reached. Check your ChatGPT usage settings.</string>
+    <string name="plan_permission">Your account, workspace or region does not allow this request. Check ChatGPT plan access.</string>
+    <string name="plan_model">This model is unavailable. Check the model list in your account.</string>
+    <string name="plan_error">Could not complete sign-in. Check the network and try again.</string>
+    <string name="plan_reauth">Sign in again</string>
+    <string name="open_account">Manage ChatGPT account</string>
+</resources>

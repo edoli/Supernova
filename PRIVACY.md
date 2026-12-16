@@ -8,7 +8,76 @@ F-Droid or GitHub.
 
 Supernova collects no data. It has no internet permission, no analytics, no
 ads, no accounts and no tracking. Everything it reads stays on your phone,
-and nothing is sent to the developer or anyone else.
+and nothing is sent to the developer.
+
+## Optional Supernova Agent
+
+The [companion app](agent/README.md) has a separate package and permissions.
+Opening it from the launcher can pass a draft containing your query or the
+selected personal app's name and package. Sending a request requires a separate
+confirmation. Approved text and optional screen attachments go directly
+from the phone to OpenAI using the selected ChatGPT plan. Research requests
+use web search. A scheduled request runs later using the approved text and
+session. The Agent asks for non-stored Responses and keeps up to 20 tasks
+locally until cleared. The standalone folder organizer works offline.
+
+An immediate chat can make several requests to OpenAI using the goal, local
+time, optional previous answer and recent tool results. Manual mode requests
+approval for each tool. In selective mode the Agent can send device status,
+Porter status and media counts with their filters and scope after the initial
+confirmation. Counting images does not upload images or their filenames.
+You can review private results before sending them. These can include media
+metadata, file paths, text excerpts, app names, calendar entries and active
+notification text. File and calendar changes can send results back to OpenAI
+and changes in synced accounts may propagate to other devices. Full autonomy
+can skip individual reviews for categories you enable for that request.
+The final answer can contain private information and is saved with the task.
+
+Skills are optional text instructions saved on the phone. In automatic
+mode the first planning request sends the names and descriptions of
+enabled skills to OpenAI. A selected skill's text is shared with OpenAI
+for that task, including any web or screen steps. Choose No skill during
+review to omit this information. The selected name can appear in task
+history. Imported skills are active after you save them. Review their text
+first and leave out private information. Exported copies remain where
+you saved them after you remove the local skill.
+
+Android permissions are requested as needed. A running Porter server gives
+chat file tools read and write access to shared storage even when Android
+all-files access is off. Otherwise the Agent can use all-files access if
+you enable it in Android settings, or work inside a folder you choose.
+All-files access also allows media queries across shared storage. To limit
+chat to a selected folder, stop Porter and turn off all-files access.
+The folder picker can retain access for undo after batch organization.
+If enabled, notification access lets Android deliver notifications to the
+Agent service. It queries current notifications on demand, filters likely
+sensitive content and does not maintain a notification history. Filtering
+can miss sensitive text. Revoke notification access in Android Settings.
+Scheduled requests do not run these phone tools.
+
+An app control task can make multiple requests after you review the app,
+goal, account, limits and approval mode. Each step shares the goal, recent
+actions and either visible UI labels and coordinates or a virtual display
+image with OpenAI. Images may include private data. The optional Agent
+accessibility service reads the selected app on demand and can act on its
+controls. Phone tasks require this service and an ongoing notification.
+When run history is enabled, the Agent keeps the most recent 20 runs locally
+with time, package, mode, action types and outcome. You can clear this log
+in Run settings. It excludes goals, typed values, UI labels and screenshots.
+
+New accounts on ARM64 use the bundled Codex App Server for sign-in, token
+renewal, model selection and inference. Codex opens a browser sign-in flow
+with a local callback or requests a device code. An authenticated loopback
+tunnel supplies Android DNS and connectivity to OpenAI HTTPS hosts. Codex
+handles TLS. Existing direct ChatGPT sessions retain the previous connection
+method. On other architectures the Agent calls OpenAI directly.
+
+The Agent encrypts stored credentials with Android Keystore and excludes them
+from backup. It restores the selected Codex credential file to a private
+temporary workspace while the engine runs. It removes that workspace on
+exit or before the next run after an unexpected exit. The offline engine
+check uses no saved session. Signing out requests sign-out from the provider
+and clears local credentials. Account identifiers and task history remain.
 
 ## What Supernova reads locally
 

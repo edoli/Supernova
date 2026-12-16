@@ -5,6 +5,31 @@
     <ScrollView android:layout_width="match_parent" android:layout_height="match_parent"
         android:clipToPadding="false" android:paddingHorizontal="24dp" android:paddingBottom="28dp">
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+        <Button android:id="@+id/tasks" android:text="@string/workspace"
+            android:layout_width="match_parent" android:layout_height="wrap_content" />
+        <Button android:id="@+id/skills" android:text="@string/skills_title"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="match_parent" android:layout_height="wrap_content" />
+        <Button android:id="@+id/account" android:text="@string/open_account"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="match_parent" android:layout_height="wrap_content" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="horizontal">
+            <Button android:id="@+id/runApp" android:text="@string/run_title"
+                style="@style/Widget.Material3.Button.TonalButton"
+                android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" />
+            <Button android:id="@+id/runSettings" android:text="@string/run_settings"
+                style="@style/Widget.Material3.Button.OutlinedButton" android:layout_marginStart="8dp"
+                android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" />
+        </LinearLayout>
+        <Button android:id="@+id/files" android:text="@string/files"
+            style="@style/Widget.Material3.Button.TonalButton"
+            android:layout_width="match_parent" android:layout_height="wrap_content" />
+        <Button android:id="@+id/fileAccess" android:text="@string/storage_access"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="match_parent" android:layout_height="wrap_content" />
+        <TextView android:id="@+id/fileScope" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:textAppearance="?attr/textAppearanceBodySmall" />
         <TextView
             android:layout_width="match_parent" android:layout_height="wrap_content"
             android:layout_marginTop="12dp" android:text="@string/status_title"

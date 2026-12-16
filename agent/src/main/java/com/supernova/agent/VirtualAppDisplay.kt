@@ -15,6 +15,8 @@ import android.view.Surface
 /** Runs in Porter. Accept only an exported launcher entry, never an arbitrary intent or display ID. */
 internal class VirtualAppDisplay(private val shell: Context) {
     private var active: VirtualDisplay? = null
+    private var controller: PreviewInput? = null
+    private var targetPackage: String? = null
 
     @Synchronized
     fun open(activity: ComponentName, output: Surface): Int {
@@ -22,12 +24,12 @@ internal class VirtualAppDisplay(private val shell: Context) {
         require(output.isValid)
         val main = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
             .setPackage(activity.packageName)
-        val allowed = shell.packageManager.queryIntentActivities(main, 0).any {
+        val allowed = shell.packageManager.queryIntentActivities(main, 0).firstOrNull {
             val info = it.activityInfo
             info.packageName == activity.packageName && info.name == activity.className &&
                 info.exported && info.enabled && info.permission.isNullOrEmpty()
         }
-        require(allowed && activity.packageName != BuildConfig.APPLICATION_ID) { "Invalid launcher entry" }
+        require(allowed != null && activity.packageName != BuildConfig.APPLICATION_ID) { "Invalid launcher entry" }
 
         val intent = Intent.makeMainActivity(activity).addFlags(
             Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK or
@@ -52,12 +54,45 @@ internal class VirtualAppDisplay(private val shell: Context) {
                 null, shell.packageName, intent, null, null, null, 0, 0, null, options, 0
             )
             check(result >= 0) { "Activity launch failed ($result)" }
+            controller = PreviewInput(shell, id, allowed.activityInfo.applicationInfo.uid)
             active = display
+            targetPackage = activity.packageName
             Log.i(TAG, "Opened private preview $id")
             return id
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to start private display", e)
+            throw e
         } finally {
             if (active !== display) display.release()
         }
+    }
+
+    @Synchronized
+    fun input(displayId: Int, send: PreviewInput.() -> Boolean): Boolean {
+        if (!owns(displayId)) return false
+        return controller?.send() == true
+    }
+
+    private fun owns(id: Int) = id > 0 && active?.display?.let { it.isValid && it.displayId == id } == true
+
+    // The app only needs a yes/no answer for its own private display, never the task list.
+    @Synchronized
+    @Suppress("DEPRECATION")
+    fun isTarget(id: Int): Boolean {
+        if (!owns(id)) return false
+        return runCatching {
+            val tasks = shell.getSystemService(ActivityManager::class.java).getRunningTasks(100)
+            val top = tasks.firstOrNull { it.javaClass.getField("displayId").getInt(it) == id }
+            top?.topActivity?.packageName == targetPackage && targetPackage != null
+        }.getOrDefault(false)
+    }
+
+    @Synchronized
+    fun replaceSurface(id: Int, surface: Surface): Boolean {
+        if (!owns(id) || !surface.isValid) return false
+        controller?.cancel()
+        active!!.surface = surface
+        return true
     }
 
     @Synchronized
@@ -69,6 +104,8 @@ internal class VirtualAppDisplay(private val shell: Context) {
     fun release() {
         val display = active ?: return
         active = null
+        targetPackage = null
+        controller = null
         display.release()
         Log.i(TAG, "Closed private preview")
     }

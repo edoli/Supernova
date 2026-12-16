@@ -26,6 +26,7 @@ object SearchMarks {
         SearchChip.WIKIPEDIA -> R.string.chip_wikipedia
         SearchChip.SPOTIFY -> R.string.chip_spotify
         SearchChip.GOOGLE -> R.string.chip_google
+        SearchChip.AGENT -> R.string.agent_title
     }
 
     // False with every provider unticked: there is no "Search with" to show.

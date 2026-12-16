@@ -1,0 +1,25 @@
+<resources>
+    <string name="codex_ready">Built-in Codex App Server · %1$s\nRuns on this phone. AI answers require internet access.</string>
+    <string name="codex_fallback">This device uses direct ChatGPT requests. The built-in Codex engine requires ARM64.</string>
+    <string name="codex_test">Check Codex engine offline</string>
+    <string name="codex_ok">Codex started, responded and stopped successfully.</string>
+    <string name="codex_error">The built-in Codex engine failed. Check the engine in ChatGPT account settings.</string>
+    <string name="codex_login">Sign in to Codex with ChatGPT</string>
+    <string name="codex_info">Codex handles sign-in and session renewal. Approve access in your browser and return here. Requests use your ChatGPT plan.</string>
+    <string name="codex_device">Use a device code</string>
+    <string name="codex_device_help">Your code is %1$s. Enter it only on the OpenAI page opened below. Do not share the code. Device code login must be enabled in ChatGPT security settings.</string>
+    <string name="codex_verify">Open the verification page</string>
+    <string name="codex_device_wait">Requesting a code from Codex…</string>
+    <string name="codex_auto_model">Codex default model</string>
+    <string name="codex_relogin">Sign in to Codex again</string>
+    <string name="codex_account_add">Add a Codex account</string>
+    <string name="codex_login_wait">Finish signing in to Codex within 5 minutes. If the browser shows an expired session, close that tab and start a new login here.</string>
+    <string name="codex_login_limit">Too many sign-in attempts. Wait before requesting another login.</string>
+    <string name="codex_login_callback">Codex could not complete the browser callback. Close the sign-in tab and try a device code.</string>
+    <string name="codex_login_exchange">Codex could not exchange the authorization code. Close the old tab and start a new login.</string>
+    <string name="codex_login_storage">Codex could not save the sign-in on this device. Check the available storage.</string>
+    <string name="codex_login_incomplete">Codex could not complete sign-in. Close the old tab and start again or use a device code.</string>
+    <string name="signin_running">Signing in to ChatGPT</string>
+    <string name="signin_wait">Waiting for approval on this phone. Return to Agent after signing in.</string>
+    <string name="signin_busy">A sign-in is already open. Finish or cancel it first.</string>
+</resources>

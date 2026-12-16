@@ -17,10 +17,15 @@ import android.util.Log
 import android.view.Surface
 import com.supernova.agent.BuildConfig
 import com.supernova.agent.IPorterSession
+import com.supernova.agent.IFileCheck
+import com.supernova.agent.SharedDisk
+import com.supernova.agent.TooManyFiles
+import com.supernova.agent.diskForUser
 import com.supernova.agent.SessionContract
 import com.supernova.agent.VirtualAppDisplay
 import eu.darken.porter.starter.util.IContentProviderCompat
 import rikka.hidden.compat.ActivityManagerApis
+import org.json.JSONObject
 import kotlin.system.exitProcess
 
 class PorterServer private constructor(
@@ -38,6 +43,38 @@ class PorterServer private constructor(
         return Process.myUid()
     }
 
+    private fun files(check: IFileCheck?, operation: (SharedDisk) -> JSONObject): String {
+        enforceManager()
+        return asShell {
+            var nextCheck = 0L
+            val disk = shell.diskForUser {
+                val now = android.os.SystemClock.elapsedRealtime()
+                if (check != null && now >= nextCheck) {
+                    if (!check.active()) throw IllegalStateException("File task stopped")
+                    nextCheck = now + 125L
+                }
+            }
+            try {
+                operation(disk).toString()
+            } catch (_: TooManyFiles) {
+                JSONObject().put("tooLarge", true).toString()
+            } catch (_: java.io.IOException) {
+                throw IllegalStateException("Shared file unavailable")
+            }
+        }
+    }
+
+    override fun findSharedFiles(directory: String, query: String, order: String, limit: Int, check: IFileCheck) =
+        files(check) { it.search(directory, query, order, limit) }
+
+    override fun readSharedText(path: String) = files(null) { it.read(path) }
+
+    override fun previewSharedEdit(kind: String, item: String, destination: String, text: String, check: IFileCheck) =
+        files(check) { it.preview(kind, item, destination, text) }
+
+    override fun applySharedEdit(kind: String, item: String, destination: String, text: String, fingerprint: String,
+        check: IFileCheck) = files(check) { it.apply(kind, item, destination, text, fingerprint) }
+
     override fun stop() {
         enforceManager()
         asShell { preview.release() }
@@ -54,9 +91,38 @@ class PorterServer private constructor(
         }
     }
 
+    override fun isPreviewTarget(displayId: Int): Boolean {
+        enforceManager()
+        return asShell { preview.isTarget(displayId) }
+    }
+
     override fun closePreview(displayId: Int) {
         enforceManager()
         asShell { preview.close(displayId) }
+    }
+
+    override fun previewTouch(displayId: Int, action: Int, x: Float, y: Float): Boolean {
+        enforceManager()
+        return asShell { preview.input(displayId) { touch(action, x, y) } }
+    }
+
+    override fun previewKey(displayId: Int, keyCode: Int): Boolean {
+        enforceManager()
+        return asShell { preview.input(displayId) { key(keyCode) } }
+    }
+
+    override fun previewText(displayId: Int, text: String): Boolean {
+        enforceManager()
+        return asShell { preview.input(displayId) { type(text) } }
+    }
+
+    override fun replaceSurface(displayId: Int, output: Surface): Boolean {
+        try {
+            enforceManager()
+            return asShell { preview.replaceSurface(displayId, output) }
+        } finally {
+            output.release()
+        }
     }
 
     private inline fun <T> asShell(block: () -> T): T {

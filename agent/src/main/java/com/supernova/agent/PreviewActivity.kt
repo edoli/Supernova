@@ -1,9 +1,21 @@
 package com.supernova.agent
 
+import android.app.NotificationManager
+import android.app.PictureInPictureParams
 import android.content.ComponentName
+import android.content.res.Configuration
+import android.provider.Settings
+import android.util.Rational
+import android.view.KeyEvent
+import android.view.MotionEvent
+import android.widget.EditText
+import android.text.InputFilter
+import androidx.lifecycle.Lifecycle
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import android.content.Intent
 import android.graphics.SurfaceTexture
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.Surface
 import android.view.TextureView
 import android.view.WindowManager
@@ -33,6 +45,38 @@ class PreviewActivity : AppCompatActivity(), TextureView.SurfaceTextureListener 
     private var selected: ComponentName? = null
     private var session: Job? = null
     private var receivedFrame = false
+    private var lastFrameAt = 0L
+    private val commands = Dispatchers.IO.limitedParallelism(1)
+    @Volatile private var activeId = -1
+    private var transferring = false
+    private var lastMove = 0L
+    private var incoming: ScreenTask? = null
+    private var chatRun = false
+    private val coach by lazy {
+        PreviewCoach(this, object : VirtualControl {
+            override val display get() = activeId
+            override fun available() = canControl() && receivedFrame
+            override fun capture() = ui.live.getBitmap(WIDTH, HEIGHT)
+            override suspend fun isTarget(): Boolean {
+                val id = activeId
+                return withContext(commands) {
+                    id > 0 && activeId == id && SessionProvider.connectedSession()?.isPreviewTarget(id) == true
+                }
+            }
+            override suspend fun applyStep(step: DisplayStep, pkg: String): Boolean {
+                if (!available() || selected?.packageName != pkg) return false
+                val server = SessionProvider.connectedSession() ?: return false
+                val id = activeId
+                return withContext(commands) {
+                    activeId == id && unlocked() && server.isPreviewTarget(id) && step.perform(server, id, pkg)
+                }
+            }
+        }, { ui.status.text = it }) { running ->
+            ui.stopRun.isVisible = running
+            ui.tools.isVisible = !running
+            ui.footer.isVisible = !running
+        }
+    }
 
     private data class Entry(val component: ComponentName, val label: String) {
         override fun toString() = label
@@ -55,6 +99,29 @@ class PreviewActivity : AppCompatActivity(), TextureView.SurfaceTextureListener 
             setDisplayHomeAsUpEnabled(true)
         }
         ui.toolbar.setNavigationOnClickListener { finish() }
+        if (intent.getBooleanExtra("chooseOnly", false)) {
+            supportActionBar?.setTitle(R.string.run_pick)
+            ui.pickerHint.setText(R.string.run_pick_help)
+            loadApps()
+            return
+        }
+        intent.getStringExtra("run")?.let { id ->
+            val task = pending?.takeIf { it.first == id }?.second ?: return finish()
+            pending = null
+            if (DisplayKeeper.held != null || SessionProvider.connectedSession() == null) return finish()
+            incoming = task
+            chatRun = intent.getBooleanExtra("returnResult", false)
+            task.owner?.let { owner ->
+                lifecycleScope.launch {
+                    owner.join()
+                    if (!isFinishing) {
+                        incoming = null
+                        coach.stop()
+                        finish()
+                    }
+                }
+            }
+        }
         ui.closePreview.setOnClickListener { finish() }
         ui.capture.setOnClickListener { toggleFrame() }
         ui.live.surfaceTextureListener = this
@@ -73,7 +140,136 @@ class PreviewActivity : AppCompatActivity(), TextureView.SurfaceTextureListener 
                 finish()
             }
         }
-        loadApps()
+        bindControls()
+        val held = DisplayKeeper.held
+        val task = incoming
+        when {
+            task != null -> showApp(task.app, task.name)
+            held != null -> showApp(held.app, held.label)
+            else -> loadApps()
+        }
+    }
+
+    private fun showApp(app: ComponentName, label: String) {
+        selected = app
+        supportActionBar?.title = label
+        androidx.core.view.WindowCompat.getInsetsController(window, ui.root).hide(WindowInsetsCompat.Type.ime())
+        ui.picker.isVisible = false
+        ui.preview.isVisible = true
+    }
+
+    private fun canControl() = activeId > 0 && !transferring && !ui.frame.isVisible &&
+        !isFinishing && !isInPictureInPictureMode && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) && unlocked()
+
+    private fun send(action: suspend (IPorterSession, Int) -> Boolean) {
+        if (!canControl()) return
+        val server = SessionProvider.connectedSession() ?: return
+        val id = activeId
+        lifecycleScope.launch {
+            val sent = withContext(commands) {
+                runCatching { activeId == id && unlocked() && action(server, id) }.getOrDefault(false)
+            }
+            if (!sent && id == activeId) ui.status.setText(R.string.input_error)
+        }
+    }
+
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
+    private fun bindControls() {
+        ui.live.setOnTouchListener { view, event ->
+            if (coach.running || incoming != null) return@setOnTouchListener true
+            if (!canControl()) return@setOnTouchListener false
+            val action = if (event.pointerCount > 1) MotionEvent.ACTION_CANCEL else event.actionMasked
+            if (action == MotionEvent.ACTION_MOVE && event.eventTime - lastMove < 12) return@setOnTouchListener true
+            lastMove = event.eventTime
+            val x = (event.x * WIDTH / view.width).coerceIn(0f, WIDTH - 1f)
+            val y = (event.y * HEIGHT / view.height).coerceIn(0f, HEIGHT - 1f)
+            send { server, id -> server.previewTouch(id, action, x, y) }
+            true
+        }
+        ui.back.setOnClickListener { send { s, id -> s.previewKey(id, KeyEvent.KEYCODE_BACK) } }
+        ui.enter.setOnClickListener { send { s, id -> s.previewKey(id, KeyEvent.KEYCODE_ENTER) } }
+        ui.erase.setOnClickListener { send { s, id -> s.previewKey(id, KeyEvent.KEYCODE_DEL) } }
+        ui.type.setOnClickListener {
+            val field = EditText(this).apply {
+                importantForAutofill = android.view.View.IMPORTANT_FOR_AUTOFILL_NO
+                isSaveEnabled = false
+                filters = arrayOf(InputFilter.LengthFilter(2048))
+            }
+            MaterialAlertDialogBuilder(this).setTitle(R.string.input_text).setMessage(R.string.input_hint)
+                .setView(field).setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.input_text) { _, _ ->
+                    val text = field.text.toString()
+                    send { s, id -> s.previewText(id, text) }
+                }.setNeutralButton(R.string.input_replace) { _, _ ->
+                    val access = PreviewAccessibility.connected ?: return@setNeutralButton offerAccess()
+                    val text = field.text.toString()
+                    val pkg = selected?.packageName ?: return@setNeutralButton
+                    send { _, id -> access.replaceText(id, pkg, text) }
+                }.show()
+        }
+        ui.inspect.setOnClickListener {
+            val access = PreviewAccessibility.connected ?: return@setOnClickListener offerAccess()
+            val id = activeId
+            val pkg = selected?.packageName ?: return@setOnClickListener
+            lifecycleScope.launch {
+                val info = withContext(commands) { runCatching { access.describe(id, pkg) }.getOrDefault("") }
+                if (canControl()) MaterialAlertDialogBuilder(this@PreviewActivity)
+                    .setTitle(R.string.inspect).setMessage(info.ifEmpty { getString(R.string.inspect_none) })
+                    .setPositiveButton(android.R.string.ok, null).show()
+            }
+        }
+        ui.pip.isVisible = packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)
+        ui.pip.setOnClickListener {
+            if (canControl()) runCatching {
+                enterPictureInPictureMode(PictureInPictureParams.Builder().setAspectRatio(Rational(WIDTH, HEIGHT)).build())
+            }
+        }
+        ui.keep.setOnClickListener { detach() }
+        ui.assist.setOnClickListener { selected?.let { coach.start(it, ui.toolbar.title.toString()) } }
+        ui.stopRun.setOnClickListener {
+            incoming = null
+            coach.stop()
+            if (chatRun) finish()
+        }
+    }
+
+    private fun offerAccess() {
+        MaterialAlertDialogBuilder(this).setMessage(R.string.inspect_access_description)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.inspect_enable) { _, _ ->
+                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            }.show()
+    }
+
+    override fun onPictureInPictureModeChanged(enabled: Boolean, config: Configuration) {
+        super.onPictureInPictureModeChanged(enabled, config)
+        listOf(ui.toolbar, ui.tools, ui.footer, ui.status).forEach { it.isVisible = !enabled }
+    }
+
+    private fun detach() {
+        if (!canControl()) return
+        if (!getSystemService(NotificationManager::class.java).areNotificationsEnabled()) {
+            Toast.makeText(this, R.string.require_notifications, Toast.LENGTH_LONG).show()
+            startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
+            return
+        }
+        val server = SessionProvider.connectedSession() ?: return
+        val id = activeId
+        val app = selected ?: return
+        transferring = true
+        lifecycleScope.launch {
+            val preview = HeldPreview(server, id, app, ui.toolbar.title.toString())
+            try {
+                check(withContext(commands) { server.replaceSurface(id, preview.sink.surface) })
+                check(!isFinishing && activeId == id)
+                DisplayKeeper.keep(this@PreviewActivity, preview)
+                activeId = -1
+            } catch (_: Exception) {
+                preview.sink.close()
+                Toast.makeText(this@PreviewActivity, R.string.preview_unavailable, Toast.LENGTH_SHORT).show()
+            }
+            finish()
+        }
     }
 
     private fun loadApps() {
@@ -107,12 +303,13 @@ class PreviewActivity : AppCompatActivity(), TextureView.SurfaceTextureListener 
             filter()
             ui.apps.setOnItemClickListener { _, _, position, _ ->
                 val entry = adapter.getItem(position) ?: return@setOnItemClickListener
+                if (intent.getBooleanExtra("chooseOnly", false)) {
+                    setResult(RESULT_OK, Intent().putExtra("component", entry.component.flattenToString()))
+                    finish()
+                    return@setOnItemClickListener
+                }
                 if (selected != null) return@setOnItemClickListener
-                selected = entry.component
-                supportActionBar?.title = entry.label
-                ViewCompat.getWindowInsetsController(ui.root)?.hide(WindowInsetsCompat.Type.ime())
-                ui.picker.isVisible = false
-                ui.preview.isVisible = true
+                showApp(entry.component, entry.label)
             }
         }
     }
@@ -122,12 +319,46 @@ class PreviewActivity : AppCompatActivity(), TextureView.SurfaceTextureListener 
         val server = SessionProvider.connectedSession() ?: return finish()
         texture.setDefaultBufferSize(WIDTH, HEIGHT)
         session = lifecycleScope.launch {
-            var displayId = -1
+            val held = DisplayKeeper.take(this@PreviewActivity)
             val output = Surface(texture)
             try {
                 // Assign inside IO so cancellation during the Binder call still closes the display.
-                withContext(Dispatchers.IO) { displayId = server.openPreview(target, output) }
-                delay(8000)
+                if (held == null) {
+                    withContext(commands) { activeId = server.openPreview(target, output) }
+                } else {
+                    activeId = held.id
+                    try {
+                        check(held.server === server && held.app == target && unlocked())
+                        check(withContext(commands) { server.replaceSurface(held.id, output) })
+                    } finally {
+                        held.sink.close()
+                    }
+                }
+                if (incoming != null) {
+                    ui.tools.isVisible = false
+                    ui.footer.isVisible = false
+                    ui.stopRun.isVisible = true
+                    val ready = kotlinx.coroutines.withTimeoutOrNull(8000) {
+                        while (incoming != null && (!receivedFrame || !canControl())) delay(100)
+                        if (incoming == null) return@withTimeoutOrNull false
+                        // A first frame can still be a splash or a partially animated task.
+                        // Wait for a quiet interval, bounded for continuously rendered apps.
+                        delay(900)
+                        val deadline = SystemClock.elapsedRealtime() + 1500
+                        while (incoming != null && SystemClock.elapsedRealtime() < deadline &&
+                            SystemClock.elapsedRealtime() - lastFrameAt < 300) delay(75)
+                        true
+                    } == true
+                    val start = incoming
+                    incoming = null
+                    if (start != null && ready && canControl()) coach.run(start)
+                    else if (chatRun) returnToChat(getString(R.string.preview_unavailable))
+                    else {
+                        ui.tools.isVisible = true
+                        ui.footer.isVisible = true
+                        ui.stopRun.isVisible = false
+                    }
+                } else delay(8000)
                 if (!receivedFrame) ui.status.setText(R.string.frame_missing)
                 awaitCancellation()
             } catch (e: CancellationException) {
@@ -135,10 +366,13 @@ class PreviewActivity : AppCompatActivity(), TextureView.SurfaceTextureListener 
             } catch (_: Exception) {
                 ui.status.setText(R.string.preview_unavailable)
                 ui.capture.isEnabled = false
+                returnToChat(getString(R.string.preview_unavailable))
             } finally {
-                withContext(NonCancellable + Dispatchers.IO) {
+                val id = activeId
+                activeId = -1
+                withContext(NonCancellable + commands) {
                     try {
-                        if (displayId > 0) server.closePreview(displayId)
+                        if (id > 0) (held?.server ?: server).closePreview(id)
                     } catch (_: android.os.RemoteException) {
                         // Display ownership dies with the remote server.
                     } finally {
@@ -150,6 +384,7 @@ class PreviewActivity : AppCompatActivity(), TextureView.SurfaceTextureListener 
     }
 
     override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {
+        lastFrameAt = SystemClock.elapsedRealtime()
         if (receivedFrame) return
         receivedFrame = true
         ui.capture.isEnabled = true
@@ -157,6 +392,7 @@ class PreviewActivity : AppCompatActivity(), TextureView.SurfaceTextureListener 
     }
 
     private fun toggleFrame() {
+        if (transferring) return
         if (ui.frame.isVisible) {
             ui.frame.isVisible = false
             ui.frame.setImageDrawable(null)
@@ -173,6 +409,7 @@ class PreviewActivity : AppCompatActivity(), TextureView.SurfaceTextureListener 
             ui.status.setText(R.string.frame_captured)
             ui.capture.setText(R.string.resume_preview)
         }
+        ui.tools.isVisible = !ui.frame.isVisible
     }
 
     override fun onSurfaceTextureSizeChanged(surface: SurfaceTexture, width: Int, height: Int) {
@@ -188,14 +425,41 @@ class PreviewActivity : AppCompatActivity(), TextureView.SurfaceTextureListener 
     override fun onStop() {
         super.onStop()
         if (selected != null) {
+            coach.stop()
             session?.cancel()
             ui.frame.setImageDrawable(null)
             finish()
         }
     }
 
-    private companion object {
-        const val WIDTH = IPorterSession.PREVIEW_WIDTH
-        const val HEIGHT = IPorterSession.PREVIEW_HEIGHT
+    override fun onPause() {
+        super.onPause()
+        if (selected != null) {
+            incoming = null
+            coach.stop()
+        }
+    }
+
+    internal fun returnToChat(message: String): Boolean {
+        if (!chatRun) return false
+        setResult(RESULT_OK, Intent().putExtra("result", message))
+        finish()
+        return true
+    }
+
+    companion object {
+        private const val WIDTH = IPorterSession.PREVIEW_WIDTH
+        private const val HEIGHT = IPorterSession.PREVIEW_HEIGHT
+        private var pending: Pair<String, ScreenTask>? = null
+
+        internal fun openTask(host: AppCompatActivity, task: ScreenTask) {
+            host.startActivity(taskIntent(host, task))
+        }
+
+        internal fun taskIntent(host: AppCompatActivity, task: ScreenTask): Intent {
+            val id = java.util.UUID.randomUUID().toString()
+            pending = id to task
+            return Intent(host, PreviewActivity::class.java).putExtra("run", id)
+        }
     }
 }

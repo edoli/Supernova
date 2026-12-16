@@ -1796,7 +1796,10 @@ class LauncherActivity :
                 if (openUri(engine.searchUrl(query))) hideDrawer()
             },
             onChipSearch = { chip, query ->
-                if (openUri(chip.url(query), chip.fallbackUrl(query))) hideDrawer()
+                val opened = if (chip == com.supernova.launcher.search.SearchChip.AGENT)
+                    com.supernova.launcher.ui.settings.AgentSettings.ask(this, query)
+                else openUri(chip.url(query), chip.fallbackUrl(query))
+                if (opened) hideDrawer()
             },
             // Deferred: `search` is initialized right after the drawer, and
             // this only runs on a user tap.
@@ -3719,6 +3722,12 @@ class LauncherActivity :
     // The configurable extra rows (popupItemsHome/popupItemsDrawer). HIDE is
     // added by the drawer menu itself so it keeps its historical position.
     private fun addExtraRows(menu: SupernovaPopupMenu, extras: Set<PopupExtraRow>, app: LaunchableApp) {
+        if (PopupExtraRow.AGENT in extras &&
+            viewModel.appCatalog().userForSerial(app.userSerial) == Process.myUserHandle()) {
+            menu.addRow(getString(R.string.agent_title), R.drawable.ic_action_assistant) {
+                com.supernova.launcher.ui.settings.AgentSettings.ask(this, "${app.label} (${app.packageName})\n")
+            }
+        }
         // Opens the app's page in the store that installed it, or a
         // market:// page any store can take, so the row names no store.
         if (PopupExtraRow.PLAY_STORE in extras) {

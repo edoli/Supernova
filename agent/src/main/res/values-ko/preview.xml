@@ -1,7 +1,7 @@
 <resources>
     <string name="preview_title">가상 화면</string>
     <string name="preview_start">가상 화면에서 앱 열기</string>
-    <string name="preview_hint">앱을 선택하면 보기 전용으로 열립니다. 이 화면을 벗어나면 가상 화면이 닫힙니다. 기존 앱 창이 이동할 수 있고, 일부 앱은 미리보기를 차단합니다.</string>
+    <string name="preview_hint">앱을 선택하면 터치하거나 드래그할 수 있습니다. 유지를 선택하지 않고 나가면 종료됩니다. 기존 창이 이동하거나 앱에서 표시·입력을 제한할 수 있습니다.</string>
     <string name="search_apps">앱 이름 또는 패키지 검색</string>
     <string name="no_apps">일치하는 앱 없음</string>
     <string name="live_preview">실시간 · 720 × 1280</string>

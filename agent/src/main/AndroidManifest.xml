@@ -3,13 +3,23 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <uses-permission android:name="android.permission.WRITE_CALENDAR" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <queries>
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
     </queries>
-    <application android:label="Supernova Agent" android:allowBackup="false"
+    <application android:label="Supernova Agent" android:allowBackup="false" android:resizeableActivity="true"
         android:icon="@drawable/ic_agent_app" android:dataExtractionRules="@xml/data_extraction_rules"
         android:theme="@style/Theme.Material3.DayNight.NoActionBar">
         <provider android:name=".SessionProvider" android:authorities="${applicationId}.porter.api"
@@ -17,7 +27,62 @@
         <activity android:name=".AgentActivity" android:exported="true"
             android:windowSoftInputMode="adjustResize" />
         <activity android:name=".PreviewActivity" android:exported="false"
+            android:supportsPictureInPicture="true"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout"
             android:windowSoftInputMode="adjustResize" />
+        <service android:name=".LoginKeeper" android:exported="false" android:foregroundServiceType="specialUse"
+            android:stopWithTask="true">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keep the local OAuth callback and Codex connection available only during a user-started browser or device-code sign-in" />
+        </service>
+        <service android:name=".DisplayKeeper" android:exported="false" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Maintain a user-started private display with a persistent stop action" />
+        </service>
+        <service android:name=".PreviewAccessibility" android:exported="true"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
+            android:label="@string/inspect_access">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/preview_accessibility" />
+        </service>
         <receiver android:name=".PairingReply" android:exported="false" />
+        <service android:name=".AgentNotifications" android:label="@string/tool_alerts"
+            android:exported="false" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+        <receiver android:name=".AgentWidget" android:exported="false" android:label="@string/ask_codex">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/agent_widget" />
+        </receiver>
+        <activity android:name=".ChatGptActivity" android:exported="false"
+            android:configChanges="screenSize|orientation|screenLayout|smallestScreenSize" />
+        <activity android:name=".TaskActivity" android:exported="true" android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+        <activity android:name=".FilesActivity" android:exported="false" />
+        <activity android:name=".SkillsActivity" android:exported="false"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|smallestScreenSize" />
+        <activity android:name=".RunSettingsActivity" android:exported="false" />
+        <activity android:name=".AutomationActivity" android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".RunReviewActivity" android:exported="false"
+            android:taskAffinity="${applicationId}.review" android:excludeFromRecents="true" />
+        <service android:name=".AutomationService" android:exported="false"
+            android:foregroundServiceType="specialUse" android:stopWithTask="true">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Run a time-limited user-requested task in a selected app with stop and review controls" />
+        </service>
     </application>
 </manifest>

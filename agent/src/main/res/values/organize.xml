@@ -1,0 +1,20 @@
+<resources>
+    <string name="folder_help">Only files directly inside your chosen folder are scanned. No photo, filename or hash is sent to OpenAI. Preview changes before moving or renaming. No files are deleted.</string>
+    <string name="choose_folder">Select folder and preview</string>
+    <string name="by_date">Photos and videos by month (file modification date)</string>
+    <string name="by_type">Group by file type</string>
+    <string name="by_hash">Move identical copies to Duplicates (SHA-256)</string>
+    <string name="by_name">Rename in date order</string>
+    <string name="name_pattern">Filename prefix</string>
+    <string name="apply_files">Apply listed changes</string>
+    <string name="undo_files">Undo last batch</string>
+    <string name="undo_check">Restore the listed files to their original names and locations? New folders will remain.</string>
+    <string name="do_check">Apply exactly these changes? This replaces the previous undo history. Existing names will be skipped.</string>
+    <string name="files_count">Proposed changes %1$d · Unchanged or unsupported %2$d</string>
+    <string name="files_done">Completed %1$d · Skipped or failed %2$d</string>
+    <string name="files_error">Could not read or change this folder. Check permissions and provider support.</string>
+    <string name="files_stop">Stop after current file</string>
+    <string name="files_limit">Select a folder containing up to 2,000 files.</string>
+    <string name="files_scan">Checking files…</string>
+    <string name="files_cancelled">Stopped. Completed changes can be undone.</string>
+</resources>

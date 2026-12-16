@@ -1,0 +1,1 @@
+<resources><dimen name="agent_widget_radius">@android:dimen/system_app_widget_background_radius</dimen></resources>

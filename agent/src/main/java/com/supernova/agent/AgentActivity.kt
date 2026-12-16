@@ -51,6 +51,15 @@ class AgentActivity : AppCompatActivity() {
             setDisplayHomeAsUpEnabled(true)
         }
         ui.toolbar.setNavigationOnClickListener { finish() }
+        ui.tasks.setOnClickListener { startActivity(Intent(this, TaskActivity::class.java)) }
+        ui.skills.setOnClickListener { startActivity(Intent(this, SkillsActivity::class.java)) }
+        ui.account.setOnClickListener { startActivity(Intent(this, ChatGptActivity::class.java)) }
+        ui.files.setOnClickListener { startActivity(Intent(this, FilesActivity::class.java)) }
+        ui.fileAccess.setOnClickListener {
+            runCatching { startActivity(storageSettings()) }.onFailure { message(R.string.manual_storage) }
+        }
+        ui.runApp.setOnClickListener { startActivity(Intent(this, AutomationActivity::class.java)) }
+        ui.runSettings.setOnClickListener { startActivity(Intent(this, RunSettingsActivity::class.java)) }
         ui.manual.setOnClickListener { ui.ports.isVisible = !ui.ports.isVisible }
         ui.notifyPair.setOnClickListener {
             if (Build.VERSION.SDK_INT >= 33 && !getSystemService(NotificationManager::class.java).areNotificationsEnabled()) {
@@ -96,8 +105,16 @@ class AgentActivity : AppCompatActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        render()
+    }
+
     private fun render() {
         val running = SessionProvider.session.value != null
+        ui.fileAccess.setText(if (android.os.Environment.isExternalStorageManager())
+            R.string.storage_enabled else R.string.storage_access)
+        ui.fileScope.text = storageDescription()
         ui.status.setText(if (running) R.string.state_on else R.string.state_off)
         ui.toggle.setText(if (running) R.string.stop else R.string.start)
         ui.test.isEnabled = running && !busy

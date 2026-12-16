@@ -44,7 +44,8 @@ enum class PopupExtraRow {
     SAVE_APK,
 
     // The drawer menu's tick list of drawer tabs and folders (#533).
-    DRAWER_GROUPS;
+    DRAWER_GROUPS,
+    AGENT;
 
     companion object {
         fun fromName(name: String): PopupExtraRow? =
@@ -62,7 +63,7 @@ object PopupRows {
 
     private val sharedChoices = listOf(
         PopupExtraRow.PLAY_STORE, PopupExtraRow.CLOSE_APP,
-        PopupExtraRow.RELAUNCH, PopupExtraRow.SAVE_APK
+        PopupExtraRow.RELAUNCH, PopupExtraRow.SAVE_APK, PopupExtraRow.AGENT
     )
     val homeChoices = listOf(PopupExtraRow.ICON_SIZE) + sharedChoices
     val drawerChoices = listOf(PopupExtraRow.HIDE, PopupExtraRow.UNINSTALL) +

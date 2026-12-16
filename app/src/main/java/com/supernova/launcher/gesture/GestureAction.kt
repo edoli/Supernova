@@ -70,7 +70,8 @@ enum class GestureAction {
     // Re-runs a saved query in the search overlay. The payload is the query
     // itself, so this only ever comes from a pinned recent search - never from
     // the gesture pickers, which have no query to offer.
-    SEARCH_QUERY;
+    SEARCH_QUERY,
+    OPEN_AGENT;
 
     // Actions that mean nothing without a target.
     val needsPayload: Boolean

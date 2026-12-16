@@ -95,7 +95,8 @@ enum class SearchChip {
     YOUTUBE,
     WIKIPEDIA,
     SPOTIFY,
-    GOOGLE;
+    GOOGLE,
+    AGENT;
 
     // The app whose launcher icon stands for this provider in the no-results
     // row. Null or not installed falls back to a lettered circle.
@@ -106,6 +107,7 @@ enum class SearchChip {
             YOUTUBE -> "com.google.android.youtube"
             WIKIPEDIA -> "org.wikipedia"
             SPOTIFY -> "com.spotify.music"
+            AGENT -> "com.supernova.agent"
             GOOGLE -> "com.google.android.googlequicksearchbox"
         }
 
@@ -115,6 +117,7 @@ enum class SearchChip {
         YOUTUBE -> "https://www.youtube.com/results?search_query=${encodeQuery(query)}"
         WIKIPEDIA -> "https://en.wikipedia.org/wiki/Special:Search?search=${encodeQuery(query)}"
         SPOTIFY -> "https://open.spotify.com/search/${encodeQuery(query)}"
+        AGENT -> error("Use the signature-checked Agent activity")
         GOOGLE -> "https://www.google.com/search?q=${encodeQuery(query)}"
     }
 

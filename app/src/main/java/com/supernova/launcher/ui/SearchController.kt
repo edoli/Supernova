@@ -513,6 +513,12 @@ class SearchController(
     private fun onSearchAction(surface: Surface) {
         val query = surface.input.text?.toString().orEmpty().trim()
         if (query.isEmpty()) return
+        val prefix = "/ai "
+        if (query.startsWith(prefix, ignoreCase = true)) {
+            val draft = query.drop(prefix.length)
+            if (com.supernova.launcher.ui.settings.AgentSettings.ask(binding.root.context, draft)) surface.dismiss()
+            return
+        }
         when (val first = SearchResult.firstOpenable(surface.lastResults)) {
             is SearchResult.App -> {
                 onLaunchApp(null, first.app)
@@ -567,7 +573,10 @@ class SearchController(
             surface.dismiss()
         },
         onChip = { chip, query ->
-            if (onOpenUri(chip.url(query), chip.fallbackUrl(query))) surface.dismiss()
+            val opened = if (chip == SearchChip.AGENT)
+                com.supernova.launcher.ui.settings.AgentSettings.ask(binding.root.context, query)
+            else onOpenUri(chip.url(query), chip.fallbackUrl(query))
+            if (opened) surface.dismiss()
         },
         onWeb = { web ->
             if (onOpenUri(web.provider.searchUrl(web.query), null)) surface.dismiss()

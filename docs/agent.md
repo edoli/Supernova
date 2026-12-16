@@ -2,7 +2,72 @@
 
 The launcher opens **Settings → Labs → Supernova Agent** after verifying the companion's signing certificate. Install both APKs from the same build type and signing key. The companion has no drawer icon. Its settings screen accepts no actions from intents. Android 11 or later and the primary Android user are required for the companion.
 
-## First connection
+## Chat tools
+
+Start a draft with `/ai ` in launcher search. Review the goal and choose the
+approval mode before sending. Ordinary chat can request device information,
+media counts or metadata, shared files, calendar
+events, current notifications, launchable apps, screen control, Porter and
+web research. Device data tools work without Porter. Only virtual displays
+and Porter commands require wireless pairing. See the [user guide](../agent/README.md)
+and [privacy details](../PRIVACY.md#optional-supernova-agent).
+
+`AgentLoop` validates one structured call at a time and passes bounded results
+to the next model turn. `ChatAgent` checks the session and routes calls to
+Android APIs. The model cannot supply shell commands, raw intents or provider
+URIs. Opening an app, screen control and web research finish the tool loop.
+The foreground task owns the screen session. Reopening history and executing
+a scheduled request do not replay actions.
+
+### Skills in immediate chat
+
+In **Manage skills** you can edit, enable, reset, import and export text-only
+`SKILL.md` workflows. Built-ins live in `agent/src/main/assets/skills`.
+User overrides and enablement are local to the companion. The request
+review offers Automatic, No skill and explicit selection. A leading
+`$skill-name` preselects the matching enabled entry.
+
+Automatic selection exposes only names and descriptions during the first
+planning turn. The optional `use_skill` result resolves one enabled name
+against the reviewed snapshot before a phone action can occur. Results
+from tools cannot load or change skills. Each subsequent model turn,
+including a delegated web search or screen task, uses the same selection.
+The existing Android approval gates still govern all device operations.
+
+For native Codex accounts, the engine follows the [Codex App Server skill
+protocol](https://learn.chatgpt.com/docs/app-server#skills). It stages only the chosen Markdown in
+an ephemeral Codex home. It verifies the name, enabled state, path and
+contents using `skills/list`, then sends a typed `skill` item with the
+text marker on `turn/start`. The legacy Responses route supplies the chosen
+workflow as input text. Explicit `/web`, scheduled tasks, and standalone
+screen tasks do not apply chat skills. The ARM64 offline Codex test checks
+discovery and cleanup without sending a user request.
+
+### Storage
+
+Chat file tools prefer a live Porter session. Otherwise they use Android
+all-files access (`MANAGE_EXTERNAL_STORAGE`) or offer the folder picker.
+The Agent settings screen displays which path is active and links to
+Android special access settings. A file request alone never starts Porter.
+Both broad paths run the same `SharedDisk` implementation. The server
+checks the manager UID and validates relative paths on its side of Binder.
+It accepts bounded searches, text reads and previewed file operations.
+Before applying an edit, the selected backend rebuilds the plan and
+checks its fingerprint. A disconnected write is never replayed on another
+backend. A chosen document tree remains scoped to that tree for the request.
+
+Use `-e tools all-files` on an isolated emulator with all-files access
+enabled for the debug Agent. Run `-e tools porter-files` with that access
+both enabled and disabled to check routing. These tests use random temporary
+subdirectories in Documents and stop the test server on completion.
+
+For integration tests use a disposable emulator with the debug APK and
+androidTest APK installed. Run `adb shell am instrument -w -e tools media com.supernova.agent.debug.test/com.supernova.agent.PorterSessionTest`.
+Other probe values are `calendar`, `notifications` and `folder-SupernovaTest123`.
+Use test permissions, an isolated test folder of that name in Documents
+and test notifications only. The probes create and remove test data.
+
+## First connection for virtual displays
 
 1. On a trusted Wi-Fi network, enable Wireless debugging in Developer options.
 2. Choose **Pair via notification** in Agent. Allow the notification and choose **Pair device with pairing code** in Android settings.
@@ -14,7 +79,9 @@ The launcher opens **Settings → Labs → Supernova Agent** after verifying the
 
 ## Preview behavior
 
-The Agent supplies a Surface to Porter. The server verifies a launchable, exported component for the primary user and opens it on one private 720 × 1280 display at 320 dpi. Only the display's own content is rendered. No phone screen mirroring, input forwarding, file export or model upload is involved. The preview is read-only. A frame is copied from the TextureView only on request.
+The Agent supplies a Surface to Porter. The server verifies a launchable, exported component for the primary user and opens it on one private 720 × 1280 display at 320 dpi. The preview accepts manual input and can run a user-approved task. Porter restricts input to its private display. Phone tasks use the optional Agent accessibility service and require a stop notification.
+
+**App control** opens a task for one selected app. **Run settings** sets defaults for new tasks. Manual mode asks before every action. Selective mode runs routine navigation and requests approval for sensitive or unclear actions. Full autonomy uses task-specific grants and stops on recognized sensitive actions outside those grants. Classification can make mistakes. Each step sends a fresh observation to OpenAI. See [privacy details](../PRIVACY.md#optional-supernova-agent).
 
 Android may reuse an existing app task. Close important work before previewing an app. Apps that require a particular display or block capture may show a blank or incomplete preview. The display belongs to the visible preview session and closes when the activity stops, including on rotation or switching apps.
 
@@ -35,6 +102,6 @@ For a release device test, sign the matching Agent and test APKs with the same k
 adb shell am instrument -w com.supernova.agent.test/com.supernova.agent.PorterSessionTest
 ```
 
-The test checks the first native pairing message using a temporary loopback peer. It starts the packaged starter through the already authorized test shell, checks the server identity and verifies three display create/release cycles. It checks rejection of a non-launcher component, starts a separate test APK activity, verifies the red and blue regions in its rendered frame, releases the preview and waits for Binder death after stopping the server. This does not authorize a new wireless debugging key. Check real pairing, wireless startup, loss of connectivity and post-reboot recovery separately.
+The test checks the first native pairing message using a temporary loopback peer. It starts the packaged starter through the already authorized test shell, checks the server identity and verifies three display create/release cycles. It checks rejection of a non-launcher component, starts a separate test APK activity and checks the foreground package. A scripted two-step task requires one simulated review and verifies the pixels after each input. The test releases the preview and waits for Binder death after stopping the server. This does not authorize a new wireless debugging key. Check real pairing, wireless startup, loss of connectivity and post-reboot recovery separately.
 
 See the [Porter import notes](../third-party/porter/README.md) for provenance and the scope of the fork.

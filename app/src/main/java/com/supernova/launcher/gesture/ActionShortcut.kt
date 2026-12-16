@@ -45,6 +45,7 @@ object ActionShortcut {
         GestureAction.DESKTOP_PREVIEWS,
         GestureAction.OPEN_FEED,
         GestureAction.ASSISTANT,
+        GestureAction.OPEN_AGENT,
         GestureAction.VOICE_SEARCH,
         GestureAction.PRIVATE_SPACE
     )

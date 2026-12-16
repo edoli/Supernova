@@ -1,0 +1,14 @@
+<resources>
+    <string name="storage_access">Allow all files access</string>
+    <string name="storage_enabled">All files access enabled · Manage</string>
+    <string name="manual_storage">Open Settings → Special access → All files access and select Supernova Agent.</string>
+    <string name="storage_porter">Porter · shared storage</string>
+    <string name="storage_all">Android · all files</string>
+    <string name="storage_pick">Selected folder</string>
+    <string name="storage_porter_info">File tools can read and change shared storage through the running Porter server, even without Android all files access.</string>
+    <string name="storage_all_info">File tools can read and change files across shared storage. A running Porter server takes priority.</string>
+    <string name="storage_pick_info">For files, enable all files access or choose a folder. A running Porter server can access shared storage.</string>
+    <string name="storage_choose">Choose file access</string>
+    <string name="storage_allow">Allow access to shared storage in Android Settings</string>
+    <string name="storage_disconnected">Storage access changed. Check any changes before retrying.</string>
+</resources>

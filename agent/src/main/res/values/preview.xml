@@ -1,7 +1,7 @@
 <resources>
     <string name="preview_title">Virtual display</string>
     <string name="preview_start">Open an app on a virtual display</string>
-    <string name="preview_hint">Choose an app for a read-only preview. Leaving this screen closes the display. An existing app window may move. Some apps block previews.</string>
+    <string name="preview_hint">Tap or drag to control an app. Leaving closes the display unless you choose to keep it. An existing window may move. Some apps block previews or input.</string>
     <string name="search_apps">Search apps or packages</string>
     <string name="no_apps">No matching apps</string>
     <string name="live_preview">Live · 720 × 1280</string>

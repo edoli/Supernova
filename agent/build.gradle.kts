@@ -1,8 +1,14 @@
+import java.net.URI
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.security.MessageDigest
 import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
 }
+
+val codexVersion = "0.177.4"
 
 val signingProperties = Properties().apply {
     listOf("local/keystore.properties", "keystore.properties")
@@ -21,6 +27,7 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "0.1"
+        buildConfigField("String", "CODEX_VERSION", "\"$codexVersion\"")
         testInstrumentationRunner = "com.supernova.agent.PorterSessionTest"
         externalNativeBuild.cmake.arguments += listOf("-DANDROID_STL=c++_static", "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON")
     }
@@ -64,13 +71,75 @@ android {
     }
     packaging {
         jniLibs.useLegacyPackaging = true
+        jniLibs.keepDebugSymbols += "**/libcodex.so"
         resources.excludes += setOf("META-INF/versions/9/OSGI-INF/MANIFEST.MF", "META-INF/DEPENDENCIES")
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+    sourceSets["main"].jniLibs.directories.add(layout.buildDirectory.dir("generated/codex/jniLibs").get().asFile.path)
 }
+
+// Package OpenAI's self-contained musl executable without npm or a terminal on the phone.
+val codexArchive = "codex-$codexVersion-linux-arm64.tgz"
+val archiveHash = "bdc7e9f5645badfaac5af26f147e7c885bab95e98662c4d4d49fccffb0f90b1c"
+val binaryHash = "8258eb0e4ebc1e36afd199f9f043b3b7c81fd3bbd164f497838d5a3c0566c8a5"
+val archive = rootDir.resolve(".gradle/supernova/$codexArchive")
+val offline = gradle.startParameter.isOffline
+val targetRoot = layout.buildDirectory.dir("generated/codex/jniLibs")
+
+fun File.sha256(): String {
+    val digest = MessageDigest.getInstance("SHA-256")
+    inputStream().buffered().use { input ->
+        val buffer = ByteArray(128 * 1024)
+        while (true) {
+            val n = input.read(buffer)
+            if (n < 0) break
+            digest.update(buffer, 0, n)
+        }
+    }
+    return digest.digest().joinToString("") { "%02x".format(it) }
+}
+
+val fetchCodex = tasks.register("fetchCodex") {
+    inputs.property("sha256", archiveHash)
+    outputs.file(archive)
+    doLast {
+        if (archive.isFile && archive.sha256() == archiveHash) return@doLast
+        check(!offline) { "Verified $codexArchive needed for offline build" }
+        archive.parentFile.mkdirs()
+        val tmp = File.createTempFile("codex-", ".tmp", archive.parentFile)
+        try {
+            val download = URI("https://registry.npmjs.org/@openai/codex/-/$codexArchive").toURL().openConnection()
+            download.connectTimeout = 30000
+            download.readTimeout = 120000
+            download.getInputStream().use { input -> tmp.outputStream().use { input.copyTo(it) } }
+            check(tmp.sha256() == archiveHash) { "Unexpected Codex package checksum" }
+            Files.move(tmp.toPath(), archive.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        } finally {
+            tmp.delete()
+        }
+    }
+}
+
+val packageCodex = tasks.register<Sync>("packageCodex") {
+    dependsOn(fetchCodex)
+    inputs.property("binarySha256", binaryHash)
+    from(tarTree(resources.gzip(archive))) {
+        include("package/vendor/aarch64-unknown-linux-musl/bin/codex")
+        includeEmptyDirs = false
+        eachFile { path = "arm64-v8a/libcodex.so" }
+    }
+    into(targetRoot)
+    doLast {
+        check(targetRoot.get().file("arm64-v8a/libcodex.so").asFile.sha256() == binaryHash) {
+            "Unexpected Codex executable checksum"
+        }
+    }
+}
+
+tasks.named("preBuild") { dependsOn(packageCodex) }
 
 dependencies {
     implementation(libs.androidx.core.ktx)
@@ -78,6 +147,8 @@ dependencies {
     implementation(libs.material)
     implementation(libs.androidx.lifecycle.runtime)
     implementation(libs.coroutines.android)
+    implementation("androidx.browser:browser:1.9.0")
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("androidx.lifecycle:lifecycle-livedata-core:2.11.0")
     implementation("androidx.work:work-runtime-ktx:2.11.0")
     implementation("org.bouncycastle:bcpkix-jdk18on:1.80")
@@ -86,4 +157,5 @@ dependencies {
     implementation("dev.rikka.hidden:compat:4.4.0")
     compileOnly("dev.rikka.hidden:stub:4.4.0")
     testImplementation(libs.junit)
+    testImplementation("org.json:json:20250517")
 }

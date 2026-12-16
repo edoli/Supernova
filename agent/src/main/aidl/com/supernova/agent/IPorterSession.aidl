@@ -2,6 +2,7 @@ package com.supernova.agent;
 
 import android.content.ComponentName;
 import android.view.Surface;
+import com.supernova.agent.IFileCheck;
 
 // Deliberately narrow. The caller cannot forward Binder transactions or submit commands.
 interface IPorterSession {
@@ -13,4 +14,13 @@ interface IPorterSession {
     const int PREVIEW_DPI = 320;
     int openPreview(in ComponentName activity, in Surface output);
     void closePreview(int displayId);
+    boolean previewTouch(int displayId, int action, float x, float y);
+    boolean previewKey(int displayId, int keyCode);
+    boolean previewText(int displayId, String text);
+    boolean replaceSurface(int displayId, in Surface output);
+    boolean isPreviewTarget(int displayId);
+    String findSharedFiles(String directory, String query, String order, int limit, IFileCheck check);
+    String readSharedText(String path);
+    String previewSharedEdit(String kind, String item, String destination, String text, IFileCheck check);
+    String applySharedEdit(String kind, String item, String destination, String text, String fingerprint, IFileCheck check);
 }
