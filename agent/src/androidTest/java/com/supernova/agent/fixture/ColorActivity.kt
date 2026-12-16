@@ -1,6 +1,7 @@
 package com.supernova.agent.fixture
 
 import android.app.Activity
+import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import android.view.Display
@@ -9,6 +10,19 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.widget.LinearLayout
+
+// A launcher splash followed by a singleTask destination reproduces the display switch.
+class RoutingIntro : Activity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.decorView.postDelayed({
+            if (!isFinishing && !isDestroyed) {
+                startActivity(Intent(this, ColorActivity::class.java))
+                finish()
+            }
+        }, 320)
+    }
+}
 
 // A separate test-only launcher entry with deterministic pixels and no personal content.
 class ColorActivity : Activity() {

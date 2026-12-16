@@ -30,6 +30,7 @@ import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.lifecycleScope
 import com.supernova.agent.databinding.ActivityPreviewBinding
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -314,6 +315,29 @@ class PreviewActivity : AppCompatActivity(), TextureView.SurfaceTextureListener 
         }
     }
 
+    private suspend fun confirmExistingWindow(unknown: Boolean): Boolean {
+        val answer = CompletableDeferred<Boolean>()
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle(if (unknown) R.string.preview_unknown_title else R.string.preview_existing_title)
+            .setMessage(getString(R.string.preview_move_warning, ui.toolbar.title))
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.preview_open_anyway) { _, _ -> answer.complete(true) }
+            .setOnDismissListener { answer.complete(false) }
+            .show()
+        return try {
+            answer.await() && !isFinishing && unlocked() && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+        } finally {
+            dialog.dismiss()
+        }
+    }
+
+    private fun blocked(reason: Int) {
+        if (!returnToChat(getString(reason))) {
+            Toast.makeText(this, reason, Toast.LENGTH_LONG).show()
+            finish()
+        }
+    }
+
     override fun onSurfaceTextureAvailable(texture: SurfaceTexture, width: Int, height: Int) {
         val target = selected ?: return
         val server = SessionProvider.connectedSession() ?: return finish()
@@ -324,7 +348,22 @@ class PreviewActivity : AppCompatActivity(), TextureView.SurfaceTextureListener 
             try {
                 // Assign inside IO so cancellation during the Binder call still closes the display.
                 if (held == null) {
-                    withContext(commands) { activeId = server.openPreview(target, output) }
+                    withContext(commands) { activeId = server.openPreview(target, output, false) }
+                    if (activeId == IPorterSession.PREVIEW_IN_USE || activeId == IPorterSession.PREVIEW_UNVERIFIED) {
+                        val unknown = activeId == IPorterSession.PREVIEW_UNVERIFIED
+                        // incoming can be cleared on pause. An automation request must never
+                        // turn into a manual override, even when its owner has stopped.
+                        if (intent.hasExtra("run")) {
+                            blocked(if (unknown) R.string.preview_unknown_stop else R.string.preview_existing_stop)
+                            return@launch
+                        }
+                        if (!confirmExistingWindow(unknown)) {
+                            finish()
+                            return@launch
+                        }
+                        withContext(commands) { activeId = server.openPreview(target, output, true) }
+                    }
+                    check(activeId > 0)
                 } else {
                     activeId = held.id
                     try {
@@ -351,14 +390,32 @@ class PreviewActivity : AppCompatActivity(), TextureView.SurfaceTextureListener 
                     } == true
                     val start = incoming
                     incoming = null
-                    if (start != null && ready && canControl()) coach.run(start)
-                    else if (chatRun) returnToChat(getString(R.string.preview_unavailable))
+                    if (start != null && ready && canControl()) {
+                        if (!withContext(commands) { server.isPreviewTarget(activeId) }) {
+                            blocked(R.string.preview_target_lost)
+                            return@launch
+                        }
+                        coach.run(start)
+                    } else if (chatRun) returnToChat(getString(R.string.preview_unavailable))
                     else {
                         ui.tools.isVisible = true
                         ui.footer.isVisible = true
                         ui.stopRun.isVisible = false
                     }
-                } else delay(8000)
+                } else {
+                    // A splash may launch the main activity elsewhere. Allow a slow transition
+                    // before reporting failure. Do not poll during normal use.
+                    val frameDeadline = SystemClock.elapsedRealtime() + 8000
+                    delay(1200)
+                    if (!withContext(commands) { server.isPreviewTarget(activeId) }) {
+                        delay(1800)
+                        if (!transferring && !withContext(commands) { server.isPreviewTarget(activeId) }) {
+                            blocked(R.string.preview_target_lost)
+                            return@launch
+                        }
+                    }
+                    if (!receivedFrame) delay(frameDeadline - SystemClock.elapsedRealtime())
+                }
                 if (!receivedFrame) ui.status.setText(R.string.frame_missing)
                 awaitCancellation()
             } catch (e: CancellationException) {

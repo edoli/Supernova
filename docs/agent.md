@@ -83,7 +83,11 @@ The Agent supplies a Surface to Porter. The server verifies a launchable, export
 
 **App control** opens a task for one selected app. **Run settings** sets defaults for new tasks. Manual mode asks before every action. Selective mode runs routine navigation and requests approval for sensitive or unclear actions. Full autonomy uses task-specific grants and stops on recognized sensitive actions outside those grants. Classification can make mistakes. Each step sends a fresh observation to OpenAI. See [privacy details](../PRIVACY.md#optional-supernova-agent).
 
-Android may reuse an existing app task. Close important work before previewing an app. Apps that require a particular display or block capture may show a blank or incomplete preview. The display belongs to the visible preview session and closes when the activity stops, including on rotation or switching apps.
+On supported phones, Porter creates a private trusted display with independent focus so the phone keeps keyboard focus during preview input. It uses the original private display settings if the shell lacks permission or the combined focus flags are unavailable. See the [S23 Ultra routing experiment](agent-display-experiment.ko.md) for the device-specific results.
+
+Android may move an existing window to the preview and close it when the display ends. Save important work first. Porter checks for existing tasks across displays before launch. If it finds one or cannot verify the task list, a manual launch requires confirmation and an automated launch stops. The check is a snapshot and cannot guarantee a separate app instance. Porter checks the target before new gestures, keys and text. It never redirects preview input to the phone.
+
+Apps that require a particular display or block capture may show a blank or incomplete preview. Unless explicitly kept, the display closes when the preview activity stops, including on rotation or switching apps.
 
 Automatic recovery is off by default. When enabled, WorkManager schedules best-effort checks at intervals of at least 15 minutes. Battery restrictions, reboot and Wi-Fi availability can delay recovery. Agent does not enable debugging, open an ADB TCP port, or change system settings. The session ends when the Agent process dies. Pairing does not give the launcher network access.
 
@@ -103,5 +107,14 @@ adb shell am instrument -w com.supernova.agent.test/com.supernova.agent.PorterSe
 ```
 
 The test checks the first native pairing message using a temporary loopback peer. It starts the packaged starter through the already authorized test shell, checks the server identity and verifies three display create/release cycles. It checks rejection of a non-launcher component, starts a separate test APK activity and checks the foreground package. A scripted two-step task requires one simulated review and verifies the pixels after each input. The test releases the preview and waits for Binder death after stopping the server. This does not authorize a new wireless debugging key. Check real pairing, wireless startup, loss of connectivity and post-reboot recovery separately.
+
+On a phone with independent display focus, an additional routing test uses the debug APK and its matching test APK. It checks rejection of an existing task, an explicit retry and a splash screen that opens a `singleTask` activity. The pixel and input checks run on that second activity.
+
+```powershell
+adb shell am start -W --display 0 -n com.supernova.agent.debug.test/com.supernova.agent.fixture.PhoneProbe
+adb shell input keyevent KEYCODE_HOME
+adb shell am instrument -w -e routing true com.supernova.agent.debug.test/com.supernova.agent.PorterSessionTest
+adb shell am force-stop com.supernova.agent.debug.test
+```
 
 See the [Porter import notes](../third-party/porter/README.md) for provenance and the scope of the fork.

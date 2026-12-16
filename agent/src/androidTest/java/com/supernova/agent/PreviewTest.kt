@@ -10,24 +10,32 @@ import android.media.Image
 import android.media.ImageReader
 import android.os.SystemClock
 import com.supernova.agent.fixture.ColorActivity
+import com.supernova.agent.fixture.RoutingIntro
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 
 internal object PreviewTest {
-    fun verify(test: Context, server: IPorterSession) {
-        val activity = ComponentName(test, ColorActivity::class.java)
+    fun verify(test: Context, server: IPorterSession, routing: Boolean) {
+        val activity = ComponentName(test, if (routing) RoutingIntro::class.java else ColorActivity::class.java)
         ImageReader.newInstance(
             IPorterSession.PREVIEW_WIDTH, IPorterSession.PREVIEW_HEIGHT, PixelFormat.RGBA_8888, 3
         ).use { reader ->
             val output = reader.surface
             try {
-                server.openPreview(ComponentName(test.packageName, "InvalidActivity"), output)
+                server.openPreview(ComponentName(test.packageName, "InvalidActivity"), output, false)
                 error("Accepted a non-launcher component")
             } catch (_: IllegalArgumentException) {
                 // No display should have been created.
             }
 
-            val id = server.openPreview(activity, output)
+            // In routing mode PhoneProbe is already running on the phone. The protected
+            // attempt must not consume the Surface or create a display before consent.
+            if (routing) {
+                check(server.openPreview(activity, output, false) == IPorterSession.PREVIEW_IN_USE) {
+                    "Expected an existing test window. Start PhoneProbe first."
+                }
+            }
+            val id = server.openPreview(activity, output, routing)
             check(id > 0) { "Expected a secondary display" }
             try {
                 server.closePreview(id + 1) // A stale close must not end another preview.

@@ -13,4 +13,11 @@
     <string name="frame_missing">No display data received. This app may restrict previews.</string>
     <string name="capture_failed">Could not capture this frame.</string>
     <string name="preview_offline">The server disconnected.</string>
+    <string name="preview_existing_title">This app is already open</string>
+    <string name="preview_unknown_title">Could not check for open windows</string>
+    <string name="preview_move_warning">If %1$s already has an open window, Android may move it to the virtual display. Ending the preview can close that window and discard unsaved changes.</string>
+    <string name="preview_open_anyway">Open anyway</string>
+    <string name="preview_existing_stop">Task stopped to protect an existing window. Save your work and close the app window before trying again.</string>
+    <string name="preview_unknown_stop">Task stopped because open windows could not be checked. No app was launched.</string>
+    <string name="preview_target_lost">The selected app left the virtual display. Input stopped.</string>
 </resources>

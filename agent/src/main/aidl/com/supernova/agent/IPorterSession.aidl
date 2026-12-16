@@ -12,7 +12,10 @@ interface IPorterSession {
     const int PREVIEW_WIDTH = 720;
     const int PREVIEW_HEIGHT = 1280;
     const int PREVIEW_DPI = 320;
-    int openPreview(in ComponentName activity, in Surface output);
+    // Positive display ID on success. A negative result has not started the app.
+    const int PREVIEW_IN_USE = -1;
+    const int PREVIEW_UNVERIFIED = -2;
+    int openPreview(in ComponentName activity, in Surface output, boolean allowExistingTask);
     void closePreview(int displayId);
     boolean previewTouch(int displayId, int action, float x, float y);
     boolean previewKey(int displayId, int keyCode);

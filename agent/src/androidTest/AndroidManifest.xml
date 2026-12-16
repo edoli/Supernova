@@ -8,7 +8,16 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity android:name="com.supernova.agent.fixture.RoutingIntro"
+            android:taskAffinity="com.supernova.agent.fixture.routing"
+            android:label="Supernova Routing Probe" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
         <activity android:name="com.supernova.agent.fixture.ColorActivity"
+            android:taskAffinity="com.supernova.agent.fixture.routing" android:launchMode="singleTask"
             android:label="Supernova Display Probe"
             android:theme="@android:style/Theme.Material.Light.NoActionBar"
             android:exported="true" android:resizeableActivity="true">

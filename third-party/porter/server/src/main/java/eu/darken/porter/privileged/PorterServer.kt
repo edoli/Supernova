@@ -14,6 +14,7 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.Process
 import android.util.Log
+import android.view.MotionEvent
 import android.view.Surface
 import com.supernova.agent.BuildConfig
 import com.supernova.agent.IPorterSession
@@ -81,10 +82,10 @@ class PorterServer private constructor(
         exitProcess(0)
     }
 
-    override fun openPreview(activity: ComponentName, output: Surface): Int {
+    override fun openPreview(activity: ComponentName, output: Surface, allowExistingTask: Boolean): Int {
         try {
             enforceManager()
-            return asShell { preview.open(activity, output) }
+            return asShell { preview.open(activity, output, allowExistingTask) }
         } finally {
             // This process owns the parcelled Surface reference, not the client's texture.
             output.release()
@@ -103,7 +104,9 @@ class PorterServer private constructor(
 
     override fun previewTouch(displayId: Int, action: Int, x: Float, y: Float): Boolean {
         enforceManager()
-        return asShell { preview.input(displayId) { touch(action, x, y) } }
+        return asShell {
+            preview.input(displayId, checkTarget = action == MotionEvent.ACTION_DOWN) { touch(action, x, y) }
+        }
     }
 
     override fun previewKey(displayId: Int, keyCode: Int): Boolean {

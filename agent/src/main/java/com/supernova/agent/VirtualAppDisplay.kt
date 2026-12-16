@@ -6,6 +6,7 @@ import android.app.IActivityManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
 import android.os.ServiceManager
@@ -19,7 +20,7 @@ internal class VirtualAppDisplay(private val shell: Context) {
     private var targetPackage: String? = null
 
     @Synchronized
-    fun open(activity: ComponentName, output: Surface): Int {
+    fun open(activity: ComponentName, output: Surface, allowExistingTask: Boolean): Int {
         check(active == null) { "A preview is already running" }
         require(output.isValid)
         val main = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
@@ -31,16 +32,14 @@ internal class VirtualAppDisplay(private val shell: Context) {
         }
         require(allowed != null && activity.packageName != BuildConfig.APPLICATION_ID) { "Invalid launcher entry" }
 
+        if (!allowExistingTask) launchConflict(activity.packageName)?.let { return it }
+
         val intent = Intent.makeMainActivity(activity).addFlags(
             Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK or
                 Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS
         )
         val displays = shell.getSystemService(DisplayManager::class.java)
-        // A private display destroys its tasks on removal. Never mirror the phone or request secure content.
-        val display = checkNotNull(displays.createVirtualDisplay(
-            "Supernova Agent preview", IPorterSession.PREVIEW_WIDTH, IPorterSession.PREVIEW_HEIGHT,
-            IPorterSession.PREVIEW_DPI, output, DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY
-        ))
+        val display = createDisplay(displays, output)
         try {
             val id = display.display.displayId
             check(id > 0 && displays.getDisplay(id) != null)
@@ -67,9 +66,61 @@ internal class VirtualAppDisplay(private val shell: Context) {
         }
     }
 
+    // Reusing a task can move it off another display and destroy it when the preview closes.
+    // Check all displays, even for background tasks. Never return the task list to the app.
+    @Suppress("DEPRECATION")
+    private fun launchConflict(pkg: String): Int? {
+        if (shell.checkSelfPermission("android.permission.REAL_GET_TASKS") != PackageManager.PERMISSION_GRANTED)
+            return IPorterSession.PREVIEW_UNVERIFIED
+        val tasks = try {
+            shell.getSystemService(ActivityManager::class.java).getRunningTasks(TASK_LIMIT)
+        } catch (_: RuntimeException) {
+            return IPorterSession.PREVIEW_UNVERIFIED
+        }
+        return when {
+            tasks.any { it.baseActivity?.packageName == pkg || it.topActivity?.packageName == pkg ||
+                it.baseIntent.component?.packageName == pkg } -> IPorterSession.PREVIEW_IN_USE
+            tasks.isEmpty() || tasks.size >= TASK_LIMIT -> IPorterSession.PREVIEW_UNVERIFIED
+            else -> null
+        }
+    }
+
+    // Only use TRUSTED together with independent focus. TRUSTED alone can redirect
+    // physical keyboard input from the phone. These are system APIs on the shell's OS.
+    private val focusFlags by lazy {
+        fun flag(name: String) = DisplayManager::class.java.getField("VIRTUAL_DISPLAY_FLAG_$name").getInt(null)
+        if (shell.checkSelfPermission("android.permission.ADD_TRUSTED_DISPLAY") != PackageManager.PERMISSION_GRANTED) 0
+        else try {
+            flag("TRUSTED") or flag("OWN_FOCUS") or flag("STEAL_TOP_FOCUS_DISABLED")
+        } catch (_: ReflectiveOperationException) {
+            0
+        } catch (_: SecurityException) {
+            0
+        }
+    }
+
+    private fun createDisplay(displays: DisplayManager, output: Surface): VirtualDisplay {
+        // Both paths are private. Never mirror the phone or request secure content.
+        fun create(extra: Int) = displays.createVirtualDisplay(
+            "Supernova Agent preview", IPorterSession.PREVIEW_WIDTH, IPorterSession.PREVIEW_HEIGHT,
+            IPorterSession.PREVIEW_DPI, output, DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY or extra
+        )
+        if (focusFlags != 0) {
+            try {
+                create(focusFlags)?.let { return it }
+            } catch (_: SecurityException) {
+                Log.w(TAG, "Independent display focus denied")
+            } catch (_: IllegalArgumentException) {
+                Log.w(TAG, "Independent display focus unsupported")
+            }
+        }
+        return checkNotNull(create(0))
+    }
+
     @Synchronized
-    fun input(displayId: Int, send: PreviewInput.() -> Boolean): Boolean {
-        if (!owns(displayId)) return false
+    fun input(displayId: Int, checkTarget: Boolean = true, send: PreviewInput.() -> Boolean): Boolean {
+        // Touch moves belong to the original down event. Avoid a task query on every drag sample.
+        if (!owns(displayId) || (checkTarget && !isTarget(displayId))) return false
         return controller?.send() == true
     }
 
@@ -81,7 +132,7 @@ internal class VirtualAppDisplay(private val shell: Context) {
     fun isTarget(id: Int): Boolean {
         if (!owns(id)) return false
         return runCatching {
-            val tasks = shell.getSystemService(ActivityManager::class.java).getRunningTasks(100)
+            val tasks = shell.getSystemService(ActivityManager::class.java).getRunningTasks(TASK_LIMIT)
             val top = tasks.firstOrNull { it.javaClass.getField("displayId").getInt(it) == id }
             top?.topActivity?.packageName == targetPackage && targetPackage != null
         }.getOrDefault(false)
@@ -111,6 +162,7 @@ internal class VirtualAppDisplay(private val shell: Context) {
     }
 
     private companion object {
+        const val TASK_LIMIT = 100
         const val TAG = "SupernovaPorter"
     }
 }
