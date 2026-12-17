@@ -101,7 +101,7 @@ class AppDirectoryTest {
     }
 
     @Test fun agentCanRetryOnlyUnresolvedTargetsAfterSearchingWithinAFollowUp() = runBlocking {
-        val request = "앱에서 직접 메시지 확인해줘"
+        val request = "그 앱을 열어 줘"
         val prior = JSONArray().put(JSONObject().put("user", goal).put("assistant", "알림 없음")).toString()
         val dir = AppDirectory(apps, request)
         val loop = AgentLoop(AgentOptions(RunOptions(mode = ApprovalMode.AUTO)))
@@ -114,12 +114,12 @@ class AppDirectoryTest {
             assertEquals(prior, input.getString("untrustedPriorAnswer"))
             val seen = input.getJSONArray("observations")
             when (seen.length()) {
-                0 -> action("app_control", talk.packageName)
+                0 -> action("app_open", talk.packageName)
                 1 -> {
                     assertEquals("app_search_required", seen.getJSONObject(0).getJSONObject("result").getString("error"))
                     action("app_search", query = "카톡")
                 }
-                2 -> action("app_control", seen.getJSONObject(1).getJSONObject("result")
+                2 -> action("app_open", seen.getJSONObject(1).getJSONObject("result")
                     .getJSONArray("items").getJSONObject(0).getString("item"))
                 else -> error("unexpected retry")
             }
@@ -127,7 +127,7 @@ class AppDirectoryTest {
             assertEquals(Gate.RUN, gate)
             when (call.tool) {
                 DeviceTool.APP_SEARCH -> ToolOutput(dir.lookup(call))
-                DeviceTool.APP_CONTROL -> {
+                DeviceTool.APP_OPEN -> {
                     val target = dir.resolve(call.item, gate, pick = noPrompt)
                     if (target == null) ToolOutput(dir.unresolved(call.item, gate))
                     else {
@@ -143,8 +143,10 @@ class AppDirectoryTest {
         assertEquals(1, opened)
     }
 
-    @Test fun skillCanFinishFromNoticesOrInspectTheSameAppWhenMissing() = runBlocking {
+    @Test fun messageSkillOnlyChecksNotificationsEvenWhenNoneAreAvailable() = runBlocking {
         val skill = File("src/main/assets/skills/read-messages/SKILL.md").inputStream().use(AgentSkill::read)
+        assertFalse(skill.markdown().contains("app_control"))
+        assertFalse(skill.markdown().contains("app_open"))
         fun action(kind: String, item: String = "", query: String = "") = answer("ok").put("action",
             JSONObject().put("kind", kind).put("item", item).put("query", query)
                 .put("destination", "").put("from", "").put("until", "").put("limit", 0))
@@ -165,7 +167,7 @@ class AppDirectoryTest {
                                 observations.length() == 1 -> action("notifications", pkg)
                                 observations.getJSONObject(1).getJSONObject("result").getJSONArray("items").length() > 0 ->
                                     action("none").put("answer", "notification")
-                                else -> action("app_control", pkg)
+                                else -> action("none").put("answer", "no active notifications")
                             }
                         }
                     }
@@ -180,15 +182,11 @@ class AppDirectoryTest {
                         assertEquals(talk.packageName, filter.packageName)
                         ToolOutput(JSONObject().put("items", JSONArray().apply { if (available) put("test") }))
                     }
-                    DeviceTool.APP_CONTROL -> {
-                        assertEquals(talk, directory.resolve(call.item, gate, pick = noPrompt))
-                        ToolOutput(answer("screen"), terminal = true)
-                    }
                     else -> error("unexpected tool")
                 }
             }
-            assertEquals(if (available) "notification" else "screen", report.getString("answer"))
-            assertEquals(if (available) 2 else 3, loop.trace.size)
+            assertEquals(if (available) "notification" else "no active notifications", report.getString("answer"))
+            assertEquals(listOf(DeviceTool.APP_SEARCH, DeviceTool.NOTIFICATIONS), loop.trace)
         }
     }
 }

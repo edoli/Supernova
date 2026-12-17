@@ -180,7 +180,12 @@ internal class ScreenRunner(
         run.progress(count)
     }
 
-    suspend fun execute(loop: AutomationLoop): RunResult = run.execute {
+    suspend fun execute(loop: AutomationLoop): RunResult {
+        if (!SCREEN_AUTOMATION_ENABLED) throw ToolStopped(R.string.tool_not_granted)
+        return run.execute { runSteps(loop) }
+    }
+
+    private suspend fun runSteps(loop: AutomationLoop): RunResult {
         check(run.onPhone == (control == null) && (!task.image || control != null))
         if (run.onPhone) {
             val intent = Intent.makeMainActivity(task.app).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -192,7 +197,7 @@ internal class ScreenRunner(
                 true
             } ?: throw PlanFailure("scope")
         }
-        loop.run(this)
+        return loop.run(this)
     }
 }
 

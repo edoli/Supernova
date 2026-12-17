@@ -43,6 +43,23 @@ class AgentSkillTest {
         assertNull(SkillChoice.mention("\$compare-trips/other"))
     }
 
+    @Test fun pausedAutomationSkillCannotBePinnedOfferedOrSelected() {
+        val disabled = AgentSkill("app-automation", "edited", "control the screen")
+        val forced = assertThrows(ToolStopped::class.java) { SkillSession(SkillChoice(pinned = disabled)) }
+        assertEquals(R.string.skill_missing, forced.messageId)
+        val session = SkillSession(SkillChoice(listOf(disabled, skill)))
+        val rejected = assertThrows(ToolStopped::class.java) {
+            runBlocking {
+                session.plan(JSONObject(), { error("Disabled skill activated") }) { input, offer ->
+                    assertTrue(offer)
+                    assertFalse(input.toString().contains(disabled.name))
+                    result("use_skill", disabled.name)
+                }
+            }
+        }
+        assertEquals(R.string.skill_missing, rejected.messageId)
+    }
+
     @Test fun onlyMetadataIsOfferedAndOnlyOnce() = runBlocking {
         val choice = SkillSession(SkillChoice(listOf(skill)))
         val activations = mutableListOf<AgentSkill>()

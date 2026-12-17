@@ -120,9 +120,11 @@ internal class RunSettingsActivity : ToolActivity(R.string.run_settings) {
         val defaults = settings.read()
         label(R.string.run_mode)
         val mode = content.modePicker(defaults.mode, detailed = true)
-        label(R.string.run_environment)
-        val screen = content.choices(TargetScreen.entries.map { getString(it.title) }, defaults.screen.ordinal)
-        label(R.string.run_environment_help)
+        val screen = if (SCREEN_AUTOMATION_ENABLED) {
+            label(R.string.run_environment)
+            content.choices(TargetScreen.entries.map { getString(it.title) }, defaults.screen.ordinal)
+                .also { label(R.string.run_environment_help) }
+        } else null
         fun number(hint: Int, value: Int): EditText {
             label(hint)
             return EditText(this).apply {
@@ -140,8 +142,9 @@ internal class RunSettingsActivity : ToolActivity(R.string.run_settings) {
             content.addView(this, -1, -2)
         }
         val notify = toggle(R.string.run_notifications, defaults.notify)
-        val history = toggle(R.string.run_history, defaults.history)
-        label(R.string.run_history_note)
+        val history = if (SCREEN_AUTOMATION_ENABLED) {
+            toggle(R.string.run_history, defaults.history).also { label(R.string.run_history_note) }
+        } else null
         button(R.string.run_save, primary = true) {
             val duration = minutes.text.toString().toIntOrNull() ?: 0
             val limit = count.text.toString().toIntOrNull() ?: 0
@@ -149,8 +152,8 @@ internal class RunSettingsActivity : ToolActivity(R.string.run_settings) {
                 Toast.makeText(this, R.string.run_invalid, Toast.LENGTH_LONG).show()
                 return@button
             }
-            settings.save(RunOptions(mode.mode(), TargetScreen.entries[screen.selectedItemPosition],
-                duration, limit, notify.isChecked, history.isChecked))
+            settings.save(RunOptions(mode.mode(), TargetScreen.entries[screen?.selectedItemPosition ?: defaults.screen.ordinal],
+                duration, limit, notify.isChecked, history?.isChecked ?: defaults.history))
             finish()
         }
         val records = settings.records()

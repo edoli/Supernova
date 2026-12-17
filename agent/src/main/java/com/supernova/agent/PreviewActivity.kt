@@ -201,7 +201,10 @@ class PreviewActivity : AppCompatActivity(), TextureView.SurfaceTextureListener 
             }
         }
         ui.keep.setOnClickListener { detach() }
-        ui.assist.setOnClickListener { selected?.let { coach.start(it, ui.toolbar.title.toString()) } }
+        ui.assist.isVisible = SCREEN_AUTOMATION_ENABLED
+        if (SCREEN_AUTOMATION_ENABLED) {
+            ui.assist.setOnClickListener { selected?.let { coach.start(it, ui.toolbar.title.toString()) } }
+        }
         ui.stopRun.setOnClickListener { coach.stop() }
     }
 

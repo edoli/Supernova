@@ -15,11 +15,11 @@ The save icon below a reply opens the document export menu.
 Start a draft with `/ai ` in launcher search. In Full autonomy, Send immediately
 starts the request. Long-press Send to review, change options or schedule.
 Other modes show a review first. Full autonomy allows reads, sharing their
-results with OpenAI, web research and ordinary app navigation without prompts.
+results with OpenAI, web research and requested app launches without prompts.
 Each file or calendar change and explicit Porter start or stop requires approval.
 Ordinary chat can request device information,
 media counts or metadata, shared files, calendar
-events, current notifications, launchable apps, screen control, Porter and
+events, current notifications, launchable apps, Porter and
 web research. Device data tools work without Porter. Only virtual displays
 and Porter commands require wireless pairing. See the [user guide](../agent/README.md)
 and [privacy details](../PRIVACY.md#optional-supernova-agent).
@@ -27,8 +27,8 @@ and [privacy details](../PRIVACY.md#optional-supernova-agent).
 `AgentLoop` validates one structured call at a time and passes bounded results
 to the next model turn. `ChatAgent` checks the session and routes calls to
 Android APIs. The model cannot supply shell commands, raw intents or provider
-URIs. Opening an app, screen control and web research finish the tool loop.
-The foreground task owns the screen session. Reopening history and executing
+URIs. Opening an app and web research finish the tool loop.
+Reopening history and executing
 a scheduled request do not replay actions.
 
 App tools share the launcher's Korean and English names. `app_search` accepts
@@ -37,13 +37,21 @@ autonomy, the planner can use a uniquely named target or choose an entry
 returned by a search in this request. A follow-up can refer to the previous
 app without naming it again. Unresolved targets return `app_search_required`
 or `app_not_found` to the planner. Only manual and selective modes show the
-app picker for ambiguous names. The display loop stays bound to one package.
+app picker for ambiguous names.
 
 The `read-messages` skill guides the planner to pass the selected entry as the
 `notifications` tool's `item`. The Agent filters by source package before
 reading notification text. An optional `query` narrows results by sender or
-content. Active notifications cannot establish an unread count. The planner
-can use `app_control` to inspect the same app when needed and within scope.
+content. Active notifications cannot establish an unread count. Missing
+notifications end the lookup without opening the app.
+
+### Screen automation is paused
+
+`SCREEN_AUTOMATION_ENABLED` is false. The companion hides `app-automation`
+and screen controls, omits `app_control` from the model contract and rejects
+it locally in every mode. Existing skill overrides and settings stay on
+the device. Manual Porter previews remain available. See the
+[design and restart checklist](agent-screen-automation.ko.md).
 
 ### Skills in immediate chat
 
@@ -57,7 +65,7 @@ Automatic selection exposes only names and descriptions during the first
 planning turn. The optional `use_skill` result resolves one enabled name
 against the reviewed snapshot before a phone action can occur. Results
 from tools cannot load or change skills. Each subsequent model turn,
-including a delegated web search or screen task, uses the same selection.
+including a delegated web search, uses the same selection.
 The existing Android approval gates still govern all device operations.
 
 For native Codex accounts, the engine follows the [Codex App Server skill
@@ -65,8 +73,8 @@ protocol](https://learn.chatgpt.com/docs/app-server#skills). It stages only the 
 an ephemeral Codex home. It verifies the name, enabled state, path and
 contents using `skills/list`, then sends a typed `skill` item with the
 text marker on `turn/start`. The legacy Responses route supplies the chosen
-workflow as input text. Explicit `/web`, scheduled tasks, and standalone
-screen tasks do not apply chat skills. The ARM64 offline Codex test checks
+workflow as input text. Explicit `/web` and scheduled tasks do not apply
+chat skills. The ARM64 offline Codex test checks
 discovery and cleanup without sending a user request.
 
 ### Storage
@@ -105,13 +113,11 @@ and test notifications only. The probes create and remove test data.
 
 ## Preview behavior
 
-The Agent supplies a Surface to Porter. The server verifies a launchable, exported component for the primary user and opens it on one private 720 × 1280 display at 320 dpi. The preview accepts manual input and can run a user-approved task. Porter restricts input to its private display. Phone tasks use the optional Agent accessibility service and require a stop notification.
-
-Request app control in chat. **Settings → Run settings** sets defaults for new tasks. Manual mode asks before every action. Selective mode runs routine navigation and requests approval for sensitive or unclear actions. Full autonomy skips the initial review and asks for a single action at a time when it detects a sensitive operation such as sending a message, making a payment, deleting data or changing settings. Classification can make mistakes. Each step sends a fresh observation to OpenAI. See [privacy details](../PRIVACY.md#optional-supernova-agent).
+The Agent supplies a Surface to Porter. The server verifies a launchable, exported component for the primary user and opens it on one private 720 × 1280 display at 320 dpi. The preview accepts manual input. Porter restricts input to its private display. The optional accessibility service supports inspecting elements and replacing text on request. See [privacy details](../PRIVACY.md#optional-supernova-agent).
 
 On supported phones, Porter creates a private trusted display with independent focus so the phone keeps keyboard focus during preview input. It uses the original private display settings if the shell lacks permission or the combined focus flags are unavailable. See the [S23 Ultra routing experiment](agent-display-experiment.ko.md) for the device-specific results.
 
-Porter checks for existing tasks across displays before launch. In Full autonomy a live virtual task automatically retries with window reuse enabled when it detects an existing task. Android may move the original window and close it when the display ends. Save important work first. Other automated modes stop on a conflict. An unverifiable task list stops automation in all modes. A manual preview still asks before continuing. Porter checks the target before new gestures, keys and text. It never redirects preview input to the phone.
+Porter checks for existing tasks across displays before launch. If there is a conflict or the check is inconclusive, the preview asks before continuing. Android may move the original window and close it when the display ends. Save important work first. Porter checks the target before new gestures, keys and text. It never redirects preview input to the phone.
 
 Apps that require a particular display or block capture may show a blank or incomplete preview. Unless explicitly kept, the display closes when the preview activity stops, including on rotation or switching apps.
 
@@ -145,8 +151,8 @@ adb shell am force-stop com.supernova.agent.debug.test
 
 For an existing destination window, run the following checks on an unlocked
 test phone with the debug Agent accessibility service off. The first check
-exercises the Porter input loop. The second uses app search and the actual
-AUTO preview UI with a scripted target. Both expect a white upper panel
+exercises the Porter input loop. The second directly tests the retained display
+and viewer components with scripted input and no AI. Both expect a white upper panel
 from the original activity. A new instance would have a red upper panel.
 
 ```powershell

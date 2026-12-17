@@ -1,6 +1,6 @@
 <resources>
     <string name="inspect_access">Supernova app controls</string>
-    <string name="inspect_access_description">Inspect and operate the selected app on a virtual display or during a phone task you start. Visible labels and positions may be sent to OpenAI for the task. Password fields are excluded. Android grants broader screen access.</string>
+    <string name="inspect_access_description">Manually inspect the selected app on a virtual display or replace text in a focused field. Password fields are excluded. Android grants broader screen access.</string>
     <string name="input_text">Type</string>
     <string name="input_replace">Replace text</string>
     <string name="input_back">Back</string>

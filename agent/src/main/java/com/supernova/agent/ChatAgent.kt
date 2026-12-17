@@ -114,6 +114,8 @@ internal class ChatAgent(
             DeviceTool.NOTIFICATIONS -> notifications(call, gate)
             DeviceTool.APP_SEARCH -> io { directory.lookup(call) }
             DeviceTool.APP_OPEN, DeviceTool.APP_CONTROL -> {
+                if (!SCREEN_AUTOMATION_ENABLED && (skills.selected?.name == "read-messages" ||
+                        DeviceTool.NOTIFICATIONS in loop.trace)) stopped(R.string.tool_not_granted)
                 val target = apps().resolve(call.item, gate, pick = ::pickApp)
                     ?: return ToolOutput(directory.unresolved(call.item, gate))
                 app(call, gate, target)
@@ -220,7 +222,7 @@ internal class ChatAgent(
         val filter = apps().notifications(call, gate, ::pickApp)
             ?: return directory.unresolved(call.item.ifBlank { call.query }, gate)
         if (AgentNotifications.current == null) {
-            // An app-specific lookup can continue on the app screen without enabling a new service.
+            // Let the model report the limited scope without opening the app or prompting for more access.
             if (filter.packageName != null) return JSONObject().put("error", "notification_access_unavailable")
             work.ask { confirm(R.string.tool_alerts, text(R.string.agent_alert_access), R.string.inspect_enable) }
             val intent = Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
@@ -236,7 +238,7 @@ internal class ChatAgent(
         .put("fileAccess", currentStorage().name)
         .put("allFilesGranted", android.os.Environment.isExternalStorageManager())
         .put("running", SessionProvider.connectedSession() != null)
-        .put("phoneControls", PreviewAccessibility.connected != null)
+        .put("phoneControls", SCREEN_AUTOMATION_ENABLED && PreviewAccessibility.connected != null)
         .put("privateDisplayHeld", DisplayKeeper.held != null)
 
     private suspend fun startPorter() {

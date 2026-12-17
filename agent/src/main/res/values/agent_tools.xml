@@ -48,7 +48,7 @@
     <string name="agent_permanent">This permanently deletes the file. No automatic undo is available.</string>
     <string name="agent_sync">Changes may sync to other devices and calendars or notify participants.</string>
     <string name="agent_alert_access">Android grants broad notification access. Agent only reads current notifications on request. Some protected notifications are excluded. Turn off access in Settings when finished.</string>
-    <string name="agent_pair_first">Pair Porter first in Supernova Agent or choose the phone screen.</string>
+    <string name="agent_pair_first">Pair Porter in Supernova Agent first.</string>
     <string name="agent_start_failed">Could not start Porter. Check wireless debugging.</string>
     <string name="agent_temporary_server">Porter will start for this task and stop afterward.</string>
     <string name="agent_opened">Opened %1$s.</string>

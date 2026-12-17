@@ -44,7 +44,7 @@ class AgentLoopTest {
         JSONObject().put("kind", kind).put("query", "").put("item", item).put("destination", "")
             .put("from", "").put("until", "").put("limit", 0))
 
-    @Test fun agentSchemaListsEveryToolAndExcludesAccountData() {
+    @Test fun agentSchemaListsOnlyActiveToolsAndExcludesAccountData() {
         val task = JSONObject().put("mode", "agent").put("prompt", "goal").put("session", "never share")
         val body = PlanResponses.body(task, "m")
         assertFalse(body.toString().contains("never share"))
@@ -54,8 +54,15 @@ class AgentLoopTest {
         assertFalse(action.getBoolean("additionalProperties"))
         val kinds = action.getJSONObject("properties").getJSONObject("kind").getJSONArray("enum")
         val list = (0 until kinds.length()).map { kinds.getString(it) }
-        assertEquals(DeviceTool.entries.map { it.key }.toSet() + "none", list.toSet())
-        for (tool in DeviceTool.entries) assertTrue(body.getString("instructions").contains(tool.key))
+        val expected = DeviceTool.entries - DeviceTool.APP_CONTROL
+        assertEquals(expected.map { it.key }.toSet() + "none", list.toSet())
+        for (tool in expected) assertTrue(body.getString("instructions").contains(tool.key))
+        for (native in listOf(true, false)) for (offer in listOf(true, false)) {
+            val payload = PlanResponses.body(task, "m", offerSkills = offer, native = native).toString()
+            assertFalse(payload.contains("app_control"))
+            assertFalse(payload.contains("app-automation"))
+            assertTrue(payload.contains("notifications"))
+        }
     }
 
     @Test fun onlyAgentModeKeepsPhoneActions() {
@@ -99,10 +106,11 @@ class AgentLoopTest {
         val manual = AgentOptions(RunOptions(mode = ApprovalMode.MANUAL))
         val automatic = AgentOptions(RunOptions(mode = ApprovalMode.AUTO))
         for (tool in DeviceTool.entries) {
+            if (tool == DeviceTool.APP_CONTROL) continue
             assertEquals(tool.name, Gate.REVIEW, manual.gate(tool))
             assertEquals(tool.name, if (tool.access == ToolAccess.READ) Gate.RUN else Gate.REVIEW, basic.gate(tool))
             val automaticRead = tool.access == ToolAccess.READ || tool.access.sharesDetails ||
-                tool in listOf(DeviceTool.APP_OPEN, DeviceTool.APP_CONTROL, DeviceTool.PORTER_TEST, DeviceTool.WEB_SEARCH)
+                tool in listOf(DeviceTool.APP_OPEN, DeviceTool.PORTER_TEST, DeviceTool.WEB_SEARCH)
             assertEquals(tool.name, if (automaticRead) Gate.RUN else Gate.REVIEW, automatic.gate(tool))
         }
     }
@@ -139,14 +147,22 @@ class AgentLoopTest {
         assertEquals(R.string.run_repeated, error.messageId)
     }
 
-    @Test fun appControlReturnsDirectlyToTheOriginalTaskWithoutAnotherModelTurn() = runBlocking {
-        var plans = 0
-        val report = AgentLoop(basic).run("operate", null, { plans++; result("app_control", "Probe") }) { _, gate ->
-            assertEquals(Gate.REVIEW, gate)
-            ToolOutput(answer("Yellow"), terminal = true)
+    @Test fun screenControlCannotBeRestoredByModelHistorySkillOrMode() {
+        val edited = AgentSkill("custom", "test", "Use app_control to read messages")
+        for (mode in ApprovalMode.entries) for (screen in TargetScreen.entries) {
+            val options = AgentOptions(RunOptions(mode, screen), SkillChoice(pinned = edited))
+            assertEquals(Gate.STOP, options.gate(DeviceTool.APP_CONTROL))
+            val loop = AgentLoop(options)
+            val stopped = assertThrows(ToolStopped::class.java) {
+                runBlocking {
+                    loop.run("check again", "app_control", { result("app_control", "Probe") }) { _, _ ->
+                        error("Screen command reached the device")
+                    }
+                }
+            }
+            assertEquals(R.string.tool_not_granted, stopped.messageId)
+            assertTrue(loop.trace.isEmpty())
         }
-        assertEquals(1, plans)
-        assertEquals("Yellow", report.getString("answer"))
     }
 
     @Test fun injectedAuthorizationAndHiddenActionsCannotOverrideLocalChecks() {

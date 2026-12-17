@@ -29,6 +29,8 @@ internal data class AgentSkill(val name: String, val description: String, val bo
         private val slug = Regex("[a-z0-9]+(?:-[a-z0-9]+)*")
         const val MAX_BYTES = 64 * 1024
 
+        fun available(name: String) = SCREEN_AUTOMATION_ENABLED || name != "app-automation"
+
         fun read(input: InputStream): AgentSkill {
             val buffer = ByteArray(MAX_BYTES + 1)
             var used = 0
@@ -76,11 +78,13 @@ internal class SkillStore(context: Context) {
 
     fun list(): List<SkillEntry> {
         val all = prefs.all
-        val defaults = assets.list("skills").orEmpty().associateWith { name ->
+        val defaults = assets.list("skills").orEmpty().filter(AgentSkill::available).associateWith { name ->
             assets.open("skills/$name/SKILL.md").use(AgentSkill::read).also { require(it.name == name) }
         }
         val custom = all.keys.filter { it.startsWith("doc.") }.map { it.removePrefix("doc.") }.sorted()
         return (custom + defaults.keys).distinct().mapNotNull { name ->
+            // Preserve disabled built-ins and their user edits without offering them as custom skills.
+            if (!AgentSkill.available(name)) return@mapNotNull null
             val edit = (all["doc.$name"] as? String)?.let { runCatching { AgentSkill.parse(it) }.getOrNull() }
             val spec = edit ?: defaults[name] ?: return@mapNotNull null
             SkillEntry(spec, all["off.$name"] != true, name in defaults, edit != null)
@@ -88,6 +92,7 @@ internal class SkillStore(context: Context) {
     }
 
     fun save(skill: AgentSkill, replace: Boolean) {
+        require(AgentSkill.available(skill.name))
         val items = list()
         require(items.any { it.skill.name == skill.name } == replace)
         require(replace || items.size < MAX_COUNT)
@@ -116,21 +121,26 @@ internal data class SkillChoice(val candidates: List<AgentSkill> = emptyList(), 
     }
 }
 
-internal class SkillSession(private val choice: SkillChoice) {
+internal class SkillSession(choice: SkillChoice) {
+    private val candidates = choice.candidates.filter { AgentSkill.available(it.name) }
     var selected = choice.pinned
         private set
     private var first = true
 
+    init {
+        if (choice.pinned != null && !AgentSkill.available(choice.pinned.name)) throw ToolStopped(R.string.skill_missing)
+    }
+
     suspend fun plan(prompt: JSONObject, activated: (AgentSkill) -> Unit,
         send: suspend (JSONObject, Boolean) -> JSONObject): JSONObject {
-        val offer = first && selected == null && choice.candidates.isNotEmpty()
+        val offer = first && selected == null && candidates.isNotEmpty()
         first = false
         if (!offer) return send(prompt, false)
-        val input = JSONObject(prompt.toString()).put("availableSkills", JSONArray(choice.candidates.map { it.summary() }))
+        val input = JSONObject(prompt.toString()).put("availableSkills", JSONArray(candidates.map { it.summary() }))
         val response = send(input, true)
         val action = response.getJSONObject("action")
         if (action.getString("kind") != "use_skill") return response
-        val skill = choice.candidates.singleOrNull { it.name == action.getString("item") }
+        val skill = candidates.singleOrNull { it.name == action.getString("item") }
             ?: throw ToolStopped(R.string.skill_missing)
         selected = skill
         activated(skill)

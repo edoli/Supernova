@@ -146,6 +146,7 @@ internal class AgentDisplay private constructor(
 }
 
 internal suspend fun AgentWork.runScreen(task: ScreenTask): JSONObject {
+    if (!SCREEN_AUTOMATION_ENABLED) throw ToolStopped(R.string.tool_not_granted)
     val run = RunSession(task, context, this)
     val actions = AutomationLoop(task.options)
     var reason = EndReason.CANCELLED

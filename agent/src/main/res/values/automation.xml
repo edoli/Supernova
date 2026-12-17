@@ -16,8 +16,8 @@
     <string name="effect_settings">Change settings</string>
     <string name="run_step">App action</string>
     <string name="run_manual_help">Review each action before it runs.</string>
-    <string name="selective_help">Navigate automatically. Review sensitive or unclear actions.</string>
-    <string name="auto_help">Send questions, recent chats, results and screen data directly to OpenAI. Let Agent find and operate apps. Existing windows moved to the virtual display may close when the task ends. Confirm file and calendar changes, sending and purchases.</string>
+    <string name="selective_help">Read device and Porter status and media counts directly. Review detailed queries and changes first.</string>
+    <string name="auto_help">Send questions, recent chats and results directly to OpenAI. Confirm file and calendar changes and starting or stopping Porter. Automatic screen control is off.</string>
     <string name="auto_hint">Recent chats and read results go directly to OpenAI.\nHold Send to review or schedule.</string>
     <string name="review_schedule">Review or schedule</string>
     <string name="run_option">%1$s\n%2$s</string>

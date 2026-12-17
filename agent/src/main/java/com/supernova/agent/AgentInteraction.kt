@@ -177,15 +177,16 @@ internal class AgentInteraction(private val host: AppCompatActivity) {
         val details = host.menuRow(R.drawable.ch_shield, R.string.chat_run_options)
         details.textSize = 14f
         val selectedSkill = mention ?: host.getString(if (skills.isEmpty()) R.string.skills_none else R.string.skills_auto)
-        fun summary(mode: String, screen: String, skill: String) {
+        fun summary(mode: String, screen: String?, skill: String) {
             details.text = if (controls.isVisible) host.getString(R.string.chat_run_options)
-                else listOf(mode, screen, skill).joinToString(" · ")
+                else listOfNotNull(mode, screen, skill).joinToString(" · ")
             details.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ch_shield, 0,
                 if (controls.isVisible) R.drawable.ch_close else R.drawable.ch_down, 0)
         }
         panel.place(details, top = 6)
         controls.isVisible = defaults.mode == ApprovalMode.AUTO
-        summary(host.getString(defaults.mode.title), host.getString(defaults.screen.title), selectedSkill)
+        summary(host.getString(defaults.mode.title),
+            if (SCREEN_AUTOMATION_ENABLED) host.getString(defaults.screen.title) else null, selectedSkill)
         controls.place(host.caption(14, color = R.color.ch_faint).apply { this.text = host.storageDescription() })
         panel.addView(controls, -1, -2)
         val mode = controls.choices(ApprovalMode.entries.map { host.getString(it.title) }, defaults.mode.ordinal)
@@ -217,11 +218,13 @@ internal class AgentInteraction(private val host: AppCompatActivity) {
             }
             override fun onNothingSelected(p: android.widget.AdapterView<*>?) = Unit
         }
-        controls.addView(TextView(host).apply { setText(R.string.agent_screen_target) })
-        val screen = controls.choices(TargetScreen.entries.map { host.getString(it.title) }, defaults.screen.ordinal)
+        val screen = if (SCREEN_AUTOMATION_ENABLED) {
+            controls.addView(TextView(host).apply { setText(R.string.agent_screen_target) })
+            controls.choices(TargetScreen.entries.map { host.getString(it.title) }, defaults.screen.ordinal)
+        } else null
         details.setOnClickListener {
             controls.isVisible = !controls.isVisible
-            summary(mode.selectedItem.toString(), screen.selectedItem.toString(),
+            summary(mode.selectedItem.toString(), screen?.selectedItem?.toString(),
                 skillPicker?.selectedItem?.toString() ?: selectedSkill)
         }
         controls.place(host.caption(14, color = R.color.ch_faint).apply {
@@ -229,7 +232,7 @@ internal class AgentInteraction(private val host: AppCompatActivity) {
         })
         show {
             val run = defaults.copy(mode = ApprovalMode.entries[mode.selectedItemPosition],
-                screen = TargetScreen.entries[screen.selectedItemPosition])
+                screen = TargetScreen.entries[screen?.selectedItemPosition ?: defaults.screen.ordinal])
             val choice = when (val i = skillPicker?.selectedItemPosition ?: 1) {
                 0 -> SkillChoice(candidates = skills)
                 1 -> SkillChoice()

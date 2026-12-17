@@ -16,7 +16,7 @@ The [companion app](agent/README.md) has a separate package and permissions.
 Opening it from the launcher can pass a draft containing your query or the
 selected personal app's name and package. In Full autonomy, tapping Send
 immediately starts the request. Long-press Send to review or schedule it.
-Other modes show a review first. Text and optional screen attachments go directly
+Other modes show a review first. Text and tool results go directly
 from the phone to OpenAI using the selected ChatGPT plan. Research requests
 use web search. A scheduled request runs later using the approved text and
 session. The Agent asks for non-stored Responses and keeps up to 20 conversations
@@ -37,9 +37,10 @@ confirmation. Counting images does not upload images or their filenames.
 In manual and selective modes you can review private results before sending
 them. Full autonomy sends results to OpenAI without further prompts, including
 media metadata, file paths, text excerpts, app names, calendar entries and
-active notification text. It can search the web, choose an installed app
-using the request, included conversation and app search results, and start
-screen control, including temporarily starting a paired Porter server.
+active notification text. It can search the web, look up installed apps
+and launch an app you request. AI control of the phone screen and virtual
+displays is disabled. The Agent does not send screenshots or accessibility
+trees to OpenAI for screen control.
 File and calendar changes require approval for each operation. The results
 can be sent back to OpenAI and changes in synced accounts may propagate to
 other devices.
@@ -48,7 +49,7 @@ The final answer can contain private information and is saved with the task.
 Skills are optional text instructions saved on the phone. In automatic
 mode the first planning request sends the names and descriptions of
 enabled skills to OpenAI. A selected skill's text is shared with OpenAI
-for that task, including any web or screen steps. Choose No skill during
+for that task, including any web research. Choose No skill during
 review to omit this information. The selected name can appear in task
 history. Imported skills are active after you save them. Review their text
 first and leave out private information. Exported copies remain where
@@ -65,30 +66,20 @@ If enabled, notification access lets Android deliver notifications to the
 Agent service. It queries current notifications on demand, filters likely
 sensitive content and does not maintain a notification history. Filtering
 can miss sensitive text. An app-specific lookup filters notifications by
-source package. To check messages the Agent can also inspect the app screen.
-Opening a conversation may mark messages as read. Revoke notification access
-in Android Settings.
+source package. Message lookups use active notifications only. They do not
+open conversations. Revoke notification access in Android Settings.
 Scheduled requests do not run these phone tools.
 
 A turn you start in chat can continue when you switch apps or close the
 conversation. A foreground service runs until completion, cancellation or
 the task time limit. Use the notification or return to the Agent to stop it.
-Viewing the virtual display is optional. Closing the viewer does not stop
-the task or change which screen data is sent to OpenAI.
 
-An app control task can make multiple requests. In Full autonomy, routine
-navigation proceeds automatically. The Agent asks before actions it identifies
-as sensitive, such as sending a message or paying. Detection can miss actions.
-Full autonomy may move an existing app window to the virtual display without
-another prompt. The window may close when the display ends. Each step shares
-the goal, app identity, up to 300 characters each from the last two included
-user questions, recent actions and either visible UI labels and coordinates or a virtual display
-image with OpenAI. Images may include private data. The optional Agent
-accessibility service reads the selected app on demand and can act on its
-controls. Phone tasks require this service and an ongoing notification.
-When run history is enabled, the Agent keeps the most recent 20 runs locally
-with time, package, mode, action types and outcome. You can clear this log
-in Run settings. It excludes goals, typed values, UI labels and screenshots.
+You can manually open and operate an app on a private virtual display using
+Porter. Android may move an existing window and close it when the display ends.
+The optional Agent accessibility service can inspect that app's visible
+elements and replace text in a focused field on your request. These manual
+controls work locally. Previous app control records can still be viewed or
+cleared in Run settings.
 
 New accounts on ARM64 use the bundled Codex App Server for sign-in, token
 renewal, model selection and inference. Codex opens a browser sign-in flow

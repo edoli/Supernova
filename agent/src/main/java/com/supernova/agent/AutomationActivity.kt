@@ -93,6 +93,7 @@ internal class AutomationActivity : ToolActivity(R.string.run_title) {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (!SCREEN_AUTOMATION_ENABLED) return finish()
         setup = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         content.addView(setup, -1, -2)
         val outer = content

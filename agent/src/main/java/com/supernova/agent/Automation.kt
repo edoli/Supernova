@@ -6,6 +6,10 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 
+// Pause AI screen control on both displays. Manual Porter previews and non-UI tools stay available.
+// See docs/agent-screen-automation.ko.md before re-enabling.
+internal const val SCREEN_AUTOMATION_ENABLED = false
+
 internal enum class ApprovalMode { MANUAL, SELECTIVE, AUTO }
 internal enum class TargetScreen { VIRTUAL, PHONE }
 internal enum class Effect { NAVIGATE, INPUT, SEND, PURCHASE, DELETE, SETTINGS, UNKNOWN }

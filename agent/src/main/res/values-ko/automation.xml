@@ -16,8 +16,8 @@
     <string name="effect_settings">설정 변경</string>
     <string name="run_step">앱 조작</string>
     <string name="run_manual_help">모든 조작을 실행하기 전에 확인합니다.</string>
-    <string name="selective_help">일반 탐색은 자동으로 진행하고 중요하거나 불분명한 조작은 확인합니다.</string>
-    <string name="auto_help">질문과 최근 대화, 조회 결과, 작업 화면을 OpenAI에 바로 보냅니다. Agent가 앱을 찾아 조작합니다. 가상 화면으로 옮긴 기존 창은 작업이 끝나면 닫힐 수 있습니다. 파일·일정 변경, 전송, 결제는 실행 전에 확인합니다.</string>
+    <string name="selective_help">기기와 Porter 상태, 미디어 개수는 바로 조회합니다. 상세 조회와 변경은 먼저 확인합니다.</string>
+    <string name="auto_help">질문과 최근 대화, 조회 결과를 OpenAI에 바로 보냅니다. 파일·일정 변경과 Porter 시작·중지는 먼저 확인합니다. 앱 화면은 자동으로 조작하지 않습니다.</string>
     <string name="auto_hint">최근 대화와 조회 결과를 OpenAI에 바로 보냅니다.\n전송 버튼을 길게 누르면 검토하거나 예약할 수 있어요.</string>
     <string name="review_schedule">전송 검토 및 예약</string>
     <string name="run_option">%1$s\n%2$s</string>

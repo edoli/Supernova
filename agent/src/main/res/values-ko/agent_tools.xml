@@ -48,7 +48,7 @@
     <string name="agent_permanent">파일을 영구 삭제합니다. 자동으로 되돌릴 수 없습니다.</string>
     <string name="agent_sync">변경 사항이 다른 기기와 캘린더에 동기화되거나 참석자에게 알려질 수 있습니다.</string>
     <string name="agent_alert_access">Android에서 광범위한 알림 접근 권한을 부여합니다. Agent는 요청할 때만 현재 알림을 확인하며 일부 민감한 알림을 제외합니다. 사용 후 설정에서 끌 수 있습니다.</string>
-    <string name="agent_pair_first">Supernova Agent에서 Porter를 먼저 페어링하거나 실제 화면을 선택하세요.</string>
+    <string name="agent_pair_first">Supernova Agent에서 Porter를 먼저 페어링하세요.</string>
     <string name="agent_start_failed">Porter를 시작하지 못했습니다. 무선 디버깅을 확인하세요.</string>
     <string name="agent_temporary_server">이 작업을 위해 Porter를 시작한 뒤 종료 시 중지합니다.</string>
     <string name="agent_opened">%1$s 앱을 열었습니다.</string>
