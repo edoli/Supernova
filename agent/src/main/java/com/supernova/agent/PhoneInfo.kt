@@ -123,14 +123,13 @@ internal class MediaQuery(private val call: ToolCall) {
     }
 }
 
-internal data class Launchable(val name: String, val app: ComponentName)
-internal fun Context.launchableApps(query: String): List<Launchable> {
+internal val Launchable.app get() = ComponentName(packageName, activity)
+internal fun Context.launchableApps(): List<Launchable> {
     val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
     return packageManager.queryIntentActivities(intent, 0).asSequence()
         .filter { it.activityInfo.exported && it.activityInfo.enabled && it.activityInfo.permission.isNullOrEmpty() &&
             it.activityInfo.packageName != packageName }
-        .map { Launchable(it.loadLabel(packageManager).toString(), ComponentName(it.activityInfo.packageName, it.activityInfo.name)) }
-        .filter { it.name.contains(query, true) || it.app.packageName.contains(query, true) }
+        .map { Launchable(it.loadLabel(packageManager).toString(), it.activityInfo.packageName, it.activityInfo.name) }
         .distinctBy { it.app }.sortedBy { it.name }.toList()
 }
 
@@ -145,23 +144,24 @@ class AgentNotifications : NotificationListenerService() {
         super.onDestroy()
     }
 
-    internal fun list(call: ToolCall): JSONObject {
+    internal fun list(filter: NotificationFilter, limit: Int): JSONObject {
         check(unlocked())
         val items = JSONArray()
         for (entry in activeNotifications.orEmpty().sortedByDescending { it.postTime }) {
             val n = entry.notification
-            if (entry.packageName == packageName || n.visibility == Notification.VISIBILITY_SECRET ||
+            if (!filter.accepts(entry.packageName) || entry.packageName == packageName || n.visibility == Notification.VISIBILITY_SECRET ||
                 n.flags and Notification.FLAG_GROUP_SUMMARY != 0) continue
             val title = n.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
             val body = (n.extras.getCharSequence(Notification.EXTRA_BIG_TEXT)
                 ?: n.extras.getCharSequence(Notification.EXTRA_TEXT))?.toString().orEmpty()
             if (sensitive.containsMatchIn("$title $body")) continue
-            if (!("${entry.packageName} $title $body").contains(call.query, true)) continue
+            if (!filter.matches(entry.packageName, title, body)) continue
             items.put(JSONObject().put("package", entry.packageName).put("timeMs", entry.postTime)
                 .put("title", title.take(100)).put("text", body.take(350)))
-            if (items.length() >= call.limit) break
+            if (items.length() >= limit) break
         }
-        return JSONObject().put("items", items).put("coverage", "active notifications, protected content excluded")
+        return JSONObject().put("items", items).put("package", filter.packageName)
+            .put("coverage", "active notifications only, protected content excluded, unread total unknown")
     }
 
     companion object {

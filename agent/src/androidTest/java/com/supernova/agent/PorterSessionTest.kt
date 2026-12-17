@@ -13,13 +13,15 @@ class PorterSessionTest : Instrumentation() {
     private var login = false
     private var phone = false
     private var routing = false
+    private var reuse = false
     private var tools = ""
     override fun onCreate(arguments: Bundle?) {
         super.onCreate(arguments)
         codex = arguments?.getString("codex") == "true"
         login = arguments?.getString("login") == "true"
         phone = arguments?.getString("phone") == "true"
-        routing = arguments?.getString("routing") == "true"
+        reuse = arguments?.getString("routing") == "reuse"
+        routing = reuse || arguments?.getString("routing") == "true"
         tools = arguments?.getString("tools").orEmpty()
         start()
     }
@@ -29,6 +31,15 @@ class PorterSessionTest : Instrumentation() {
         try {
             if (BuildConfig.DEBUG && tools.isNotEmpty()) {
                 val report = when (tools) {
+                    "chat" -> ChatProbe.verify(this)
+                    "auto-preview" -> {
+                        val session = startSession()
+                        try { PreviewTest.verifyAutoPreview(this) }
+                        finally {
+                            session.stop()
+                            awaitSession(running = false)
+                        }
+                    }
                     "all-files" -> StorageProbe.verify(targetContext, null)
                     "porter-files" -> {
                         check(SessionProvider.connectedSession() == null)
@@ -87,7 +98,7 @@ class PorterSessionTest : Instrumentation() {
                 check(id > 0) { "Display check failed" }
                 result.putInt("releasedDisplay$index", id)
             }
-            PreviewTest.verify(context, server, routing)
+            PreviewTest.verify(context, server, routing, reuse)
         } finally {
             server.stop()
             awaitSession(running = false)

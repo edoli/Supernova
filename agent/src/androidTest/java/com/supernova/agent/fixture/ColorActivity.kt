@@ -31,12 +31,14 @@ class ColorActivity : Activity() {
     private var dragged = false
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if ((display?.displayId ?: Display.DEFAULT_DISPLAY) == Display.DEFAULT_DISPLAY) {
+        val original = intent?.getBooleanExtra("phoneStart", false) == true
+        if (!original && (display?.displayId ?: Display.DEFAULT_DISPLAY) == Display.DEFAULT_DISPLAY) {
             finish()
             return
         }
         val bars = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        for (color in intArrayOf(Color.RED, Color.BLUE)) {
+        // The splash only launches a red destination. White proves the original phone task moved.
+        for (color in intArrayOf(if (original) Color.WHITE else Color.RED, Color.BLUE)) {
             val bar = View(this).apply { setBackgroundColor(color) }
             bars.addView(bar, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
         }

@@ -1,20 +1,13 @@
 <resources>
-    <string name="workspace">작업 및 보고서</string>
-    <string name="workspace_tip">승인한 내용만 OpenAI에 전송합니다.</string>
-    <string name="connecting">계정 확인 중…</string>
     <string name="task_hint">어떤 작업을 할까요?</string>
-    <string name="task_send">요청 검토</string>
     <string name="task_confirm">OpenAI로 전송</string>
-    <string name="task_detail">아래 내용을 ChatGPT 요금제로 전송합니다. 이 폰에는 최근 작업 20개까지 보관합니다.</string>
-    <string name="task_web_detail">ChatGPT 요금제로 웹을 검색해 출처가 있는 발표 자료를 구성합니다. 이 폰에는 최근 작업 20개까지 보관합니다.</string>
+    <string name="task_web_detail">ChatGPT 요금제로 웹을 검색해 출처가 있는 발표 자료를 구성합니다. 이 폰에는 최근 대화 20개까지 보관합니다.</string>
     <string name="send_now">지금 전송</string>
     <string name="schedule">예약</string>
     <string name="scheduled">대기 중 · %1$s</string>
     <string name="scheduled_help">선택한 시각 이후 폰에서 직접 전송합니다. 인터넷 연결과 같은 로그인 세션이 필요합니다.</string>
     <string name="voice">음성</string>
     <string name="voice_missing">음성 인식 앱을 찾을 수 없습니다.</string>
-    <string name="history">기록</string>
-    <string name="history_none">아직 작업이 없습니다.</string>
     <string name="clear_history">전체 삭제</string>
     <string name="clear_check">예약된 요청을 취소하고 로컬 작업 기록을 삭제할까요? 저장한 파일은 그대로 둡니다.</string>
     <string name="task_stop">작업 취소</string>
@@ -22,12 +15,9 @@
     <string name="task_wait">응답을 기다리는 중…</string>
     <string name="task_failed">요청을 완료하지 못했습니다. 계정과 모델을 확인한 뒤 다시 시도하세요.</string>
     <string name="task_search_failed">출처가 있는 검색 결과를 받지 못했습니다. 다시 시도해 주세요.</string>
-    <string name="task_done">응답 준비 완료</string>
     <string name="saved">저장 완료</string>
     <string name="save_error">저장하지 못했습니다.</string>
     <string name="files">이 폰에서 폴더 정리</string>
-    <string name="new_task">새 작업</string>
-    <string name="follow">이전 답변을 함께 전송</string>
     <string name="send_nodes">보이는 항목과 좌표</string>
     <string name="send_frame">현재 화면 이미지</string>
     <string name="run_once">한 번 실행</string>

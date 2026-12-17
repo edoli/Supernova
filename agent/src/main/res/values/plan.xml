@@ -1,7 +1,6 @@
 <resources>
     <string name="plan_title">ChatGPT account</string>
     <string name="continue_chatgpt">Continue with ChatGPT</string>
-    <string name="plan_status">Using ChatGPT plan · %1$s</string>
     <string name="active_account">Active account · %1$s</string>
     <string name="plan_info">Sign in through the phone browser. Eligible requests use your ChatGPT plan or credits. Internet access is required for AI requests. File organization works offline.</string>
     <string name="plan_browser">Complete authorization in the browser, then return here. The request expires after 5 minutes.</string>

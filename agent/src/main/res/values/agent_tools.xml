@@ -34,15 +34,10 @@
     <string name="tool_batch">Planned file changes · %1$d</string>
     <string name="tool_locked">Unlock the phone and open Agent to continue.</string>
     <string name="tool_too_large">Too many items. Select a smaller folder or narrow the request.</string>
-    <string name="tool_app_missing">App not found. Try its exact launcher name.</string>
     <string name="tool_failed">Could not complete the tool request. Check the target, arguments and previous changes before retrying.</string>
     <string name="agent_running">Running · %1$s</string>
-    <string name="agent_consent">OpenAI receives this request and tool results. Device status and media counts can be checked automatically in selective mode. You can review personal data and changes first. The latest 20 answers are stored on this phone. Scheduled chats use text only.</string>
-    <string name="agent_grants">Allow for this task without further prompts. Device status and media counts are included. Other tools stop if unchecked.</string>
-    <string name="agent_edit">Create, organize, move, copy or rename files</string>
-    <string name="agent_erase">Permanently delete requested files</string>
+    <string name="agent_consent">OpenAI receives your request and tool results. Selective mode checks device status and media counts automatically. You review private details and changes first. Scheduled requests use text only. This phone keeps 20 chats.</string>
     <string name="agent_server">Start, test or stop the local Porter server with ADB shell privileges</string>
-    <string name="agent_display">Control the named app and send UI labels or virtual screen images to OpenAI at every step</string>
     <string name="agent_share">Review these results before sending them to OpenAI. Cancel to stop without sharing.</string>
     <string name="agent_videos">Videos</string>
     <string name="agent_images">Images including screenshots</string>
@@ -57,12 +52,5 @@
     <string name="agent_start_failed">Could not start Porter. Check wireless debugging.</string>
     <string name="agent_temporary_server">Porter will start for this task and stop afterward.</string>
     <string name="agent_opened">Opened %1$s.</string>
-    <string name="agent_media">Share matching media names and metadata with OpenAI</string>
-    <string name="agent_files">Share matching filenames and text with OpenAI</string>
-    <string name="agent_apps">Share matching apps and package names with OpenAI</string>
-    <string name="agent_agenda">Share matching calendars and events with OpenAI</string>
-    <string name="agent_notifications">Share matching active notifications with OpenAI</string>
-    <string name="agent_schedule">Add or edit events (may sync or notify attendees)</string>
-    <string name="agent_remove_event">Delete events (may sync or notify attendees)</string>
     <string name="agent_screen_target">Screen to use for app control</string>
 </resources>

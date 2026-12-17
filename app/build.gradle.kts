@@ -23,6 +23,7 @@ val keystoreProperties = Properties().apply {
 android {
     namespace = "com.supernova.launcher"
     compileSdk = 37
+    sourceSets["main"].kotlin.directories.add(rootDir.resolve("shared/src/main/kotlin").path)
 
     defaultConfig {
         applicationId = "com.supernova.launcher"

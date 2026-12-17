@@ -19,7 +19,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.util.UUID
 
 /** All transitions are on main. Pending intents carry unique opaque IDs, never the goal or screen data. */
-internal class RunSession(val task: ScreenTask, context: Context) {
+internal class RunSession(val task: ScreenTask, context: Context, val work: AgentWork? = null) {
     private val context = context.applicationContext
     val id = UUID.randomUUID().toString()
     val ready = CompletableDeferred<Unit>()
@@ -42,7 +42,10 @@ internal class RunSession(val task: ScreenTask, context: Context) {
         active = this
         val service = Intent(context, AutomationService::class.java)
         try {
-            if (onPhone || (task.options.notify && manager.areNotificationsEnabled())) {
+            if (work != null) {
+                if (onPhone && (!manager.areNotificationsEnabled() || manager.getNotificationChannel(CHANNEL)?.importance == 0))
+                    throw PlanFailure("run_alerts")
+            } else if (onPhone || (task.options.notify && manager.areNotificationsEnabled())) {
                 manager.createNotificationChannel(NotificationChannel(CHANNEL, context.getString(R.string.run_title),
                     NotificationManager.IMPORTANCE_DEFAULT))
                 if (!manager.areNotificationsEnabled() || manager.getNotificationChannel(CHANNEL).importance == 0) {
@@ -87,11 +90,21 @@ internal class RunSession(val task: ScreenTask, context: Context) {
         pending = review
         return try {
             progress(count)
+            work?.updateNotification?.invoke()
             review.response.await()
         } finally {
             pending = null
-            if (owner?.isActive == true) progress(count)
+            if (owner?.isActive == true) {
+                progress(count)
+                work?.updateNotification?.invoke()
+            }
         }
+    }
+
+    fun reviewIntent(): PendingIntent? = pending?.let { review ->
+        PendingIntent.getActivity(context, 0, Intent(context, RunReviewActivity::class.java)
+            .setAction(review.id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK or
+                Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS), PendingIntent.FLAG_IMMUTABLE)
     }
 
     fun notification(): android.app.Notification {
@@ -105,10 +118,7 @@ internal class RunSession(val task: ScreenTask, context: Context) {
             .setContentText(context.getString(R.string.run_progress, count, task.options.steps))
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .addAction(0, context.getString(R.string.task_stop), stop)
-        pending?.let { review ->
-            val open = PendingIntent.getActivity(context, 0, Intent(context, RunReviewActivity::class.java)
-                .setAction(review.id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK or
-                    Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS), flags)
+        reviewIntent()?.let { open ->
             notification.setSilent(false).setContentText(context.getString(R.string.run_review_wait))
                 .setContentIntent(open).addAction(0, context.getString(R.string.run_review), open)
         }

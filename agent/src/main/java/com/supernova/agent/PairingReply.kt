@@ -62,7 +62,7 @@ class PairingReply : BroadcastReceiver() {
                     .addRemoteInput(input).build())
             } else {
                 builder.setAutoCancel(true).setContentIntent(PendingIntent.getActivity(
-                    context, 0, Intent(context, AgentActivity::class.java), PendingIntent.FLAG_IMMUTABLE
+                    context, 0, Intent(context, AgentSettingsActivity::class.java), PendingIntent.FLAG_IMMUTABLE
                 ))
             }
             notifications.notify(ID, builder.build())

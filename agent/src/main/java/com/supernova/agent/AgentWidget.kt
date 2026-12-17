@@ -16,7 +16,7 @@ class AgentWidget : AppWidgetProvider() {
                 Intent(context, activity).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE))
         }
         target(R.id.widgetTask, TaskActivity::class.java)
-        target(R.id.widgetTools, AgentActivity::class.java)
+        target(R.id.widgetTools, AgentSettingsActivity::class.java)
         manager.updateAppWidget(ids, views)
     }
 }

@@ -1,4 +1,4 @@
-package com.supernova.launcher.search
+package com.supernova.shared
 
 // Package IDs and English brands checked against the en/ko Google Play listings.
 // Korean names use the localized brand or its common spelling when the listing keeps Latin text.

@@ -1,6 +1,7 @@
 package com.supernova.launcher.search
 
 import com.supernova.launcher.data.LaunchableApp
+import com.supernova.shared.KoreanAppNames
 
 internal object KoreanAppSearch {
     data class Name(val text: String, val conventional: Boolean)

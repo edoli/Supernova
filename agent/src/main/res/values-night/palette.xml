@@ -1,0 +1,10 @@
+<resources>
+    <color name="ch_bg">#111217</color>
+    <color name="ch_card">#1D1F28</color>
+    <color name="ch_ink">#F3F4FC</color>
+    <color name="ch_faint">#A3A7BB</color>
+    <color name="ch_accent">#B0A4FF</color>
+    <color name="ch_brand">#725CEC</color>
+    <color name="ch_line">#343743</color>
+    <color name="ch_chip">#30294E</color>
+</resources>

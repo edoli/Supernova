@@ -3,20 +3,28 @@ package com.supernova.agent
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import android.content.Intent
-import android.content.SharedPreferences
+import android.content.res.ColorStateList
 import android.os.Bundle
 import android.speech.RecognizerIntent
-import android.text.InputFilter
+import android.view.Gravity
 import android.view.View
-import android.widget.EditText
-import android.widget.LinearLayout
-import android.widget.TextView
+import android.view.WindowManager
+import android.view.inputmethod.InputMethodManager
+import android.widget.ImageView
 import android.widget.Toast
+import androidx.activity.addCallback
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.GravityCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
+import androidx.drawerlayout.widget.DrawerLayout
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
-import com.google.android.material.button.MaterialButton
-import com.google.android.material.checkbox.MaterialCheckBox
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.recyclerview.widget.LinearLayoutManager
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -27,6 +35,7 @@ import org.json.JSONObject
 import java.text.DateFormat
 import java.util.Calendar
 import java.util.Date
+import java.util.UUID
 
 internal object TaskPrompt {
     private const val WEB = "/web"
@@ -47,39 +56,42 @@ internal object TaskPrompt {
     }
 }
 
-internal class TaskActivity : ToolActivity(R.string.workspace) {
-    private var enabledSkills = emptyList<AgentSkill>()
-    private val interaction = AgentInteraction(this)
-    private var interactive: Job? = null
-    private var working = false
+internal open class TaskActivity : AppCompatActivity() {
+    private lateinit var ui: ChatLayout
+    internal val interaction = AgentInteraction(this)
     private val tasks by lazy { Tasks(applicationContext) }
-    private var selected: String? = null
-    private lateinit var prompt: EditText
-    private lateinit var follow: MaterialCheckBox
-    private lateinit var result: TextView
-    private lateinit var state: TextView
-    private lateinit var connection: MaterialButton
-    private lateinit var usage: MaterialButton
+    private val adapter = ChatAdapter(this)
+    private var enabledSkills = emptyList<AgentSkill>()
     private var account: PlanAccount? = null
     private var firstLogin = false
-    private lateinit var cancel: MaterialButton
-    private lateinit var exports: LinearLayout
-    private var report: Report? = null
+    private var autoSend = false
+    private var chat = UUID.randomUUID().toString()
+    private var summaries = emptyList<ChatSummary>()
+    private var turns = emptyList<Turn>()
+    private var limit = PAGE
+    var hasEarlier = false
+        private set
+    private var loading: Job? = null
+    private var ready = false
+    private var transient: Turn? = null
+    private var observed: String? = null
     private var saving: String? = null
-    private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-        if (key == selected || key == null) render()
-    }
+    private var exportId: String? = null
+    private val working get() = AgentWork.active != null
+    private val prompt get() = ui.input
+
     private val voice = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        it.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let(prompt::append)
+        if (!working) it.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let(prompt::append)
     }
     private val save = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { response ->
         val uri = response.data?.data ?: return@registerForActivityResult
         if (response.resultCode != RESULT_OK) return@registerForActivityResult
-        val doc = report ?: return@registerForActivityResult
+        val id = exportId ?: return@registerForActivityResult
         val format = saving ?: return@registerForActivityResult
         lifecycleScope.launch {
             val ok = withContext(Dispatchers.IO) {
                 runCatching {
+                    val doc = checkNotNull(tasks.get(id)?.getJSONObject("result")?.report())
                     checkNotNull(contentResolver.openOutputStream(uri, "wt")).use { stream ->
                         when (format) {
                             "html" -> stream.write(doc.html().toByteArray())
@@ -96,204 +108,381 @@ internal class TaskActivity : ToolActivity(R.string.workspace) {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val incoming = draft(intent)
-        savedInstanceState?.let { saving = it.getString("format") }
-        selected = if (savedInstanceState != null) savedInstanceState.getString("id")
-            else if (incoming == null) tasks.history().firstOrNull()?.getString("id") else null
-        connection = button(R.string.connecting, primary = true) { openAccount() }
-        usage = button(R.string.plan_usage) { managePlan() }
-        usage.isVisible = false
-        label(R.string.workspace_tip)
-        prompt = EditText(this).apply {
-            minLines = 3
-            maxLines = 7
-            filters = arrayOf(InputFilter.LengthFilter(6000))
-            setHint(R.string.task_hint)
-            importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
-            setText(savedInstanceState?.getString("draft") ?: incoming ?: currentPrompt())
-            content.addView(this, -1, -2)
+        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        ui = ChatLayout(this)
+        setContentView(ui.drawer)
+        ui.list.adapter = adapter
+        ViewCompat.setOnApplyWindowInsetsListener(ui.drawer) { _, insets ->
+            val areas = insets.getInsets(WindowInsetsCompat.Type.systemBars() or
+                WindowInsetsCompat.Type.ime() or WindowInsetsCompat.Type.displayCutout())
+            for (panel in listOf(ui.main, ui.side)) panel.setPadding(areas.left, areas.top, areas.right, areas.bottom)
+            insets
         }
-        follow = MaterialCheckBox(this).apply {
-            setText(R.string.follow)
-            content.addView(this, -1, -2)
+        val close = onBackPressedDispatcher.addCallback(this, false) { ui.drawer.closeDrawers() }
+        ui.drawer.addDrawerListener(object : DrawerLayout.SimpleDrawerListener() {
+            override fun onDrawerOpened(drawerView: View) { close.isEnabled = true }
+            override fun onDrawerClosed(drawerView: View) { close.isEnabled = false }
+        })
+        savedInstanceState?.let {
+            saving = it.getString("format")
+            exportId = it.getString("exportId")
+            chat = it.getString("chat") ?: chat
         }
-        val actions = row()
-        button(R.string.voice, actions) {
-            if (working) return@button
-            runCatching {
-                voice.launch(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM))
-            }.onFailure { toast(R.string.voice_missing) }
-        }
-        button(R.string.task_send, actions, true) { review() }
-        button(R.string.run_title) {
-            if (working) return@button
-            startActivity(Intent(this, AutomationActivity::class.java)
-                .putExtra("draft", prompt.text.toString().trim().take(2000)))
-        }
-        val nav = row()
-        button(R.string.new_task, nav) { choose(null) }
-        button(R.string.history, nav) { history() }
-        state = label().apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
-        cancel = button(R.string.task_stop) {
-            if (working) {
-                interactive?.cancel()
-                return@button
+        setDraft(savedInstanceState?.getString("draft") ?: draft(intent).orEmpty())
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch { tasks.changes.collect { refresh() } }
+                AgentWork.state.collect { state -> state?.let(::observeTurn) }
             }
-            selected?.let { lifecycleScope.launch(Dispatchers.IO) { tasks.cancel(it) } }
         }
-        exports = row()
-        mapOf("html" to "text/html", "pdf" to "application/pdf",
-            "pptx" to "application/vnd.openxmlformats-officedocument.presentationml.presentation").forEach { (format, mime) ->
-            button(0, exports) {
-                saving = format
-                val title = report?.title.orEmpty().filter { it.isLetterOrDigit() || it == ' ' }.trim().take(55)
-                save.launch(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-                    .setType(mime).putExtra(Intent.EXTRA_TITLE, "${title.ifEmpty { "Supernova" }}.$format"))
-            }.text = format.uppercase()
-        }
-        result = label().apply { setTextIsSelectable(true) }
     }
 
-    private fun current() = selected?.let(tasks::get)
+    private fun draft(intent: Intent): String? = when {
+        this is AgentActivity -> null
+        intent.action == Intent.ACTION_SEND -> intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
+        else -> intent.getStringExtra("draft")
+    }?.take(6000)
 
-    private fun draft(intent: Intent): String? = if (intent.action == Intent.ACTION_SEND)
-        intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString() else intent.getStringExtra("draft")
+    private fun observeTurn(state: AgentState) {
+        val returning = intent.action == state.id
+        val showResult = AgentWork.unviewed == state.id && prompt.text.isEmpty()
+        if (!state.running && observed != state.id && !returning && !showResult) return
+        if (returning) intent.action = null
+        if (chat != state.chat) {
+            chat = state.chat
+            limit = PAGE
+            turns = emptyList()
+            ready = false
+            setDraft("")
+            refresh()
+        }
+        observed = if (state.running) state.id else null
+        transient = state.turn
+        if (!state.running) {
+            AgentWork.viewed(state.id)
+            if (state.turn != null && prompt.text.isEmpty()) setDraft(state.turn.question)
+            ready = false
+            refresh()
+        }
+        render(scroll = false)
+    }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        if (intent.action != null && intent.action == AgentWork.state.value?.id) {
+            setIntent(intent)
+            AgentWork.state.value?.let(::observeTurn)
+            return
+        }
         if (working) return
         setIntent(intent)
-        draft(intent)?.let {
-            choose(null)
-            prompt.setText(it)
-            scroll.scrollTo(0, 0)
-        }
-    }
-
-    private fun currentPrompt() = current()?.optJSONObject("request")?.let(TaskPrompt::restore).orEmpty()
-
-    private fun choose(id: String?) {
-        if (working) return
-        selected = id
-        prompt.setText(currentPrompt())
-        follow.isChecked = false
-        render()
-    }
-
-    override fun onStart() {
-        super.onStart()
-        refreshAccount()
-        tasks.prefs.registerOnSharedPreferenceChangeListener(listener)
-        render()
-    }
-
-    override fun onStop() {
-        tasks.prefs.unregisterOnSharedPreferenceChangeListener(listener)
-        super.onStop()
+        draft(intent)?.let { newChat(); setDraft(it) }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putString("format", saving)
-        outState.putString("id", selected)
+        outState.putString("exportId", exportId)
+        outState.putString("chat", chat)
         outState.putString("draft", prompt.text.toString())
     }
 
-    private fun openAccount() {
-        startActivity(Intent(this, ChatGptActivity::class.java).putExtra("login", firstLogin))
-    }
-
-    private fun refreshAccount() {
-        connection.setText(R.string.connecting)
-        connection.isEnabled = false
-        account = null
+    override fun onStart() {
+        super.onStart()
+        val mode = RunSettings(this).read().mode
+        ui.mode.setText(mode.title)
+        autoSend = mode == ApprovalMode.AUTO
+        ui.autoHint.isVisible = autoSend
         lifecycleScope.launch {
             val accounts = runCatching { PlanAccounts(applicationContext).list() }.getOrNull()
             enabledSkills = withContext(Dispatchers.IO) {
                 SkillStore(applicationContext).list().filter { it.enabled }.map { it.skill }
             }
             firstLogin = accounts?.entries?.isEmpty() == true
-            val active = accounts?.active
-            account = active
-            connection.text = when {
-                active != null -> getString(R.string.plan_status, active.model.ifBlank {
-                    getString(if (active.managed) R.string.codex_auto_model else R.string.auto_model)
-                })
-                firstLogin -> getString(if (CodexEngine.available(this@TaskActivity)) R.string.codex_login else R.string.continue_chatgpt)
-                else -> getString(R.string.open_account)
-            }
-            usage.isVisible = active != null
-            connection.isEnabled = !working
+            account = accounts?.active
+            ui.account.text = account?.label ?: getString(R.string.chat_login)
+            ui.model.text = account?.let {
+                it.model.ifBlank { if (it.managed) "Codex" else "ChatGPT" }
+            } ?: getString(R.string.chat_login)
+            ui.model.isVisible = true
+            updateTitle()
         }
     }
 
-    private fun review() {
+    private fun updateTitle() {
+        val name = summaries.find { it.id == chat }?.title
+        ui.title.textSize = if (name == null) 19f else 16f
+        ui.title.text = name ?: getString(R.string.title)
+        ui.title.contentDescription = ui.title.text.toString() + ", " + getString(R.string.chat_model)
+    }
+
+    fun hideKeyboard() {
+        getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(prompt.windowToken, 0)
+    }
+
+    private fun setDraft(value: String) {
+        prompt.setText(value)
+        prompt.setSelection(prompt.length())
+    }
+
+    private fun navigate(screen: Class<*>) {
         if (working) return toast(R.string.run_busy)
+        ui.drawer.closeDrawers()
+        startActivity(Intent(this, screen))
+    }
+
+    fun settings() = navigate(AgentSettingsActivity::class.java)
+    fun openRunSettings() = navigate(RunSettingsActivity::class.java)
+    fun openAccount() {
+        if (working) return toast(R.string.run_busy)
+        ui.drawer.closeDrawers()
+        startActivity(Intent(this, ChatGptActivity::class.java).putExtra("login", firstLogin))
+    }
+
+    fun showAccountMenu() {
+        ChatSheet(this).apply {
+            item(R.drawable.ch_user, R.string.chat_model, ::openAccount)
+            if (account != null) item(R.drawable.ch_globe, R.string.chat_usage) { managePlan() }
+            item(R.drawable.ch_settings, R.string.chat_settings, ::settings)
+        }.show()
+    }
+
+    fun showTools() {
+        if (working) return
+        hideKeyboard()
+        ChatSheet(this).apply {
+            if (prompt.text.isNotBlank() && autoSend) {
+                item(R.drawable.ch_shield, R.string.review_schedule, ::reviewDraft)
+            }
+            item(R.drawable.ch_globe, R.string.chat_web) {
+                val text = prompt.text.toString()
+                setDraft(if (text.startsWith("/web ")) text.drop(5) else "/web $text")
+                prompt.requestFocus()
+                prompt.post { getSystemService(InputMethodManager::class.java).showSoftInput(prompt, 0) }
+            }
+            item(R.drawable.ch_display, R.string.preview_start) {
+                if (SessionProvider.connectedSession() != null) navigate(PreviewActivity::class.java)
+                else { toast(R.string.preview_offline); settings() }
+            }
+            item(R.drawable.ch_mark, R.string.chat_skills) { navigate(SkillsActivity::class.java) }
+            item(R.drawable.ch_folder, R.string.files) { navigate(FilesActivity::class.java) }
+        }.show()
+    }
+
+    fun viewDisplay() {
+        val work = AgentWork.active ?: return
+        if (work.preview != null && unlocked()) startActivity(AgentViewer.intent(this, work.id))
+    }
+
+    fun dictate() {
+        if (working) return
+        runCatching {
+            voice.launch(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM))
+        }.onFailure { toast(R.string.voice_missing) }
+    }
+
+    fun export(turn: Turn) {
+        val doc = turn.report ?: return
+        val formats = listOf("html" to "text/html", "pdf" to "application/pdf",
+            "pptx" to "application/vnd.openxmlformats-officedocument.presentationml.presentation")
+        MaterialAlertDialogBuilder(this).setTitle(R.string.chat_export)
+            .setItems(formats.map { it.first.uppercase() }.toTypedArray()) { _, index ->
+                val (format, mime) = formats[index]
+                saving = format
+                exportId = turn.id
+                val name = doc.title.filter { it.isLetterOrDigit() || it == ' ' }.trim().take(55)
+                save.launch(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType(mime).putExtra(Intent.EXTRA_TITLE, "${name.ifEmpty { "Supernova" }}.$format"))
+            }.show()
+    }
+
+    fun openHistory() {
+        hideKeyboard()
+        ui.search.text.clear()
+        ui.historyScroll.scrollTo(0, 0)
+        ui.drawer.openDrawer(GravityCompat.START)
+    }
+
+    fun newChat() = choose(UUID.randomUUID().toString())
+
+    private fun choose(id: String) {
+        if (working) return toast(R.string.run_busy)
+        ui.drawer.closeDrawers()
+        hideKeyboard()
+        if (id == chat) return
+        ready = false
+        chat = id
+        limit = PAGE
+        transient = null
+        turns = emptyList()
+        setDraft("")
+        render()
+        refresh()
+    }
+
+    fun filterHistory() {
+        val panel = ui.history
+        val query = ui.search.text.toString().trim()
+        val rows = summaries.filter { it.title.contains(query, true) || it.preview.contains(query, true) }
+        ui.clear.isVisible = summaries.isNotEmpty()
+        panel.removeAllViews()
+        if (rows.isEmpty()) {
+            panel.place(caption(15, color = R.color.ch_faint).apply {
+                gravity = Gravity.CENTER
+                setText(if (query.isBlank()) R.string.chat_empty else R.string.chat_no_match)
+            }, top = 38)
+            return
+        }
+        val midnight = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val today = midnight.timeInMillis
+        midnight.add(Calendar.DATE, -1)
+        var group = 0
+        for (summary in rows) {
+            val section = when {
+                summary.time >= today -> R.string.chat_today
+                summary.time >= midnight.timeInMillis -> R.string.chat_yesterday
+                else -> R.string.chat_older
+            }
+            if (section != group) {
+                group = section
+                panel.place(caption(13, true, R.color.ch_faint).apply { setText(section) }, top = 18, start = 14, bottom = 6)
+            }
+            val row = stack().apply {
+                background = press(16, if (chat == summary.id) R.color.ch_chip else null)
+                setPadding(px(14), px(12), px(14), px(12))
+                place(caption(16, true).apply { text = summary.title; oneLine() })
+                place(caption(13, color = R.color.ch_faint).apply { text = summary.preview; oneLine() }, top = 3)
+                setOnClickListener { choose(summary.id) }
+                setOnLongClickListener { remove(summary.id); true }
+            }
+            panel.place(row)
+        }
+        panel.place(caption(12, color = R.color.ch_faint).apply { setText(R.string.chat_info) },
+            top = 24, start = 14, bottom = 14)
+    }
+
+    fun clearAll() = remove(null)
+
+    private fun remove(id: String?) {
+        if (working) return toast(R.string.run_busy)
+        val title = if (id == null) R.string.clear_history else R.string.chat_delete
+        confirm(title, getString(if (id == null) R.string.clear_check else R.string.chat_confirm_delete), title) {
+            lifecycleScope.launch {
+                withContext(Dispatchers.IO) { tasks.delete(id) }
+                if (id == null || id == chat) newChat()
+            }
+        }
+    }
+
+    fun loadMore() {
+        limit += PAGE
+        refresh(earlier = true)
+    }
+
+    private fun refresh(earlier: Boolean = false) {
+        loading?.cancel()
+        val id = chat
+        val count = limit
+        loading = lifecycleScope.launch {
+            val (recent, messages) = try {
+                withContext(Dispatchers.IO) { tasks.conversations() to tasks.messages(id, count + 1) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) { return@launch toast(R.string.chat_error) }
+            val old = turns
+            val more = hasEarlier
+            hasEarlier = messages.size > count
+            turns = messages.takeLast(count)
+            summaries = recent
+            ready = true
+            updateTitle()
+            filterHistory()
+            render(earlier, old != turns, more != hasEarlier)
+        }
+    }
+
+    private fun render(earlier: Boolean = false, scroll: Boolean = true, pageChanged: Boolean = false) {
+        val items = turns + listOfNotNull(transient)
+        val previousCount = adapter.itemCount
+        val manager = ui.list.layoutManager as LinearLayoutManager
+        val canFollow = !ui.list.canScrollVertically(1) || previousCount < items.size
+        ui.showMessages(items.isNotEmpty())
+        adapter.submitList(items) {
+            if (pageChanged && items.isNotEmpty()) adapter.notifyItemChanged(0)
+            if (earlier) manager.scrollToPositionWithOffset((items.size - previousCount).coerceAtLeast(0), 0)
+            else if (scroll && items.isNotEmpty() && canFollow) manager.scrollToPositionWithOffset(items.lastIndex, 0)
+        }
+        val stop = canStop()
+        ui.send.setImageResource(if (stop) R.drawable.ch_stop else R.drawable.ch_send)
+        ui.send.contentDescription = getString(when {
+            stop -> R.string.task_stop
+            autoSend -> R.string.send_now
+            else -> R.string.chat_send
+        })
+        ui.send.tooltipText = ui.send.contentDescription
+        ui.mic.isEnabled = !working
+        ui.tools.isEnabled = !working
+        ui.viewer.isVisible = AgentWork.active?.preview != null
+        ui.tools.isVisible = !ui.viewer.isVisible
+        ui.send.isEnabled = ready || stop
+        ui.updateSend()
+    }
+
+    fun canStop() = working
+
+    fun cancelScheduled(turn: Turn) {
+        if (turn.pending) lifecycleScope.launch(Dispatchers.IO) { tasks.cancel(turn.id) }
+    }
+
+    fun sendOrStop() {
+        if (working) { AgentWork.active?.stop(); return }
+        sendDraft(forceReview = false)
+    }
+
+    fun reviewDraft() {
+        if (!working) sendDraft(forceReview = true)
+    }
+
+    private fun sendDraft(forceReview: Boolean) {
+        if (!ready) return
+        val raw = prompt.text.toString().trim()
+        val request = TaskPrompt.parse(raw) ?: run { prompt.requestFocus(); return }
         val active = account ?: return openAccount()
-        val previous = if (follow.isChecked) report?.plain()?.take(9000) else null
-        val raw = prompt.text.toString()
-        val draft = TaskPrompt.parse(raw, previous)
-        if (draft == null) { prompt.requestFocus(); return }
-        val request = active.bind(draft)
-        val text = request.getString("prompt")
         val mention = SkillChoice.mention(raw)
         if (mention != null && enabledSkills.none { it.name == mention }) return toast(R.string.skill_missing)
-        interaction.review(active, text, request.getString("mode") == "research", enabledSkills, mention,
-            { schedule(request) }) { options ->
-            if (options == null) submit(request, System.currentTimeMillis())
-            else runChat(active, raw.trim(), previous, options)
+        val memory = ChatMemory.recent(turns)
+        val id = chat
+        active.bind(request)
+        hideKeyboard()
+        interaction.review(active, request.getString("prompt"), request.getString("mode") == "research",
+            enabledSkills, mention, memory, forceReview, { previous ->
+                if (chat == id) schedule(request.put("previous", previous))
+            }) { options, previous ->
+            if (chat != id || account?.session != active.session || working) return@review
+            if (options == null) submit(request.put("previous", previous), System.currentTimeMillis())
+            else runChat(active, raw, previous, options)
         }
     }
 
     private fun runChat(active: PlanAccount, goal: String, previous: String?, options: AgentOptions) {
         if (working || !unlocked()) return
-        selected = null
-        report = null
-        render()
-        working = true
-        connection.isEnabled = false
-        usage.isEnabled = false
-        prompt.isEnabled = false
-        follow.isChecked = false
-        cancel.isVisible = true
-        scroll.post { scroll.smoothScrollTo(0, state.top) }
-        interactive = lifecycleScope.launch {
-            val objective = SkillChoice.mention(goal)?.let { goal.drop(it.length + 1).trim().ifEmpty { goal } } ?: goal
-            val agent = ChatAgent(this@TaskActivity, interaction, active, options, objective) { state.text = it }
-            var failure = 0
-            try {
-                val response = agent.run(previous)
-                response.report()
-                val request = JSONObject().put("prompt", goal).put("mode", "chat")
-                selected = withContext(Dispatchers.IO) { tasks.completed(request, response) }
-            } catch (e: CancellationException) {
-                failure = R.string.task_cancelled
-                throw e
-            } catch (e: ToolStopped) {
-                failure = e.messageId
-            } catch (e: PlanFailure) {
-                failure = when (e.reason) {
-                    "sensitive" -> R.string.run_sensitive
-                    "scope" -> R.string.run_scope
-                    "run_busy" -> R.string.run_busy
-                    "run_alerts" -> R.string.run_alerts
-                    else -> planMessage(e.reason)
-                }
-            } catch (_: SecurityException) { failure = R.string.tool_permission_denied }
-            catch (_: TooManyFiles) { failure = R.string.tool_too_large }
-            catch (_: Exception) { failure = R.string.tool_failed }
-            finally {
-                working = false
-                connection.isEnabled = true
-                usage.isEnabled = true
-                prompt.isEnabled = true
-                render()
-                if (failure != 0) state.text = listOf(agent.receipt(), getString(failure))
-                    .filter { it.isNotBlank() }.joinToString("\n")
-                scroll.post { scroll.smoothScrollTo(0, state.top) }
-            }
-        }
+        if (!AgentWork.startChat(this, chat, goal, active, previous, options)) return toast(R.string.run_busy)
+        setDraft("")
+        prompt.clearFocus()
+        AgentWork.state.value?.let(::observeTurn)
+    }
+
+    private fun confirm(title: Int, message: String, positive: Int, yes: () -> Unit) {
+        MaterialAlertDialogBuilder(this).setTitle(title).setMessage(message)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(positive) { _, _ -> yes() }.show()
     }
 
     private fun schedule(request: JSONObject) {
@@ -310,61 +499,27 @@ internal class TaskActivity : ToolActivity(R.string.workspace) {
     }
 
     private fun submit(request: JSONObject, time: Long) {
+        val id = chat
+        ready = false
+        ui.send.isEnabled = false
         lifecycleScope.launch {
             try {
-                selected = withContext(Dispatchers.IO) { tasks.submit(request, time) }
-                follow.isChecked = false
-                render()
-                scroll.post { scroll.smoothScrollTo(0, state.top) }
+                withContext(Dispatchers.IO) { tasks.submit(id, request, time) }
+                if (id == chat) {
+                    transient = null
+                    setDraft("")
+                    refresh()
+                }
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Exception) { toast(R.string.task_failed) }
-        }
-    }
-
-    private fun render() {
-        if (working) return
-        val job = current()
-        val status = job?.optString("state")
-        report = job?.optJSONObject("result")?.report()
-        state.text = when (status) {
-            "queued" -> getString(R.string.scheduled, DateFormat.getDateTimeInstance().format(Date(job.getLong("time"))))
-            "running" -> getString(R.string.task_wait)
-            "cancelled" -> getString(R.string.task_cancelled)
-            "done" -> {
-                val steps = job.optJSONObject("result")?.optJSONArray("toolsUsed")
-                val trace = if (steps == null) "" else (0 until steps.length()).joinToString(" → ") { steps.getString(it) }
-                listOf(trace, getString(R.string.task_done)).filter { it.isNotBlank() }.joinToString("\n")
+            } catch (_: Exception) {
+                toast(R.string.task_failed)
+                refresh()
             }
-            null -> ""
-            else -> getString(planMessage(status))
         }
-        cancel.isVisible = status == "running" || status == "queued"
-        exports.isVisible = report != null
-        follow.isVisible = report != null
-        result.text = report?.plain()
-    }
-
-    private fun history() {
-        if (working) return toast(R.string.run_busy)
-        val recent = tasks.history()
-        if (recent.isEmpty()) return toast(R.string.history_none)
-        val rows = recent.map {
-            val date = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(it.getLong("created")))
-            date + "  " + it.getJSONObject("request").getString("prompt").take(64)
-        }.toTypedArray()
-        MaterialAlertDialogBuilder(this).setTitle(R.string.history)
-            .setItems(rows) { _, i -> choose(recent[i].getString("id")) }
-            .setNegativeButton(android.R.string.cancel, null)
-            .setNeutralButton(R.string.clear_history) { _, _ ->
-                confirm(R.string.clear_history, getString(R.string.clear_check), R.string.clear_history) {
-                    lifecycleScope.launch {
-                        withContext(Dispatchers.IO) { tasks.clear() }
-                        choose(null)
-                    }
-                }
-            }.show()
     }
 
     private fun toast(id: Int) = Toast.makeText(this, id, Toast.LENGTH_LONG).show()
+
+    private companion object { const val PAGE = 30 }
 }

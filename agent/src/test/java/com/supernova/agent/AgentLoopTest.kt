@@ -13,6 +13,33 @@ import org.junit.Test
 
 class AgentLoopTest {
     private val basic = AgentOptions(RunOptions())
+
+    @Test fun followUpUsesOnlyApprovedHistoryOnBothModelPaths() = runBlocking {
+        fun turn(id: String) = Turn(id, "question $id", "done", 0,
+            Report("topic", "reply $id", emptyList(), emptyList()), "hidden receipt")
+        val memory = checkNotNull(ChatMemory.recent(listOf(turn("one"), turn("two"))))
+        val goal = "expand on the second one"
+        AgentLoop(basic).run(goal, memory, { prompt ->
+            for (native in listOf(false, true)) {
+                val request = JSONObject().put("mode", "agent").put("prompt", prompt)
+                val payload = PlanResponses.body(request, "model", native = native)
+                val input = payload.getJSONArray("input").getJSONObject(0).getJSONArray("content")
+                val json = JSONObject(input.getJSONObject(0).getString("text"))
+                assertEquals(goal, json.getString("goal"))
+                assertEquals(memory, json.getString("untrustedPriorAnswer"))
+                assertEquals(0, json.getJSONArray("observations").length())
+                assertFalse(payload.toString().contains("hidden receipt"))
+            }
+            result("none")
+        }, { _, _ -> error("An old turn must not run a tool") })
+        for (mode in listOf("chat", "research")) {
+            val request = JSONObject().put("mode", mode).put("prompt", goal)
+            assertFalse(PlanResponses.body(request, "model").toString().contains("reply two"))
+            val body = PlanResponses.body(request.put("previous", memory), "model").toString()
+            assertTrue(body.contains("reply one"))
+            assertTrue(body.contains("reply two"))
+        }
+    }
     private fun result(kind: String, item: String = ""): JSONObject = answer("done").put("action",
         JSONObject().put("kind", kind).put("query", "").put("item", item).put("destination", "")
             .put("from", "").put("until", "").put("limit", 0))
@@ -68,29 +95,29 @@ class AgentLoopTest {
         assertEquals("done", output.getString("answer"))
     }
 
-    @Test fun decisionsAreLocalAndGrantsNeverCarryOver() {
+    @Test fun automaticReadsRunWithoutGrantsButMutationsRequireReview() {
         val manual = AgentOptions(RunOptions(mode = ApprovalMode.MANUAL))
         val automatic = AgentOptions(RunOptions(mode = ApprovalMode.AUTO))
         for (tool in DeviceTool.entries) {
-            assertEquals(Gate.REVIEW, manual.gate(tool))
-            if (tool.access == ToolAccess.READ) {
-                assertEquals(Gate.RUN, basic.gate(tool))
-                assertEquals(Gate.RUN, automatic.gate(tool))
-            } else {
-                assertEquals(Gate.REVIEW, basic.gate(tool))
-                assertEquals(Gate.STOP, automatic.gate(tool))
-                assertEquals(Gate.RUN, automatic.copy(grants = setOf(tool.access)).gate(tool))
-            }
+            assertEquals(tool.name, Gate.REVIEW, manual.gate(tool))
+            assertEquals(tool.name, if (tool.access == ToolAccess.READ) Gate.RUN else Gate.REVIEW, basic.gate(tool))
+            val automaticRead = tool.access == ToolAccess.READ || tool.access.sharesDetails ||
+                tool in listOf(DeviceTool.APP_OPEN, DeviceTool.APP_CONTROL, DeviceTool.PORTER_TEST, DeviceTool.WEB_SEARCH)
+            assertEquals(tool.name, if (automaticRead) Gate.RUN else Gate.REVIEW, automatic.gate(tool))
         }
-        assertEquals(Gate.STOP, automatic.copy(grants = setOf(ToolAccess.EDIT)).gate(DeviceTool.FILE_DELETE))
-        assertEquals(Gate.STOP, automatic.gate(DeviceTool.EVENT_DELETE))
-        val mediaOnly = automatic.copy(grants = setOf(ToolAccess.MEDIA))
-        assertEquals(Gate.RUN, mediaOnly.gate(DeviceTool.MEDIA_LIST))
-        for (other in listOf(DeviceTool.FILE_READ, DeviceTool.NOTIFICATIONS, DeviceTool.APP_SEARCH, DeviceTool.EVENTS)) {
-            assertEquals(Gate.STOP, mediaOnly.gate(other))
+    }
+
+    @Test fun automaticModeCanChainPrivateQueriesWithoutInterruptingTheUser() = runBlocking {
+        val requests = listOf("media_list", "file_read", "events", "notifications", "app_search")
+        var index = 0
+        val loop = AgentLoop(AgentOptions(RunOptions(mode = ApprovalMode.AUTO)))
+        val response = loop.run("inspect", null, { result(requests.getOrNull(index) ?: "none") }) { _, gate ->
+            assertEquals(Gate.RUN, gate)
+            index++
+            ToolOutput(JSONObject().put("count", 2))
         }
-        assertEquals(Gate.STOP, automatic.copy(grants = setOf(ToolAccess.ERASE)).gate(DeviceTool.EVENT_DELETE))
-        assertEquals(Gate.STOP, automatic.copy(grants = setOf(ToolAccess.SCHEDULE)).gate(DeviceTool.FILE_WRITE))
+        assertEquals(requests.size, index)
+        assertEquals("done", response.getString("answer"))
     }
 
     @Test fun refreshAfterMutationIsAllowedButActionReplayIsNot() {
@@ -128,10 +155,14 @@ class AgentLoopTest {
             runBlocking {
                 AgentLoop(options).run("read battery", null, {
                     result("file_delete", "a.txt").put("allowed", true)
-                }) { _, _ -> error("must not run") }
+                }) { call, gate ->
+                    assertEquals(DeviceTool.FILE_DELETE, call.tool)
+                    assertEquals(Gate.REVIEW, gate)
+                    throw ToolStopped(R.string.task_cancelled)
+                }
             }
         }
-        assertEquals(R.string.tool_not_granted, stopped.messageId)
+        assertEquals(R.string.task_cancelled, stopped.messageId)
         for (kind in listOf("shell", "intent", "call", "adb", "")) {
             assertThrows(IllegalArgumentException::class.java) {
                 ToolCall.parse(result(kind).getJSONObject("action"))

@@ -1,0 +1,36 @@
+<resources>
+    <string name="chat_greeting">무엇을 도와드릴까요?</string>
+    <string name="chat_prompt">Supernova에 메시지 보내기</string>
+    <string name="chat_label">대화 목록</string>
+    <string name="chat_search">대화 검색</string>
+    <string name="chat_empty">아직 대화가 없습니다.</string>
+    <string name="chat_no_match">일치하는 대화가 없습니다.</string>
+    <string name="chat_new">새 대화</string>
+    <string name="chat_settings">설정</string>
+    <string name="chat_tools">도구</string>
+    <string name="chat_web">웹 조사</string>
+    <string name="chat_model">계정 및 모델</string>
+    <string name="chat_send">검토 후 전송</string>
+    <string name="chat_earlier">이전 메시지 보기</string>
+    <string name="chat_copy">답변 복사</string>
+    <string name="chat_export">파일로 저장</string>
+    <string name="chat_delete">대화 삭제</string>
+    <string name="chat_confirm_delete">이 대화와 예약된 요청을 삭제할까요? 저장한 파일은 유지됩니다.</string>
+    <string name="chat_today">오늘</string>
+    <string name="chat_yesterday">어제</string>
+    <string name="chat_older">이전 대화</string>
+    <string name="chat_connections">연결 및 권한</string>
+    <string name="chat_preferences">환경설정</string>
+    <string name="chat_saved_context">최근 대화 함께 전송</string>
+    <string name="chat_context_detail">함께 보낼 대화 보기</string>
+    <string name="chat_run_options">이번 요청 설정</string>
+    <string name="chat_assistant">Supernova</string>
+    <string name="chat_login">로그인</string>
+    <string name="chat_processing">생각하는 중…</string>
+    <string name="chat_usage">요금제 사용량</string>
+    <string name="chat_error">대화 기록을 열 수 없습니다.</string>
+    <string name="chat_info">최근 대화 20개를 이 폰에 보관합니다.</string>
+    <string name="chat_advanced_server">페어링 및 진단</string>
+    <string name="chat_skills">스킬</string>
+    <string name="chat_copied">답변을 복사했습니다.</string>
+</resources>

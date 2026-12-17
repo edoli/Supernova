@@ -4,8 +4,20 @@ The launcher opens **Settings → Labs → Supernova Agent** after verifying the
 
 ## Chat tools
 
-Start a draft with `/ai ` in launcher search. Review the goal and choose the
-approval mode before sending. Ordinary chat can request device information,
+The chat screen is the default entry point. Open the menu to browse conversations
+or manage settings. Both launcher drafts and shared text start a fresh chat.
+Previously saved tasks are imported as separate conversations, preserving work IDs.
+History is local and shared between accounts on the device. Before sending, the
+user can review or exclude recent turns. Only a bounded, read-only transcript is
+passed to the model. A new request has its own approval scope and tool state.
+The save icon below a reply opens the document export menu.
+
+Start a draft with `/ai ` in launcher search. In Full autonomy, Send immediately
+starts the request. Long-press Send to review, change options or schedule.
+Other modes show a review first. Full autonomy allows reads, sharing their
+results with OpenAI, web research and ordinary app navigation without prompts.
+Each file or calendar change and explicit Porter start or stop requires approval.
+Ordinary chat can request device information,
 media counts or metadata, shared files, calendar
 events, current notifications, launchable apps, screen control, Porter and
 web research. Device data tools work without Porter. Only virtual displays
@@ -18,6 +30,20 @@ Android APIs. The model cannot supply shell commands, raw intents or provider
 URIs. Opening an app, screen control and web research finish the tool loop.
 The foreground task owns the screen session. Reopening history and executing
 a scheduled request do not replay actions.
+
+App tools share the launcher's Korean and English names. `app_search` accepts
+aliases and returns an `item` for each installed launcher entry. In Full
+autonomy, the planner can use a uniquely named target or choose an entry
+returned by a search in this request. A follow-up can refer to the previous
+app without naming it again. Unresolved targets return `app_search_required`
+or `app_not_found` to the planner. Only manual and selective modes show the
+app picker for ambiguous names. The display loop stays bound to one package.
+
+The `read-messages` skill guides the planner to pass the selected entry as the
+`notifications` tool's `item`. The Agent filters by source package before
+reading notification text. An optional `query` narrows results by sender or
+content. Active notifications cannot establish an unread count. The planner
+can use `app_control` to inspect the same app when needed and within scope.
 
 ### Skills in immediate chat
 
@@ -70,7 +96,7 @@ and test notifications only. The probes create and remove test data.
 ## First connection for virtual displays
 
 1. On a trusted Wi-Fi network, enable Wireless debugging in Developer options.
-2. Choose **Pair via notification** in Agent. Allow the notification and choose **Pair device with pairing code** in Android settings.
+2. Open the conversation menu and choose **Settings → Pairing and diagnostics → Pair via notification**. Allow the notification and choose **Pair device with pairing code** in Android settings.
 3. Keep that dialog open. Reply to the Agent notification with the six digits on the phone. The code is never saved by Agent. Alternatively use split screen and enter the code directly.
 4. Return to Agent and choose **Start server**. The server is ready after the Agent receives and verifies a live Binder from UID 2000. If service discovery fails, enter the local port manually. The temporary pairing port differs from the connection port.
 5. **Open an app on a virtual display** opens a searchable list of launcher entries. Select an app to preview it. **Test virtual display** still runs the quick blank-display check.
@@ -81,11 +107,11 @@ and test notifications only. The probes create and remove test data.
 
 The Agent supplies a Surface to Porter. The server verifies a launchable, exported component for the primary user and opens it on one private 720 × 1280 display at 320 dpi. The preview accepts manual input and can run a user-approved task. Porter restricts input to its private display. Phone tasks use the optional Agent accessibility service and require a stop notification.
 
-**App control** opens a task for one selected app. **Run settings** sets defaults for new tasks. Manual mode asks before every action. Selective mode runs routine navigation and requests approval for sensitive or unclear actions. Full autonomy uses task-specific grants and stops on recognized sensitive actions outside those grants. Classification can make mistakes. Each step sends a fresh observation to OpenAI. See [privacy details](../PRIVACY.md#optional-supernova-agent).
+Request app control in chat. **Settings → Run settings** sets defaults for new tasks. Manual mode asks before every action. Selective mode runs routine navigation and requests approval for sensitive or unclear actions. Full autonomy skips the initial review and asks for a single action at a time when it detects a sensitive operation such as sending a message, making a payment, deleting data or changing settings. Classification can make mistakes. Each step sends a fresh observation to OpenAI. See [privacy details](../PRIVACY.md#optional-supernova-agent).
 
 On supported phones, Porter creates a private trusted display with independent focus so the phone keeps keyboard focus during preview input. It uses the original private display settings if the shell lacks permission or the combined focus flags are unavailable. See the [S23 Ultra routing experiment](agent-display-experiment.ko.md) for the device-specific results.
 
-Android may move an existing window to the preview and close it when the display ends. Save important work first. Porter checks for existing tasks across displays before launch. If it finds one or cannot verify the task list, a manual launch requires confirmation and an automated launch stops. The check is a snapshot and cannot guarantee a separate app instance. Porter checks the target before new gestures, keys and text. It never redirects preview input to the phone.
+Porter checks for existing tasks across displays before launch. In Full autonomy a live virtual task automatically retries with window reuse enabled when it detects an existing task. Android may move the original window and close it when the display ends. Save important work first. Other automated modes stop on a conflict. An unverifiable task list stops automation in all modes. A manual preview still asks before continuing. Porter checks the target before new gestures, keys and text. It never redirects preview input to the phone.
 
 Apps that require a particular display or block capture may show a blank or incomplete preview. Unless explicitly kept, the display closes when the preview activity stops, including on rotation or switching apps.
 
@@ -115,6 +141,22 @@ adb shell am start -W --display 0 -n com.supernova.agent.debug.test/com.supernov
 adb shell input keyevent KEYCODE_HOME
 adb shell am instrument -w -e routing true com.supernova.agent.debug.test/com.supernova.agent.PorterSessionTest
 adb shell am force-stop com.supernova.agent.debug.test
+```
+
+For an existing destination window, run the following checks on an unlocked
+test phone with the debug Agent accessibility service off. The first check
+exercises the Porter input loop. The second uses app search and the actual
+AUTO preview UI with a scripted target. Both expect a white upper panel
+from the original activity. A new instance would have a red upper panel.
+
+```powershell
+foreach ($probe in @("routing", "tools")) {
+    $value = if ($probe -eq "routing") { "reuse" } else { "auto-preview" }
+    adb shell am start -W --display 0 -n com.supernova.agent.debug.test/com.supernova.agent.fixture.ColorActivity --ez phoneStart true
+    adb shell input keyevent KEYCODE_HOME
+    adb shell am instrument -w -e $probe $value com.supernova.agent.debug.test/com.supernova.agent.PorterSessionTest
+    adb shell am force-stop com.supernova.agent.debug.test
+}
 ```
 
 See the [Porter import notes](../third-party/porter/README.md) for provenance and the scope of the fork.

@@ -123,12 +123,19 @@ internal object AgentToolsProbe {
             withTimeout(45000) { while (AgentNotifications.current == null) delay(250) }
             delay(400)
             val service = checkNotNull(AgentNotifications.current)
-            check(service.list(ToolCall(DeviceTool.NOTIFICATIONS, marker)).getJSONArray("items").length() == 0)
-            val other = service.list(ToolCall(DeviceTool.NOTIFICATIONS, "SupernovaNoticeFixture")).getJSONArray("items")
+            fun notices(pkg: String?, query: String) =
+                service.list(NotificationFilter(pkg, query), 20).getJSONArray("items")
+            check(notices(null, marker).length() == 0)
+            val other = notices(null, "SupernovaNoticeFixture")
             check(other.length() == 1)
             check(other.getJSONObject(0).getString("title").contains("SupernovaNoticeFixture"))
+            val actual = other.getJSONObject(0).getString("package")
+            check(notices(actual, "SupernovaNoticeFixture").length() == 1)
+            check(notices("$actual.other", "SupernovaNoticeFixture").length() == 0)
+            check(SkillStore(context).list().single { it.skill.name == "read-messages" }.enabled)
+            check(context.launchableApps().isNotEmpty())
         } finally { manager.cancel(845) }
-        return "OK. Active test notification only, own notices and sensitive text excluded."
+        return "OK. Inbox skill, app discovery, exact package filter, own and sensitive notification exclusion."
     }
 
     private suspend fun folder(test: Instrumentation, directory: String, marker: String): String {

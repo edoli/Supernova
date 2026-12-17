@@ -34,10 +34,12 @@ internal class VirtualAppDisplay(private val shell: Context) {
 
         if (!allowExistingTask) launchConflict(activity.packageName)?.let { return it }
 
-        val intent = Intent.makeMainActivity(activity).addFlags(
-            Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK or
-                Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS
-        )
+        // On an approved retry ask Android to reuse the task on the private display.
+        // MULTIPLE_TASK would explicitly request another instance instead.
+        val intent = Intent.makeMainActivity(activity).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (!allowExistingTask) {
+            intent.addFlags(Intent.FLAG_ACTIVITY_MULTIPLE_TASK or Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS)
+        }
         val displays = shell.getSystemService(DisplayManager::class.java)
         val display = createDisplay(displays, output)
         try {

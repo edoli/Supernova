@@ -1,6 +1,6 @@
 # Privacy policy
 
-Effective 13 December 2026. Applies to the Supernova launcher app
+Effective 16 December 2026. Applies to the Supernova launcher app
 (`com.supernova.launcher`) wherever it is installed from: Google Play,
 F-Droid or GitHub.
 
@@ -14,23 +14,35 @@ and nothing is sent to the developer.
 
 The [companion app](agent/README.md) has a separate package and permissions.
 Opening it from the launcher can pass a draft containing your query or the
-selected personal app's name and package. Sending a request requires a separate
-confirmation. Approved text and optional screen attachments go directly
+selected personal app's name and package. In Full autonomy, tapping Send
+immediately starts the request. Long-press Send to review or schedule it.
+Other modes show a review first. Text and optional screen attachments go directly
 from the phone to OpenAI using the selected ChatGPT plan. Research requests
 use web search. A scheduled request runs later using the approved text and
-session. The Agent asks for non-stored Responses and keeps up to 20 tasks
-locally until cleared. The standalone folder organizer works offline.
+session. The Agent asks for non-stored Responses and keeps up to 20 conversations
+on this phone. When space is needed, it removes the oldest conversation without
+pending work. Long-press a conversation to delete it or use the bin in the
+conversation list to remove all of them. This also cancels their scheduled
+requests. The standalone folder organizer works offline.
 
 An immediate chat can make several requests to OpenAI using the goal, local
-time, optional previous answer and recent tool results. Manual mode requests
+time, recent conversation and recent tool results. By default, the Agent includes
+up to 12 recent question and answer pairs from the selected conversation,
+limited to 9,000 characters. You can inspect or exclude them in the review.
+Device history stays on this phone when you switch accounts. Check the selected
+account before continuing a conversation. Manual mode requests
 approval for each tool. In selective mode the Agent can send device status,
 Porter status and media counts with their filters and scope after the initial
 confirmation. Counting images does not upload images or their filenames.
-You can review private results before sending them. These can include media
-metadata, file paths, text excerpts, app names, calendar entries and active
-notification text. File and calendar changes can send results back to OpenAI
-and changes in synced accounts may propagate to other devices. Full autonomy
-can skip individual reviews for categories you enable for that request.
+In manual and selective modes you can review private results before sending
+them. Full autonomy sends results to OpenAI without further prompts, including
+media metadata, file paths, text excerpts, app names, calendar entries and
+active notification text. It can search the web, choose an installed app
+using the request, included conversation and app search results, and start
+screen control, including temporarily starting a paired Porter server.
+File and calendar changes require approval for each operation. The results
+can be sent back to OpenAI and changes in synced accounts may propagate to
+other devices.
 The final answer can contain private information and is saved with the task.
 
 Skills are optional text instructions saved on the phone. In automatic
@@ -52,12 +64,25 @@ The folder picker can retain access for undo after batch organization.
 If enabled, notification access lets Android deliver notifications to the
 Agent service. It queries current notifications on demand, filters likely
 sensitive content and does not maintain a notification history. Filtering
-can miss sensitive text. Revoke notification access in Android Settings.
+can miss sensitive text. An app-specific lookup filters notifications by
+source package. To check messages the Agent can also inspect the app screen.
+Opening a conversation may mark messages as read. Revoke notification access
+in Android Settings.
 Scheduled requests do not run these phone tools.
 
-An app control task can make multiple requests after you review the app,
-goal, account, limits and approval mode. Each step shares the goal, recent
-actions and either visible UI labels and coordinates or a virtual display
+A turn you start in chat can continue when you switch apps or close the
+conversation. A foreground service runs until completion, cancellation or
+the task time limit. Use the notification or return to the Agent to stop it.
+Viewing the virtual display is optional. Closing the viewer does not stop
+the task or change which screen data is sent to OpenAI.
+
+An app control task can make multiple requests. In Full autonomy, routine
+navigation proceeds automatically. The Agent asks before actions it identifies
+as sensitive, such as sending a message or paying. Detection can miss actions.
+Full autonomy may move an existing app window to the virtual display without
+another prompt. The window may close when the display ends. Each step shares
+the goal, app identity, up to 300 characters each from the last two included
+user questions, recent actions and either visible UI labels and coordinates or a virtual display
 image with OpenAI. Images may include private data. The optional Agent
 accessibility service reads the selected app on demand and can act on its
 controls. Phone tasks require this service and an ongoing notification.

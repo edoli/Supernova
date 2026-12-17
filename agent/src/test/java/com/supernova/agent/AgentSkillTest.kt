@@ -139,7 +139,7 @@ class AgentSkillTest {
             }
         }
         assertEquals(R.string.skill_missing, failure.messageId)
-        assertEquals(Gate.STOP, options.gate(DeviceTool.FILE_DELETE))
+        assertEquals(Gate.REVIEW, options.gate(DeviceTool.FILE_DELETE))
         assertThrows(IllegalArgumentException::class.java) { ToolCall.parse(result("use_skill", skill.name).getJSONObject("action")) }
     }
 

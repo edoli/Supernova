@@ -17,6 +17,7 @@ import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
+import java.util.UUID
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
@@ -49,6 +50,11 @@ internal class RunForm(panel: LinearLayout, draft: String, virtualOnly: Boolean)
     val options get() = defaults.copy(mode = mode.mode(),
         screen = TargetScreen.entries[environment?.selectedItemPosition ?: 0])
     val image get() = options.screen == TargetScreen.VIRTUAL && source.selectedItemPosition == 1
+    fun bindStart(button: TextView) {
+        fun update() = button.setText(if (options.mode == ApprovalMode.AUTO) R.string.run_start else R.string.run_review)
+        update()
+        mode.setOnCheckedChangeListener { _, _ -> update() }
+    }
 
     init {
         source.isVisible = options.screen == TargetScreen.VIRTUAL
@@ -62,6 +68,7 @@ internal class RunForm(panel: LinearLayout, draft: String, virtualOnly: Boolean)
 }
 
 internal class AutomationActivity : ToolActivity(R.string.run_title) {
+    private val interaction = AgentInteraction(this)
     private var selected: ComponentName? = null
     private lateinit var pick: TextView
     private lateinit var form: RunForm
@@ -95,10 +102,24 @@ internal class AutomationActivity : ToolActivity(R.string.run_title) {
         }
         form = RunForm(setup, intent.getStringExtra("draft").orEmpty(), false)
         label(R.string.run_environment_help)
-        button(R.string.run_review, primary = true) { prepare() }
+        form.bindStart(button(R.string.run_review, primary = true) { prepare() })
         content = outer
-        stop = button(R.string.task_stop) { running?.cancel() }.apply { isVisible = false }
+        val view = button(R.string.bg_view) {
+            AgentWork.active?.let { startActivity(AgentViewer.intent(this, it.id)) }
+        }.apply { isVisible = false }
+        stop = button(R.string.task_stop) { AgentWork.active?.stop() }.apply { isVisible = false }
         status = label()
+        lifecycleScope.launch {
+            var current: String? = null
+            AgentWork.state.collect { state ->
+                if (state == null || (!state.running && current != state.id)) return@collect
+                current = state.id
+                setup.isVisible = !state.running
+                stop.isVisible = state.running
+                view.isVisible = state.preview
+                status.text = state.turn?.trace ?: getString(R.string.bg_done)
+            }
+        }
     }
 
     private fun alertSettings() {
@@ -139,20 +160,10 @@ internal class AutomationActivity : ToolActivity(R.string.run_title) {
                 return@launch
             }
             ScreenTask(app, pick.text.toString(), goal, image, account, options).confirm(this@AutomationActivity) {
-                if (it.options.screen == TargetScreen.VIRTUAL) PreviewActivity.openTask(this@AutomationActivity, it)
-                else startPhone(it)
+                if (!AgentWork.start(this@AutomationActivity, UUID.randomUUID().toString(), it.goal, it.options.notify) {
+                        runScreen(it)
+                    }) toast(R.string.run_busy)
             }
-        }
-    }
-
-    private fun startPhone(task: ScreenTask) {
-        setup.isVisible = false
-        stop.isVisible = true
-        running = launchRun(task, null, { status.text = it }) {
-            setup.isVisible = true
-            stop.isVisible = false
-            status.text = it
-            scroll.post { scroll.scrollTo(0, status.top) }
         }
     }
 

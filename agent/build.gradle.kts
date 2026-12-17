@@ -62,6 +62,7 @@ android {
         prefab = true
         viewBinding = true
     }
+    sourceSets["main"].kotlin.directories.add(rootDir.resolve("shared/src/main/kotlin").path)
     listOf("manager", "starter", "server").forEach {
         sourceSets["main"].kotlin.directories.add(porter.resolve("$it/src/main/java").path)
     }
@@ -145,6 +146,8 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)
     implementation(libs.material)
+    implementation("androidx.drawerlayout:drawerlayout:1.2.0")
+    implementation(libs.recyclerview)
     implementation(libs.androidx.lifecycle.runtime)
     implementation(libs.coroutines.android)
     implementation("androidx.browser:browser:1.9.0")

@@ -16,6 +16,13 @@ class AutomationTest {
     private val auto = defaults.copy(mode = ApprovalMode.AUTO)
     private val manual = defaults.copy(mode = ApprovalMode.MANUAL)
 
+    @Test fun onlyAutoVirtualTasksCanMoveAnExistingWindow() {
+        for (mode in ApprovalMode.entries) {
+            assertEquals(mode == ApprovalMode.AUTO, RunOptions(mode, TargetScreen.VIRTUAL).allowWindowMove)
+            assertEquals(false, RunOptions(mode, TargetScreen.PHONE).allowWindowMove)
+        }
+    }
+
     @Test fun selectiveRequiresEvidence() {
         assertEquals(ApprovalMode.SELECTIVE, defaults.mode)
         assertEquals(Gate.RUN, RunPolicy.decide(defaults, tap, TargetInfo("Menu")))
@@ -30,26 +37,40 @@ class AutomationTest {
         assertEquals(Gate.REVIEW, RunPolicy.decide(manual, input, TargetInfo("Search", editable = true)))
     }
 
-    @Test fun localLabelsOverrideModelAndGrantsAreSpecific() {
+    @Test fun sensitiveActionsAlwaysAskAtThePointOfExecution() {
         val labels = mapOf("결제" to Effect.PURCHASE, "Send" to Effect.SEND, "삭제" to Effect.DELETE,
             "Apply" to Effect.SETTINGS)
         labels.forEach { (label, effect) ->
             val item = TargetInfo(label)
             assertEquals(Gate.REVIEW, RunPolicy.decide(defaults, tap, item))
-            assertEquals(Gate.STOP, RunPolicy.decide(auto, tap, item))
-            assertEquals(Gate.RUN, RunPolicy.decide(auto.copy(allow = setOf(effect)), tap, item))
+            assertEquals(Gate.REVIEW, RunPolicy.decide(auto, tap, item))
+            assertEquals(Gate.REVIEW, RunPolicy.decide(auto, tap.copy(effect = effect), null))
             assertEquals(Gate.REVIEW, RunPolicy.decide(defaults, tap.copy(effect = effect), null))
         }
-        assertEquals(Gate.STOP, RunPolicy.decide(auto.copy(allow = setOf(Effect.SEND)),
-            tap.copy(effect = Effect.DELETE), TargetInfo("보내기")))
+        assertEquals(Gate.REVIEW, RunPolicy.decide(auto, tap.copy(effect = Effect.DELETE), TargetInfo("보내기")))
+        assertEquals(Gate.REVIEW, RunPolicy.decide(auto, tap.copy(kind = "enter"), null))
+        assertEquals(Gate.REVIEW, RunPolicy.decide(auto, tap, TargetInfo("확인")))
+        assertEquals(Gate.REVIEW, RunPolicy.decide(auto, tap, TargetInfo("Wi-Fi", toggle = true)))
+        assertEquals(Gate.RUN, RunPolicy.decide(auto, tap.copy(kind = "enter"), TargetInfo("검색")))
+        assertEquals(Gate.RUN, RunPolicy.decide(auto, tap, null))
+    }
+
+    @Test fun autoDistinguishesHistoryTabsFromActingOnTheirContents() {
+        for (label in listOf("결제 내역", "통화 기록", "주문내역 보기", "Order history")) {
+            val open = tap.copy(target = label)
+            assertEquals(Gate.RUN, RunPolicy.decide(auto, open, TargetInfo(label)))
+            assertEquals(Gate.REVIEW, RunPolicy.decide(auto, open, TargetInfo("$label 삭제")))
+            assertEquals(Gate.REVIEW, RunPolicy.decide(auto, open.copy(effect = Effect.SEND), TargetInfo(label)))
+            assertEquals(Gate.REVIEW, RunPolicy.decide(auto, open.copy(target = "결제"), TargetInfo(label)))
+        }
     }
 
     @Test fun noModeGrantsCredentialsOrAppSwitching() {
-        for (options in listOf(manual, defaults, auto.copy(allow = RunPolicy.restricted))) {
+        for (options in listOf(manual, defaults, auto)) {
             assertEquals(Gate.STOP, RunPolicy.decide(options, tap.copy(inScope = false), null))
             assertEquals(Gate.STOP, RunPolicy.decide(options, tap, TargetInfo("비밀번호")))
         }
-        assertEquals(Gate.STOP, RunPolicy.decide(auto, tap.copy(effect = Effect.UNKNOWN), null))
+        assertEquals(Gate.REVIEW, RunPolicy.decide(auto, tap.copy(effect = Effect.UNKNOWN), null))
     }
 
     private open class Driver(val labels: List<String> = listOf("Menu", "전송")) : ScreenDriver {
@@ -85,7 +106,7 @@ class AutomationTest {
     }
 
     @Test fun modeControlsApprovalsAcrossMultipleSteps() = runBlocking {
-        for ((options, approvals) in listOf(manual to 2, defaults to 1, auto.copy(allow = setOf(Effect.SEND)) to 0)) {
+        for ((options, approvals) in listOf(manual to 2, defaults to 1, auto to 1)) {
             val driver = Driver()
             val loop = AutomationLoop(options, 0)
             assertEquals(RunResult(EndReason.COMPLETE, "Result"), loop.run(driver))
@@ -93,10 +114,13 @@ class AutomationTest {
             assertEquals(listOf("tap", "tap"), loop.actions)
             assertEquals(3, driver.released)
         }
-        val restricted = Driver()
-        assertEquals(EndReason.SCOPE, AutomationLoop(auto, 0).run(restricted).reason)
+        val restricted = Driver().apply { accepted = false }
+        assertEquals(EndReason.CANCELLED, AutomationLoop(auto, 0).run(restricted).reason)
         assertEquals(1, restricted.sent)
-        assertEquals(0, restricted.reviews)
+        assertEquals(1, restricted.reviews)
+        val consecutive = Driver(listOf("전송", "삭제", "결제"))
+        assertEquals(EndReason.COMPLETE, AutomationLoop(auto, 0).run(consecutive).reason)
+        assertEquals(3, consecutive.reviews)
     }
 
     @Test fun approvalNeverSurvivesChangedScreenOrFailedInput() = runBlocking {

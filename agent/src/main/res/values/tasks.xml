@@ -1,20 +1,13 @@
 <resources>
-    <string name="workspace">Tasks and reports</string>
-    <string name="workspace_tip">Only approved requests go to OpenAI.</string>
-    <string name="connecting">Checking account…</string>
     <string name="task_hint">What would you like to do?</string>
-    <string name="task_send">Review request</string>
     <string name="task_confirm">Send to OpenAI</string>
-    <string name="task_detail">Use your ChatGPT plan to send the text below. This phone stores up to 20 recent tasks.</string>
-    <string name="task_web_detail">Use your ChatGPT plan to search the web and prepare slides with sources. This phone stores up to 20 recent tasks.</string>
+    <string name="task_web_detail">Search the web with your ChatGPT plan and prepare slides with sources. This phone keeps the latest 20 conversations.</string>
     <string name="send_now">Send now</string>
     <string name="schedule">Schedule</string>
     <string name="scheduled">Queued · %1$s</string>
     <string name="scheduled_help">This phone sends the request at or after the selected time. Internet and the same active login are required.</string>
     <string name="voice">Voice</string>
     <string name="voice_missing">No speech recognition app found.</string>
-    <string name="history">History</string>
-    <string name="history_none">No tasks yet.</string>
     <string name="clear_history">Clear tasks</string>
     <string name="clear_check">Cancel all queued tasks and remove local history? Saved files are unaffected.</string>
     <string name="task_stop">Cancel task</string>
@@ -22,12 +15,9 @@
     <string name="task_wait">Waiting for a response…</string>
     <string name="task_failed">Could not complete the request. Check your account and model before retrying.</string>
     <string name="task_search_failed">No search results with sources were returned. Try again.</string>
-    <string name="task_done">Report ready</string>
     <string name="saved">Saved</string>
     <string name="save_error">Could not save the file.</string>
     <string name="files">Organize a folder on this phone</string>
-    <string name="new_task">New task</string>
-    <string name="follow">Use the previous answer as context</string>
     <string name="send_nodes">Visible labels and coordinates</string>
     <string name="send_frame">Current screenshot</string>
     <string name="run_once">Perform once</string>

@@ -197,7 +197,7 @@ internal class PlanAccounts(context: Context) {
 
     suspend fun logout(account: PlanAccount): Boolean = withContext(NonCancellable + Dispatchers.IO) {
         val tasks = Tasks(app)
-        for (job in tasks.history()) {
+        for (job in tasks.pending()) {
             if (job.getJSONObject("request").optString("session") == account.session) tasks.cancel(job.getString("id"))
         }
         if (account.managed) {

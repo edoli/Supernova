@@ -1,0 +1,15 @@
+<resources>
+    <style name="Theme.SupernovaAgent" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/ch_accent</item>
+        <item name="colorOnPrimary">@color/ch_card</item>
+        <item name="colorPrimaryContainer">@color/ch_chip</item>
+        <item name="colorOnPrimaryContainer">@color/ch_accent</item>
+        <item name="colorSurface">@color/ch_card</item>
+        <item name="colorOnSurface">@color/ch_ink</item>
+        <item name="colorOnSurfaceVariant">@color/ch_faint</item>
+        <item name="colorOutlineVariant">@color/ch_line</item>
+        <item name="android:windowBackground">@color/ch_bg</item>
+        <item name="android:colorBackground">@color/ch_bg</item>
+        <item name="android:navigationBarColor">@color/ch_bg</item>
+    </style>
+</resources>

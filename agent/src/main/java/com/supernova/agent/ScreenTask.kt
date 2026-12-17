@@ -2,9 +2,9 @@ package com.supernova.agent
 
 import android.content.ComponentName
 import android.content.Intent
+import android.content.Context
 import android.graphics.Bitmap
 import android.util.Base64
-import android.widget.CheckBox
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -26,9 +26,14 @@ import java.io.ByteArrayOutputStream
 
 internal data class ScreenTask(
     val app: ComponentName, val name: String, val goal: String, val image: Boolean,
-    val account: PlanAccount, val options: RunOptions, val owner: Job? = null, val skill: AgentSkill? = null
+    val account: PlanAccount, val options: RunOptions, val skill: AgentSkill? = null,
+    val recentUserQuestions: List<String> = emptyList()
 ) {
     fun confirm(host: AppCompatActivity, start: (ScreenTask) -> Unit) {
+        if (options.mode == ApprovalMode.AUTO) {
+            if (host.unlocked()) start(this)
+            return
+        }
         val panel = LinearLayout(host).apply {
             orientation = LinearLayout.VERTICAL
             val pad = (24 * resources.displayMetrics.density).toInt()
@@ -39,19 +44,11 @@ internal data class ScreenTask(
             host.getString(options.mode.title), host.getString(R.string.run_budget, options.minutes, options.steps),
             goal, host.getString(if (image) R.string.run_images_consent else R.string.run_nodes_consent)
         ).joinToString("\n\n"))
-        val grants = mutableSetOf<Effect>()
-        if (options.mode == ApprovalMode.AUTO) {
-            line("\n" + host.getString(R.string.run_grants))
-            for (effect in RunPolicy.restricted) panel.addView(CheckBox(host).apply {
-                setText(effect.title)
-                setOnCheckedChangeListener { _, checked -> if (checked) grants.add(effect) else grants.remove(effect) }
-            })
-        }
         MaterialAlertDialogBuilder(host).setTitle(R.string.task_confirm)
             .setView(ScrollView(host).apply { addView(panel) })
             .setNegativeButton(android.R.string.cancel, null)
             .setPositiveButton(R.string.run_start) { _, _ ->
-                if (host.unlocked()) start(copy(options = options.copy(allow = grants.toSet())))
+                if (host.unlocked()) start(this)
             }.show()
     }
 }
@@ -77,14 +74,14 @@ private class Observation(val tree: UiSnapshot?, val frame: Bitmap?) : ObservedS
 }
 
 internal class ScreenRunner(
-    val host: AppCompatActivity, val run: RunSession, val control: VirtualControl?,
+    val host: Context, val run: RunSession, val control: VirtualControl?,
     val status: (String) -> Unit
 ) : ScreenDriver {
     private val task = run.task
     private val pkg = task.app.packageName
     private val display = control?.display ?: 0
 
-    private suspend fun inApp() = task.owner?.isActive != false && host.unlocked() && !host.isFinishing &&
+    private suspend fun inApp() = host.unlocked() && (host !is AppCompatActivity || !host.isFinishing) &&
         (control == null || (control.available() && control.display == display && control.isTarget()))
 
     private suspend fun tree() = withContext(Dispatchers.IO) {
@@ -105,10 +102,13 @@ internal class ScreenRunner(
 
     override suspend fun plan(screen: ObservedScreen, recent: String): JSONObject {
         val current = screen as Observation
-        val prompt = JSONObject().put("userGoal", task.goal).put("package", pkg)
+        val prompt = JSONObject().put("userGoal", task.goal).put("package", pkg).put("appName", task.name)
             .put("recentActions", recent)
             .put("availableActions", if (run.onPhone) "tap, hold, vertical swipe, replace, enter, none"
                 else "tap, hold, swipe, type, replace, back, enter, none")
+        if (task.recentUserQuestions.isNotEmpty()) {
+            prompt.put("recentUserQuestions", org.json.JSONArray(task.recentUserQuestions))
+        }
         val request = JSONObject().put("mode", "display")
         if (current.frame != null) request.put("image", withContext(Dispatchers.Default) {
             val stream = ByteArrayOutputStream()
@@ -144,6 +144,10 @@ internal class ScreenRunner(
             return true
         }
         if (!inApp()) return false
+        run.work?.let { work ->
+            work.ask { confirm(R.string.run_review, message) }
+            return true
+        }
         val result = CompletableDeferred<Boolean>()
         val dialog = MaterialAlertDialogBuilder(host).setTitle(R.string.run_review).setMessage(message)
             .setPositiveButton(R.string.run_once) { _, _ -> result.complete(true) }
@@ -179,7 +183,9 @@ internal class ScreenRunner(
     suspend fun execute(loop: AutomationLoop): RunResult = run.execute {
         check(run.onPhone == (control == null) && (!task.image || control != null))
         if (run.onPhone) {
-            host.startActivity(Intent.makeMainActivity(task.app).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            val intent = Intent.makeMainActivity(task.app).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            val work = run.work
+            if (work == null) host.startActivity(intent) else work.ask { launchApp(intent) }
             withTimeoutOrNull(8000) {
                 delay(600)
                 while (tree() == null && host.unlocked()) delay(250)

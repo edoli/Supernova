@@ -4,13 +4,17 @@ import android.content.Intent
 import android.net.Uri
 import android.view.WindowManager
 import android.widget.CheckBox
-import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.activity.result.ActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.withResumed
+import kotlinx.coroutines.async
+import androidx.core.view.isVisible
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CancellationException
@@ -30,6 +34,21 @@ internal class AgentInteraction(private val host: AppCompatActivity) {
     private val directory = host.registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) {
         folder?.complete(it)
     }
+
+    init {
+        host.lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onResume(owner: LifecycleOwner) { AgentWork.resumed.value = this@AgentInteraction }
+            override fun onPause(owner: LifecycleOwner) { AgentWork.resumed.compareAndSet(this@AgentInteraction, null) }
+        })
+    }
+
+    suspend fun <T> interact(block: suspend AgentInteraction.() -> T): T {
+        // Destroying a dialog's host must never grant the action or leave a pending coroutine behind.
+        val prompt = host.lifecycleScope.async { foreground(); block() }
+        return try { prompt.await() } finally { prompt.cancel() }
+    }
+
+    fun launchApp(intent: Intent) = host.startActivity(intent)
 
     suspend fun foreground() {
         currentCoroutineContext().ensureActive()
@@ -100,26 +119,74 @@ internal class AgentInteraction(private val host: AppCompatActivity) {
     }
 
     fun review(account: PlanAccount, text: String, web: Boolean, skills: List<AgentSkill>, mention: String?,
-        schedule: () -> Unit, send: (AgentOptions?) -> Unit) {
+        memory: String?, forceReview: Boolean, schedule: (String?) -> Unit, send: (AgentOptions?, String?) -> Unit) {
         val defaults = RunSettings(host).read()
-        if (web) {
-            MaterialAlertDialogBuilder(host).setTitle(R.string.task_confirm)
-                .setMessage(listOf(account.label, host.getString(R.string.task_web_detail), text).joinToString("\n\n"))
-                .setPositiveButton(R.string.send_now) { _, _ -> send(null) }
-                .setNeutralButton(R.string.schedule) { _, _ -> schedule() }
-                .setNegativeButton(android.R.string.cancel, null).show()
-                .window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        if (defaults.mode == ApprovalMode.AUTO && !forceReview) {
+            val choice = if (mention == null) SkillChoice(candidates = skills)
+                else SkillChoice(pinned = skills.first { it.name == mention })
+            send(if (web) null else AgentOptions(defaults, choice), memory)
             return
         }
-        val panel = LinearLayout(host).apply {
-            orientation = LinearLayout.VERTICAL
-            val pad = (22 * resources.displayMetrics.density).toInt()
-            setPadding(pad, pad / 2, pad, pad / 2)
+        val panel = host.stack().apply {
+            setPadding(host.px(22), host.px(4), host.px(22), host.px(8))
         }
-        fun line(value: String) = panel.addView(TextView(host).apply { this.text = value; textSize = 15f })
-        line(account.label + "\n\n" + text + "\n\n" + host.getString(R.string.agent_consent))
-        line(host.storageDescription())
-        val controls = LinearLayout(host).apply { orientation = LinearLayout.VERTICAL }
+        fun line(value: String) = host.caption(14, color = R.color.ch_faint).apply {
+            this.text = value
+            panel.place(this, top = 8)
+        }
+        line(account.label)
+        panel.place(host.caption(16).apply {
+            this.text = text
+            background = host.rounded(R.color.ch_chip, 16)
+            setPadding(host.px(14), host.px(12), host.px(14), host.px(12))
+        }, top = 12, bottom = 4)
+        val history = if (memory == null) null else CheckBox(host).apply {
+            setText(R.string.chat_saved_context)
+            isChecked = true
+            panel.place(this)
+            panel.place(host.caption(14, true, R.color.ch_accent).apply {
+                setText(R.string.chat_context_detail)
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                setOnClickListener {
+                    val pairs = org.json.JSONArray(memory)
+                    val detail = (0 until pairs.length()).joinToString("\n\n") {
+                        val pair = pairs.getJSONObject(it)
+                        pair.getString("user") + "\n\n" + pair.getString("assistant")
+                    }
+                    MaterialAlertDialogBuilder(host).setTitle(R.string.chat_context_detail).setMessage(detail)
+                        .setPositiveButton(android.R.string.ok, null).show()
+                        .window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                }
+            }, h = 40, start = 8)
+        }
+        fun previous() = memory?.takeIf { history?.isChecked == true }
+        line(host.getString(if (web) R.string.task_web_detail else R.string.agent_consent))
+        fun show(approve: () -> Unit) {
+            MaterialAlertDialogBuilder(host).setTitle(R.string.task_confirm)
+                .setView(ScrollView(host).apply { addView(panel) })
+                .setPositiveButton(R.string.send_now) { _, _ -> approve() }
+                .setNeutralButton(R.string.schedule) { _, _ -> schedule(previous()) }
+                .setNegativeButton(android.R.string.cancel, null).show()
+                .window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
+        if (web) {
+            show { send(null, previous()) }
+            return
+        }
+        val controls = host.stack()
+        val details = host.menuRow(R.drawable.ch_shield, R.string.chat_run_options)
+        details.textSize = 14f
+        val selectedSkill = mention ?: host.getString(if (skills.isEmpty()) R.string.skills_none else R.string.skills_auto)
+        fun summary(mode: String, screen: String, skill: String) {
+            details.text = if (controls.isVisible) host.getString(R.string.chat_run_options)
+                else listOf(mode, screen, skill).joinToString(" · ")
+            details.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ch_shield, 0,
+                if (controls.isVisible) R.drawable.ch_close else R.drawable.ch_down, 0)
+        }
+        panel.place(details, top = 6)
+        controls.isVisible = defaults.mode == ApprovalMode.AUTO
+        summary(host.getString(defaults.mode.title), host.getString(defaults.screen.title), selectedSkill)
+        controls.place(host.caption(14, color = R.color.ch_faint).apply { this.text = host.storageDescription() })
         panel.addView(controls, -1, -2)
         val mode = controls.choices(ApprovalMode.entries.map { host.getString(it.title) }, defaults.mode.ordinal)
         val skillPicker = if (skills.isEmpty()) null else {
@@ -142,60 +209,33 @@ internal class AgentInteraction(private val host: AppCompatActivity) {
             }
             picker
         }
-        val grants = LinearLayout(host).apply { orientation = LinearLayout.VERTICAL }
-        val selected = mutableSetOf<ToolAccess>()
-        val effects = mutableSetOf<Effect>()
-        grants.addView(TextView(host).apply { setText(R.string.agent_grants) })
-        val sensitive = LinearLayout(host).apply { orientation = LinearLayout.VERTICAL }
-        sensitive.visibility = android.view.View.GONE
-        for ((grant, label) in listOf(ToolAccess.MEDIA to R.string.agent_media,
-            ToolAccess.FILES to R.string.agent_files, ToolAccess.APPS to R.string.agent_apps,
-            ToolAccess.AGENDA to R.string.agent_agenda, ToolAccess.ALERTS to R.string.agent_notifications,
-            ToolAccess.EDIT to R.string.agent_edit, ToolAccess.ERASE to R.string.agent_erase,
-            ToolAccess.SCHEDULE to R.string.agent_schedule, ToolAccess.REMOVE_EVENT to R.string.agent_remove_event,
-            ToolAccess.LAUNCH to R.string.tool_open, ToolAccess.SERVER to R.string.agent_server,
-            ToolAccess.WEB to R.string.tool_web, ToolAccess.DISPLAY to R.string.agent_display)) {
-            grants.addView(CheckBox(host).apply {
-                setText(label)
-                setOnCheckedChangeListener { _, yes ->
-                    if (yes) selected.add(grant) else selected.remove(grant)
-                    if (grant == ToolAccess.DISPLAY) sensitive.visibility = if (yes) android.view.View.VISIBLE else android.view.View.GONE
-                }
-            })
-        }
-        sensitive.addView(TextView(host).apply { setText(R.string.run_grants) })
-        for (effect in RunPolicy.restricted) sensitive.addView(CheckBox(host).apply {
-            setText(effect.title)
-            setOnCheckedChangeListener { _, yes -> if (yes) effects.add(effect) else effects.remove(effect) }
-        })
-        grants.addView(sensitive)
-        controls.addView(grants)
-        fun update() {
-            grants.visibility = if (mode.selectedItemPosition == ApprovalMode.AUTO.ordinal)
-                android.view.View.VISIBLE else android.view.View.GONE
-        }
-        update()
+        val autoHelp = host.caption(14, color = R.color.ch_faint).apply { setText(R.string.auto_help) }
+        controls.place(autoHelp)
         mode.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(p: android.widget.AdapterView<*>?, v: android.view.View?, i: Int, id: Long) = update()
+            override fun onItemSelected(p: android.widget.AdapterView<*>?, v: android.view.View?, i: Int, id: Long) {
+                autoHelp.isVisible = i == ApprovalMode.AUTO.ordinal
+            }
             override fun onNothingSelected(p: android.widget.AdapterView<*>?) = Unit
         }
         controls.addView(TextView(host).apply { setText(R.string.agent_screen_target) })
         val screen = controls.choices(TargetScreen.entries.map { host.getString(it.title) }, defaults.screen.ordinal)
-        line(host.getString(R.string.run_budget, defaults.minutes, defaults.steps))
-        MaterialAlertDialogBuilder(host).setTitle(R.string.task_confirm).setView(ScrollView(host).apply { addView(panel) })
-            .setPositiveButton(R.string.send_now) { _, _ ->
-                val run = defaults.copy(mode = ApprovalMode.entries[mode.selectedItemPosition],
-                    screen = TargetScreen.entries[screen.selectedItemPosition],
-                    allow = if (ToolAccess.DISPLAY in selected) effects.toSet() else emptySet())
-                val choice = when (val i = skillPicker?.selectedItemPosition ?: 1) {
-                    0 -> SkillChoice(candidates = skills)
-                    1 -> SkillChoice()
-                    else -> SkillChoice(pinned = skills[i - 2])
-                }
-                send(AgentOptions(run, selected.toSet(), choice))
+        details.setOnClickListener {
+            controls.isVisible = !controls.isVisible
+            summary(mode.selectedItem.toString(), screen.selectedItem.toString(),
+                skillPicker?.selectedItem?.toString() ?: selectedSkill)
+        }
+        controls.place(host.caption(14, color = R.color.ch_faint).apply {
+            this.text = host.getString(R.string.run_budget, defaults.minutes, defaults.steps)
+        })
+        show {
+            val run = defaults.copy(mode = ApprovalMode.entries[mode.selectedItemPosition],
+                screen = TargetScreen.entries[screen.selectedItemPosition])
+            val choice = when (val i = skillPicker?.selectedItemPosition ?: 1) {
+                0 -> SkillChoice(candidates = skills)
+                1 -> SkillChoice()
+                else -> SkillChoice(pinned = skills[i - 2])
             }
-            .setNeutralButton(R.string.schedule) { _, _ -> schedule() }
-            .setNegativeButton(android.R.string.cancel, null).show()
-            .window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            send(AgentOptions(run, choice), previous())
+        }
     }
 }

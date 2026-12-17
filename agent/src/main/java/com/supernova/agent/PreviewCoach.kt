@@ -35,10 +35,14 @@ internal class PreviewCoach(
                 job = host.lifecycleScope.launch {
                     val account = runCatching { PlanAccounts(host).list().active }.getOrNull()
                         ?: return@launch toast(R.string.plan_login)
+                    // AUTO starts synchronously, so the account lookup must no longer count as a running task.
+                    job = null
                     if (control.available()) ScreenTask(app, label, draft, form.image, account, form.options)
                         .confirm(host, ::run)
                 }
-            }.setNegativeButton(android.R.string.cancel, null).show()
+            }.setNegativeButton(android.R.string.cancel, null).show().also {
+                form.bindStart(it.getButton(android.content.DialogInterface.BUTTON_POSITIVE))
+            }
     }
 
     fun run(spec: ScreenTask) {
@@ -48,7 +52,7 @@ internal class PreviewCoach(
         job = host.launchRun(spec, control, status) { message ->
             busy(false)
             status(message.lineSequence().first())
-            if (!host.returnToChat(message) && control.available()) MaterialAlertDialogBuilder(host).setTitle(R.string.run_title)
+            if (control.available()) MaterialAlertDialogBuilder(host).setTitle(R.string.run_title)
                 .setMessage(message).setPositiveButton(android.R.string.ok, null).show()
         }
     }

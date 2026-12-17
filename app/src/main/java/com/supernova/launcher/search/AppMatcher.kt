@@ -1,6 +1,7 @@
 package com.supernova.launcher.search
 
 import com.supernova.launcher.data.LaunchableApp
+import com.supernova.shared.KoreanAppNames
 
 // Label matching shared by the drawer filter, the search window and card
 // search. It accepts substrings, Hangul initials and keystrokes, runs across

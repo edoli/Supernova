@@ -46,13 +46,10 @@ class PreviewActivity : AppCompatActivity(), TextureView.SurfaceTextureListener 
     private var selected: ComponentName? = null
     private var session: Job? = null
     private var receivedFrame = false
-    private var lastFrameAt = 0L
     private val commands = Dispatchers.IO.limitedParallelism(1)
     @Volatile private var activeId = -1
     private var transferring = false
     private var lastMove = 0L
-    private var incoming: ScreenTask? = null
-    private var chatRun = false
     private val coach by lazy {
         PreviewCoach(this, object : VirtualControl {
             override val display get() = activeId
@@ -106,23 +103,6 @@ class PreviewActivity : AppCompatActivity(), TextureView.SurfaceTextureListener 
             loadApps()
             return
         }
-        intent.getStringExtra("run")?.let { id ->
-            val task = pending?.takeIf { it.first == id }?.second ?: return finish()
-            pending = null
-            if (DisplayKeeper.held != null || SessionProvider.connectedSession() == null) return finish()
-            incoming = task
-            chatRun = intent.getBooleanExtra("returnResult", false)
-            task.owner?.let { owner ->
-                lifecycleScope.launch {
-                    owner.join()
-                    if (!isFinishing) {
-                        incoming = null
-                        coach.stop()
-                        finish()
-                    }
-                }
-            }
-        }
         ui.closePreview.setOnClickListener { finish() }
         ui.capture.setOnClickListener { toggleFrame() }
         ui.live.surfaceTextureListener = this
@@ -143,12 +123,7 @@ class PreviewActivity : AppCompatActivity(), TextureView.SurfaceTextureListener 
         }
         bindControls()
         val held = DisplayKeeper.held
-        val task = incoming
-        when {
-            task != null -> showApp(task.app, task.name)
-            held != null -> showApp(held.app, held.label)
-            else -> loadApps()
-        }
+        if (held != null) showApp(held.app, held.label) else loadApps()
     }
 
     private fun showApp(app: ComponentName, label: String) {
@@ -177,7 +152,7 @@ class PreviewActivity : AppCompatActivity(), TextureView.SurfaceTextureListener 
     @android.annotation.SuppressLint("ClickableViewAccessibility")
     private fun bindControls() {
         ui.live.setOnTouchListener { view, event ->
-            if (coach.running || incoming != null) return@setOnTouchListener true
+            if (coach.running) return@setOnTouchListener true
             if (!canControl()) return@setOnTouchListener false
             val action = if (event.pointerCount > 1) MotionEvent.ACTION_CANCEL else event.actionMasked
             if (action == MotionEvent.ACTION_MOVE && event.eventTime - lastMove < 12) return@setOnTouchListener true
@@ -227,11 +202,7 @@ class PreviewActivity : AppCompatActivity(), TextureView.SurfaceTextureListener 
         }
         ui.keep.setOnClickListener { detach() }
         ui.assist.setOnClickListener { selected?.let { coach.start(it, ui.toolbar.title.toString()) } }
-        ui.stopRun.setOnClickListener {
-            incoming = null
-            coach.stop()
-            if (chatRun) finish()
-        }
+        ui.stopRun.setOnClickListener { coach.stop() }
     }
 
     private fun offerAccess() {
@@ -332,10 +303,8 @@ class PreviewActivity : AppCompatActivity(), TextureView.SurfaceTextureListener 
     }
 
     private fun blocked(reason: Int) {
-        if (!returnToChat(getString(reason))) {
-            Toast.makeText(this, reason, Toast.LENGTH_LONG).show()
-            finish()
-        }
+        Toast.makeText(this, reason, Toast.LENGTH_LONG).show()
+        finish()
     }
 
     override fun onSurfaceTextureAvailable(texture: SurfaceTexture, width: Int, height: Int) {
@@ -351,12 +320,6 @@ class PreviewActivity : AppCompatActivity(), TextureView.SurfaceTextureListener 
                     withContext(commands) { activeId = server.openPreview(target, output, false) }
                     if (activeId == IPorterSession.PREVIEW_IN_USE || activeId == IPorterSession.PREVIEW_UNVERIFIED) {
                         val unknown = activeId == IPorterSession.PREVIEW_UNVERIFIED
-                        // incoming can be cleared on pause. An automation request must never
-                        // turn into a manual override, even when its owner has stopped.
-                        if (intent.hasExtra("run")) {
-                            blocked(if (unknown) R.string.preview_unknown_stop else R.string.preview_existing_stop)
-                            return@launch
-                        }
                         if (!confirmExistingWindow(unknown)) {
                             finish()
                             return@launch
@@ -373,49 +336,18 @@ class PreviewActivity : AppCompatActivity(), TextureView.SurfaceTextureListener 
                         held.sink.close()
                     }
                 }
-                if (incoming != null) {
-                    ui.tools.isVisible = false
-                    ui.footer.isVisible = false
-                    ui.stopRun.isVisible = true
-                    val ready = kotlinx.coroutines.withTimeoutOrNull(8000) {
-                        while (incoming != null && (!receivedFrame || !canControl())) delay(100)
-                        if (incoming == null) return@withTimeoutOrNull false
-                        // A first frame can still be a splash or a partially animated task.
-                        // Wait for a quiet interval, bounded for continuously rendered apps.
-                        delay(900)
-                        val deadline = SystemClock.elapsedRealtime() + 1500
-                        while (incoming != null && SystemClock.elapsedRealtime() < deadline &&
-                            SystemClock.elapsedRealtime() - lastFrameAt < 300) delay(75)
-                        true
-                    } == true
-                    val start = incoming
-                    incoming = null
-                    if (start != null && ready && canControl()) {
-                        if (!withContext(commands) { server.isPreviewTarget(activeId) }) {
-                            blocked(R.string.preview_target_lost)
-                            return@launch
-                        }
-                        coach.run(start)
-                    } else if (chatRun) returnToChat(getString(R.string.preview_unavailable))
-                    else {
-                        ui.tools.isVisible = true
-                        ui.footer.isVisible = true
-                        ui.stopRun.isVisible = false
+                // A splash may launch the main activity elsewhere. Allow a slow transition
+                // before reporting failure. Do not poll during normal use.
+                val frameDeadline = SystemClock.elapsedRealtime() + 8000
+                delay(1200)
+                if (!withContext(commands) { server.isPreviewTarget(activeId) }) {
+                    delay(1800)
+                    if (!transferring && !withContext(commands) { server.isPreviewTarget(activeId) }) {
+                        blocked(R.string.preview_target_lost)
+                        return@launch
                     }
-                } else {
-                    // A splash may launch the main activity elsewhere. Allow a slow transition
-                    // before reporting failure. Do not poll during normal use.
-                    val frameDeadline = SystemClock.elapsedRealtime() + 8000
-                    delay(1200)
-                    if (!withContext(commands) { server.isPreviewTarget(activeId) }) {
-                        delay(1800)
-                        if (!transferring && !withContext(commands) { server.isPreviewTarget(activeId) }) {
-                            blocked(R.string.preview_target_lost)
-                            return@launch
-                        }
-                    }
-                    if (!receivedFrame) delay(frameDeadline - SystemClock.elapsedRealtime())
                 }
+                if (!receivedFrame) delay(frameDeadline - SystemClock.elapsedRealtime())
                 if (!receivedFrame) ui.status.setText(R.string.frame_missing)
                 awaitCancellation()
             } catch (e: CancellationException) {
@@ -423,7 +355,6 @@ class PreviewActivity : AppCompatActivity(), TextureView.SurfaceTextureListener 
             } catch (_: Exception) {
                 ui.status.setText(R.string.preview_unavailable)
                 ui.capture.isEnabled = false
-                returnToChat(getString(R.string.preview_unavailable))
             } finally {
                 val id = activeId
                 activeId = -1
@@ -441,7 +372,6 @@ class PreviewActivity : AppCompatActivity(), TextureView.SurfaceTextureListener 
     }
 
     override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {
-        lastFrameAt = SystemClock.elapsedRealtime()
         if (receivedFrame) return
         receivedFrame = true
         ui.capture.isEnabled = true
@@ -492,31 +422,12 @@ class PreviewActivity : AppCompatActivity(), TextureView.SurfaceTextureListener 
     override fun onPause() {
         super.onPause()
         if (selected != null) {
-            incoming = null
             coach.stop()
         }
-    }
-
-    internal fun returnToChat(message: String): Boolean {
-        if (!chatRun) return false
-        setResult(RESULT_OK, Intent().putExtra("result", message))
-        finish()
-        return true
     }
 
     companion object {
         private const val WIDTH = IPorterSession.PREVIEW_WIDTH
         private const val HEIGHT = IPorterSession.PREVIEW_HEIGHT
-        private var pending: Pair<String, ScreenTask>? = null
-
-        internal fun openTask(host: AppCompatActivity, task: ScreenTask) {
-            host.startActivity(taskIntent(host, task))
-        }
-
-        internal fun taskIntent(host: AppCompatActivity, task: ScreenTask): Intent {
-            val id = java.util.UUID.randomUUID().toString()
-            pending = id to task
-            return Intent(host, PreviewActivity::class.java).putExtra("run", id)
-        }
     }
 }

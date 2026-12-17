@@ -17,12 +17,13 @@ internal data class RunOptions(
     val minutes: Int = 10,
     val steps: Int = 100,
     val notify: Boolean = true,
-    val history: Boolean = true,
-    val allow: Set<Effect> = emptySet()
+    val history: Boolean = true
 ) {
     init {
         require(minutes in 1..30 && steps in 1..200)
     }
+
+    val allowWindowMove get() = mode == ApprovalMode.AUTO && screen == TargetScreen.VIRTUAL
 }
 
 internal data class TargetInfo(
@@ -32,32 +33,40 @@ internal data class TargetInfo(
 
 /** The model can request stricter review but cannot grant permission, extend the budget or change the app. */
 internal object RunPolicy {
-    val restricted = setOf(Effect.SEND, Effect.PURCHASE, Effect.DELETE, Effect.SETTINGS)
+    private val restricted = setOf(Effect.SEND, Effect.PURCHASE, Effect.DELETE, Effect.SETTINGS)
     private val protected = Regex(
         "비밀번호|인증번호|보안 코드|일회용 코드|잠금 해제|생체 인증|권한 허용|password|passcode|verification code|one.time code|biometric|unlock|grant permission",
         RegexOption.IGNORE_CASE
     )
-    private val effects = mapOf(
-        Effect.PURCHASE to "결제|구매|주문|송금|이체|구독|장바구니|pay|buy|order|checkout|transfer|purchase|subscribe",
-        Effect.DELETE to "삭제|제거|휴지통|초기화|비우기|지우기|delete|remove|trash|erase|reset|clear all|uninstall",
-        Effect.SEND to "전송|보내|발송|공유|게시|제출|전화 걸기|통화|업로드|답장|등록|send|share|post|submit|publish|upload|reply|call",
-        Effect.SETTINGS to "변경|적용|활성화|비활성화|사용 중지|설치|설정 저장|접근 허용|승인|동의|save|apply|enable|disable|install|allow|agree|accept"
-    ).mapValues { Regex(it.value, RegexOption.IGNORE_CASE) }
+    private val sensitive = Regex(
+        "결제|구매|주문|송금|이체|구독|장바구니|pay|buy|order|checkout|transfer|purchase|subscribe|" +
+            "삭제|제거|휴지통|초기화|비우기|지우기|delete|remove|trash|erase|reset|clear all|uninstall|" +
+            "전송|보내|발송|공유|게시|제출|전화 걸기|통화|업로드|답장|등록|send|share|post|submit|publish|upload|reply|call|" +
+            "변경|적용|활성화|비활성화|사용 중지|설치|설정 저장|접근 허용|승인|동의|save|apply|enable|disable|install|allow|agree|accept",
+        RegexOption.IGNORE_CASE
+    )
+    // An exact history tab is navigation. "통화 기록 삭제" must still be reviewed.
+    private val historyTab = Regex(
+        "(결제|구매|주문|송금|이체|통화|발송|전송) *(내역|기록|목록)( *보기)?|(payment|purchase|order|transfer|call) history",
+        RegexOption.IGNORE_CASE
+    )
     private val ambiguous = Regex("^(확인|완료|예|계속|진행|저장|ok|yes|confirm|continue|done|proceed|next)$", RegexOption.IGNORE_CASE)
+    private val search = Regex("검색|찾기|\\b(search|find)\\b", RegexOption.IGNORE_CASE)
 
     fun decide(options: RunOptions, step: DisplayStep, target: TargetInfo?): Gate {
         if (!step.inScope) return Gate.STOP
-        val evidence = listOfNotNull(target?.label, step.target).joinToString(" ")
-        if (protected.containsMatchIn(evidence)) return Gate.STOP
-        val sensitive = effects.filterValues { it.containsMatchIn(evidence) }.keys.toMutableSet()
-        if (step.effect in restricted) sensitive.add(step.effect)
-        if (target?.toggle == true) sensitive.add(Effect.SETTINGS)
-        if (options.mode == ApprovalMode.MANUAL) return Gate.REVIEW
+        val labels = listOfNotNull(target?.label, step.target).map { it.trim() }
+        if (labels.any(protected::containsMatchIn)) return Gate.STOP
+        if (options.mode == ApprovalMode.MANUAL || target?.toggle == true ||
+            step.effect in restricted || step.effect == Effect.UNKNOWN) return Gate.REVIEW
+        val navigation = options.mode == ApprovalMode.AUTO && step.kind == "tap" && step.effect == Effect.NAVIGATE
+        if (labels.any { sensitive.containsMatchIn(it) && !(navigation && historyTab.matches(it)) }) return Gate.REVIEW
         if (options.mode == ApprovalMode.AUTO) {
-            if (step.effect == Effect.UNKNOWN || !options.allow.containsAll(sensitive)) return Gate.STOP
+            // Enter can submit a message. A generic confirmation can commit a prior action.
+            if (step.kind == "enter" && !search.containsMatchIn(target?.label.orEmpty())) return Gate.REVIEW
+            if ((step.kind == "tap" || step.kind == "hold") && labels.any(ambiguous::matches)) return Gate.REVIEW
             return Gate.RUN
         }
-        if (sensitive.isNotEmpty() || step.effect == Effect.UNKNOWN) return Gate.REVIEW
         return when (step.kind) {
             "back" -> Gate.RUN
             "swipe" -> if (target?.scrollable == true && step.effect == Effect.NAVIGATE &&

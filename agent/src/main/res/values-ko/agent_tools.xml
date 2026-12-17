@@ -34,15 +34,10 @@
     <string name="tool_batch">변경 예정 파일 %1$d개</string>
     <string name="tool_locked">잠금을 풀고 Agent에서 다시 시도하세요.</string>
     <string name="tool_too_large">항목이 너무 많습니다. 더 작은 폴더를 선택하거나 검색 범위를 좁혀 주세요.</string>
-    <string name="tool_app_missing">앱을 찾지 못했습니다. 홈에 표시된 앱 이름으로 다시 요청하세요.</string>
     <string name="tool_failed">작업을 완료하지 못했습니다. 대상과 요청 내용, 이미 적용된 변경을 확인하세요.</string>
     <string name="agent_running">실행 중 · %1$s</string>
-    <string name="agent_consent">요청과 도구 결과를 OpenAI에 보냅니다. 선택적 승인에서는 기기 상태와 미디어 개수를 자동으로 조회하며, 개인 데이터 전송과 변경은 먼저 확인합니다. 최근 답변 20건은 이 폰에 저장합니다. 예약 대화에는 기기 도구를 사용하지 않습니다.</string>
-    <string name="agent_grants">이번 작업에서 추가 확인 없이 허용할 항목입니다. 기기 상태와 미디어 개수는 기본 허용하며, 선택하지 않은 도구는 중지합니다.</string>
-    <string name="agent_edit">파일 생성·정리·이동·복사·이름 변경</string>
-    <string name="agent_erase">요청한 파일 영구 삭제</string>
+    <string name="agent_consent">요청과 도구 결과를 OpenAI에 보냅니다. 선택적 승인에서는 기기 상태와 미디어 개수를 자동으로 조회하고, 개인 정보 전송과 변경은 먼저 확인합니다. 예약 시에는 텍스트만 보냅니다. 최근 대화 20개는 이 폰에 저장됩니다.</string>
     <string name="agent_server">ADB Shell 권한으로 Porter 서버 시작·테스트·중지</string>
-    <string name="agent_display">지정한 앱을 조작하고 매 단계 화면 항목 또는 가상 화면 이미지를 OpenAI에 전송</string>
     <string name="agent_share">OpenAI에 전송할 조회 결과를 확인하세요. 취소하면 보내지 않고 중지합니다.</string>
     <string name="agent_videos">동영상</string>
     <string name="agent_images">이미지 (스크린샷 포함)</string>
@@ -57,12 +52,5 @@
     <string name="agent_start_failed">Porter를 시작하지 못했습니다. 무선 디버깅을 확인하세요.</string>
     <string name="agent_temporary_server">이 작업을 위해 Porter를 시작한 뒤 종료 시 중지합니다.</string>
     <string name="agent_opened">%1$s 앱을 열었습니다.</string>
-    <string name="agent_media">조회한 미디어 이름과 정보를 OpenAI에 전송</string>
-    <string name="agent_files">조회한 파일명과 텍스트를 OpenAI에 전송</string>
-    <string name="agent_apps">조회한 앱과 패키지 이름을 OpenAI에 전송</string>
-    <string name="agent_agenda">조회한 캘린더와 일정을 OpenAI에 전송</string>
-    <string name="agent_notifications">조회한 현재 알림을 OpenAI에 전송</string>
-    <string name="agent_schedule">일정 추가·변경 (동기화 및 참석자 알림 가능)</string>
-    <string name="agent_remove_event">일정 삭제 (동기화 및 참석자 알림 가능)</string>
     <string name="agent_screen_target">앱 조작이 필요할 때 사용할 화면</string>
 </resources>
