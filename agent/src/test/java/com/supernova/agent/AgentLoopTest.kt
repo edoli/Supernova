@@ -62,6 +62,7 @@ class AgentLoopTest {
             assertFalse(payload.contains("app_control"))
             assertFalse(payload.contains("app-automation"))
             assertTrue(payload.contains("notifications"))
+            assertTrue(payload.contains("notification_history"))
         }
     }
 

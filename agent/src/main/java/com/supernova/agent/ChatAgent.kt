@@ -2,7 +2,6 @@ package com.supernova.agent
 
 import android.Manifest.permission
 import android.app.NotificationManager
-import android.content.ComponentName
 import android.content.Intent
 import android.os.Build
 import android.provider.Settings
@@ -111,11 +110,11 @@ internal class ChatAgent(
             DeviceTool.FILE_ORGANIZE -> fileCall(call, gate)
             DeviceTool.CALENDARS, DeviceTool.EVENTS, DeviceTool.EVENT_ADD, DeviceTool.EVENT_UPDATE,
             DeviceTool.EVENT_DELETE -> calendarCall(call, gate)
-            DeviceTool.NOTIFICATIONS -> notifications(call, gate)
+            DeviceTool.NOTIFICATIONS, DeviceTool.NOTIFICATION_HISTORY -> notifications(call, gate)
             DeviceTool.APP_SEARCH -> io { directory.lookup(call) }
             DeviceTool.APP_OPEN, DeviceTool.APP_CONTROL -> {
                 if (!SCREEN_AUTOMATION_ENABLED && (skills.selected?.name == "read-messages" ||
-                        DeviceTool.NOTIFICATIONS in loop.trace)) stopped(R.string.tool_not_granted)
+                        loop.trace.any { it.access == ToolAccess.ALERTS })) stopped(R.string.tool_not_granted)
                 val target = apps().resolve(call.item, gate, pick = ::pickApp)
                     ?: return ToolOutput(directory.unresolved(call.item, gate))
                 app(call, gate, target)
@@ -221,15 +220,16 @@ internal class ChatAgent(
     private suspend fun notifications(call: ToolCall, gate: Gate): JSONObject {
         val filter = apps().notifications(call, gate, ::pickApp)
             ?: return directory.unresolved(call.item.ifBlank { call.query }, gate)
+        if (call.tool == DeviceTool.NOTIFICATION_HISTORY) return io {
+            if (!context.hasAlertAccess()) JSONObject().put("error", "notification_access_unavailable")
+            else NotificationHistory.get(context).search(filter, call)
+        }
         if (AgentNotifications.current == null) {
             // Let the model report the limited scope without opening the app or prompting for more access.
             if (filter.packageName != null) return JSONObject().put("error", "notification_access_unavailable")
             work.ask { confirm(R.string.tool_alerts, text(R.string.agent_alert_access), R.string.inspect_enable) }
-            val intent = Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
-                .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME,
-                    ComponentName(context, AgentNotifications::class.java).flattenToString())
-            work.ask { open(if (intent.resolveActivity(context.packageManager) == null)
-                Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS) else intent) }
+            val intent = context.alertAccessIntent()
+            work.ask { open(intent) }
         }
         return io { AgentNotifications.current?.list(filter, call.limit) ?: stopped(R.string.tool_permission_denied) }
     }

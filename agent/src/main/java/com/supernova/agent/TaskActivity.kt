@@ -233,6 +233,7 @@ internal open class TaskActivity : AppCompatActivity() {
     }
 
     fun settings() = navigate(AgentSettingsActivity::class.java)
+    fun notificationTimeline() = navigate(NotificationTimelineActivity::class.java)
     fun openRunSettings() = navigate(RunSettingsActivity::class.java)
     fun openAccount() {
         if (working) return toast(R.string.run_busy)

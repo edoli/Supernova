@@ -19,7 +19,7 @@ results with OpenAI, web research and requested app launches without prompts.
 Each file or calendar change and explicit Porter start or stop requires approval.
 Ordinary chat can request device information,
 media counts or metadata, shared files, calendar
-events, current notifications, launchable apps, Porter and
+events, current and saved notifications, launchable apps, Porter and
 web research. Device data tools work without Porter. Only virtual displays
 and Porter commands require wireless pairing. See the [user guide](../agent/README.md)
 and [privacy details](../PRIVACY.md#optional-supernova-agent).
@@ -39,11 +39,36 @@ app without naming it again. Unresolved targets return `app_search_required`
 or `app_not_found` to the planner. Only manual and selective modes show the
 app picker for ambiguous names.
 
-The `read-messages` skill guides the planner to pass the selected entry as the
-`notifications` tool's `item`. The Agent filters by source package before
-reading notification text. An optional `query` narrows results by sender or
-content. Active notifications cannot establish an unread count. Missing
-notifications end the lookup without opening the app.
+The `read-messages` skill uses `notifications` for active alerts and
+`notification_history` for previous, removed or time-bounded alerts.
+Use the app's resolved `item` to constrain the package, `query` for sender
+or content and local `from` inclusive and `until` exclusive for message
+or posting times. `destination=removed` restricts results to observed
+removals, including app cancellations. Neither tool establishes read
+status. Neither opens the app.
+
+The opt-in listener queues new posts and removals locally. It skips the
+Agent's own alerts, secret notifications and group summaries and handles
+MessagingStyle updates per message. It does not import system history.
+The app-private SQLite database relies on Android storage protection.
+It stores source package names, senders, titles and text in separate columns.
+
+Date, app and removal filters use indexed columns. The first page reads
+at most one extra matching row to detect more results. SQLite checks
+literal substrings in case-folded text, including short Korean queries.
+This avoids loading every candidate into Kotlin. A broad text-only query
+can still scan all retained entries. Searches enforce the retention
+boundary independently of daily WorkManager cleanup.
+The `notification-history` debug probe runs on synthetic notifications
+with notification access disabled and does not require Porter.
+
+The drawer opens `NotificationTimelineActivity` for local, paginated browsing.
+The timeline shares the history query and privacy filters with the Agent tool.
+Pages use timestamp and row ID as the cursor. A user-selected set goes through
+an explicit review, then a single text-only chat request. The raw array stays
+out of the saved question. The `timeline` instrumentation probe needs an
+isolated debug emulator with listener access enabled and recording off. It
+uses synthetic notifications and stops before sending anything.
 
 ### Screen automation is paused
 

@@ -150,7 +150,9 @@ class AppDirectoryTest {
         fun action(kind: String, item: String = "", query: String = "") = answer("ok").put("action",
             JSONObject().put("kind", kind).put("item", item).put("query", query)
                 .put("destination", "").put("from", "").put("until", "").put("limit", 0))
-        for (available in listOf(true, false)) {
+        assertTrue(skill.markdown().contains("notification_history"))
+        val tools = listOf(DeviceTool.NOTIFICATIONS, DeviceTool.NOTIFICATION_HISTORY)
+        for (tool in tools) for (available in listOf(true, false)) {
             val options = AgentOptions(RunOptions(mode = ApprovalMode.AUTO), SkillChoice(listOf(skill)))
             val session = SkillSession(options.skills)
             val loop = AgentLoop(options)
@@ -164,7 +166,7 @@ class AppDirectoryTest {
                             val pkg = observations.getJSONObject(0).getJSONObject("result")
                                 .getJSONArray("items").getJSONObject(0).getString("package")
                             when {
-                                observations.length() == 1 -> action("notifications", pkg)
+                                observations.length() == 1 -> action(tool.key, pkg)
                                 observations.getJSONObject(1).getJSONObject("result").getJSONArray("items").length() > 0 ->
                                     action("none").put("answer", "notification")
                                 else -> action("none").put("answer", "no active notifications")
@@ -177,7 +179,7 @@ class AppDirectoryTest {
                 assertEquals(skill, session.selected)
                 when (call.tool) {
                     DeviceTool.APP_SEARCH -> ToolOutput(directory.lookup(call))
-                    DeviceTool.NOTIFICATIONS -> {
+                    DeviceTool.NOTIFICATIONS, DeviceTool.NOTIFICATION_HISTORY -> {
                         val filter = checkNotNull(directory.notifications(call, gate, noPrompt))
                         assertEquals(talk.packageName, filter.packageName)
                         ToolOutput(JSONObject().put("items", JSONArray().apply { if (available) put("test") }))
@@ -186,7 +188,7 @@ class AppDirectoryTest {
                 }
             }
             assertEquals(if (available) "notification" else "no active notifications", report.getString("answer"))
-            assertEquals(listOf(DeviceTool.APP_SEARCH, DeviceTool.NOTIFICATIONS), loop.trace)
+            assertEquals(listOf(DeviceTool.APP_SEARCH, tool), loop.trace)
         }
     }
 }

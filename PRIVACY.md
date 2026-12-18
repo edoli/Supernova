@@ -37,7 +37,7 @@ confirmation. Counting images does not upload images or their filenames.
 In manual and selective modes you can review private results before sending
 them. Full autonomy sends results to OpenAI without further prompts, including
 media metadata, file paths, text excerpts, app names, calendar entries and
-active notification text. It can search the web, look up installed apps
+current or saved notification text. It can search the web, look up installed apps
 and launch an app you request. AI control of the phone screen and virtual
 displays is disabled. The Agent does not send screenshots or accessibility
 trees to OpenAI for screen control.
@@ -63,11 +63,29 @@ All-files access also allows media queries across shared storage. To limit
 chat to a selected folder, stop Porter and turn off all-files access.
 The folder picker can retain access for undo after batch organization.
 If enabled, notification access lets Android deliver notifications to the
-Agent service. It queries current notifications on demand, filters likely
-sensitive content and does not maintain a notification history. Filtering
-can miss sensitive text. An app-specific lookup filters notifications by
-source package. Message lookups use active notifications only. They do not
-open conversations. Revoke notification access in Android Settings.
+Agent service. By default it reads current alerts on request and filters
+likely sensitive content. Notification history is a separate opt-in.
+When enabled, it saves new previews locally even when the screen is off.
+The app-private SQLite database uses Android storage protection. It
+stores titles, senders, text, source packages, notification identifiers,
+timestamps and searchable text without additional app-level encryption.
+Anyone who obtains a readable copy of the database can read those fields.
+History is excluded from backup. Choose apps and a retention period
+of 1, 7, 30 or 90 days.
+Expired records are excluded from results immediately and removed by
+periodic cleanup. Turning history off deletes the saved entries.
+
+The optional history filter can miss sensitive text. If disabled, even
+verification codes exposed by apps may be stored and shared in search
+results. Collection and browsing the timeline, including local search, send
+nothing to OpenAI. If you ask about a selection, you review and explicitly
+send your question and the selected previews, including source and times.
+The question and answer are saved in a new conversation. The answer may
+quote the previews. Searches requested from chat use the same approval
+mode as other private reads. Clearing notification history
+does not erase Agent conversations. Message lookups never open a chat.
+Revoke notification access in Android Settings to stop delivery and
+block Agent searches of existing history.
 Scheduled requests do not run these phone tools.
 
 A turn you start in chat can continue when you switch apps or close the

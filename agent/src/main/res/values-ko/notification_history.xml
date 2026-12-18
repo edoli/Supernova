@@ -1,0 +1,30 @@
+<resources>
+    <string name="history_title">알림 기록</string>
+    <string name="history_enable">새 알림 저장</string>
+    <string name="history_notice">화면이 꺼져 있어도 새 알림 미리보기를 앱 전용 저장소에 저장합니다. Android의 기본 보호를 사용하며 알림 본문을 별도로 암호화하지 않습니다. 검색할 때 일치하는 내용이 OpenAI로 전송될 수 있고, 완전 자율 모드에서는 검토 없이 전송됩니다. Android의 기존 알림 기록은 가져오지 않습니다.</string>
+    <string name="history_access">Android에서 알림 접근 허용</string>
+    <string name="history_inactive">기록 꺼짐</string>
+    <string name="history_running">%1$d건 저장 · %2$s부터</string>
+    <string name="history_gap">일부 알림이 누락될 수 있습니다. 알림 접근 권한과 저장 공간을 확인해 주세요.</string>
+    <string name="history_filter">민감정보 필터</string>
+    <string name="history_detail">인증번호·비밀번호·로그인 알림으로 보이는 내용을 제외합니다. 놓치는 정보나 잘못 제외되는 숫자가 있을 수 있습니다. 설정을 켜면 이후 저장과 검색에 적용되며 기존 기록은 지우지 않습니다.</string>
+    <string name="history_retention">보관 기간 · %1$s</string>
+    <string name="history_period">보관 기간</string>
+    <plurals name="history_days">
+        <item quantity="other">%1$d일</item>
+    </plurals>
+    <string name="history_apps">대상 앱 선택</string>
+    <string name="history_all">모든 앱</string>
+    <string name="history_only">선택한 앱 %1$d개만</string>
+    <string name="history_except">%1$d개 제외한 모든 앱</string>
+    <string name="history_include">체크한 앱만 저장</string>
+    <string name="history_exclude">체크한 앱 제외</string>
+    <string name="history_find">앱 이름 또는 패키지 검색</string>
+    <string name="history_need_apps">저장할 앱을 한 개 이상 선택해 주세요.</string>
+    <string name="history_clear">기록 모두 지우기</string>
+    <string name="history_clear_detail">저장된 알림을 모두 지우고 지금부터 다시 기록할까요? Agent 대화는 별도로 유지됩니다.</string>
+    <string name="history_disable">기록을 끄고 저장된 알림을 모두 지울까요? Agent 대화는 별도로 유지됩니다.</string>
+    <string name="history_prune">새 보관 기간이나 대상 앱에서 벗어나는 알림 기록은 삭제됩니다. 설정을 적용할까요?</string>
+    <string name="history_error">알림 기록을 처리할 수 없습니다. 다시 시도해 주세요.</string>
+    <string name="history_save">설정 저장</string>
+</resources>

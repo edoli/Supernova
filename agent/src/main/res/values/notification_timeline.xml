@@ -1,0 +1,31 @@
+<resources>
+    <string name="timeline_view">View saved notifications</string>
+    <string name="timeline_settings">Notification history settings</string>
+    <string name="timeline_refresh">Refresh</string>
+    <string name="timeline_pick">Select notifications</string>
+    <string name="timeline_search">Search titles, senders and text</string>
+    <string name="timeline_clear">Clear search</string>
+    <string name="timeline_apps">All apps</string>
+    <string name="timeline_day">All dates</string>
+    <string name="timeline_removed">Removed</string>
+    <string name="timeline_removed_only">Removed only</string>
+    <string name="timeline_source_time">%1$s\n%2$s</string>
+    <string name="timeline_removed_at">Removed from the shade · %1$s</string>
+    <string name="timeline_removed_help">You or the app may have removed this notification. Read status is unknown.</string>
+    <string name="timeline_empty">New notifications will appear here.</string>
+    <string name="timeline_off">Turn on history to see new notifications here.</string>
+    <string name="timeline_denied">Allow notification access to view saved notifications.</string>
+    <string name="timeline_reset">Reset filters</string>
+    <string name="timeline_select">Select</string>
+    <string name="timeline_selected">Selected · %1$d</string>
+    <string name="timeline_ask">Ask Agent</string>
+    <string name="timeline_review">Review selected notifications</string>
+    <string name="timeline_notice">Only your question and the previews below will be sent to OpenAI. The answer will be saved in a new chat.</string>
+    <string name="timeline_question">What would you like to know?</string>
+    <string name="timeline_default_question">Summarize these notifications and highlight anything I need to do.</string>
+    <string name="timeline_send">Send to OpenAI</string>
+    <string name="timeline_shorten">The selection is too long. Choose fewer notifications or shorten the question.</string>
+    <string name="timeline_retry">Try again</string>
+    <string name="timeline_clear_selection">Cancel selection</string>
+    <string name="timeline_title_day">%1$s · %2$s</string>
+</resources>

@@ -14,6 +14,7 @@ import android.os.Environment
 import android.os.StatFs
 import android.provider.MediaStore
 import android.service.notification.NotificationListenerService
+import android.service.notification.StatusBarNotification
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import org.json.JSONArray
@@ -133,8 +134,16 @@ internal fun Context.launchableApps(): List<Launchable> {
         .distinctBy { it.app }.sortedBy { it.name }.toList()
 }
 
-/** No listener callbacks persist notification content. Only an approved, foreground request reads it. */
+/** Live queries are independent of the optional local history. */
 class AgentNotifications : NotificationListenerService() {
+    override fun onNotificationPosted(sbn: StatusBarNotification) {
+        NotificationHistory.get(this).enqueue(sbn, removed = false)
+    }
+
+    override fun onNotificationRemoved(sbn: StatusBarNotification) {
+        NotificationHistory.get(this).enqueue(sbn, removed = true)
+    }
+
     override fun onListenerConnected() { current = this }
     override fun onListenerDisconnected() {
         if (current === this) current = null
@@ -151,10 +160,8 @@ class AgentNotifications : NotificationListenerService() {
             val n = entry.notification
             if (!filter.accepts(entry.packageName) || entry.packageName == packageName || n.visibility == Notification.VISIBILITY_SECRET ||
                 n.flags and Notification.FLAG_GROUP_SUMMARY != 0) continue
-            val title = n.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
-            val body = (n.extras.getCharSequence(Notification.EXTRA_BIG_TEXT)
-                ?: n.extras.getCharSequence(Notification.EXTRA_TEXT))?.toString().orEmpty()
-            if (sensitive.containsMatchIn("$title $body")) continue
+            val (title, body) = n.previewText()
+            if (sensitiveAlert(title, body)) continue
             if (!filter.matches(entry.packageName, title, body)) continue
             items.put(JSONObject().put("package", entry.packageName).put("timeMs", entry.postTime)
                 .put("title", title.take(100)).put("text", body.take(350)))
@@ -167,6 +174,5 @@ class AgentNotifications : NotificationListenerService() {
     companion object {
         @Volatile internal var current: AgentNotifications? = null
             private set
-        private val sensitive = Regex("인증|비밀번호|로그인|보안.?코드|일회용|password|verify|verification|OTP|passcode|sign.?in|login|one.time|\\b[0-9]{4,8}\\b", RegexOption.IGNORE_CASE)
     }
 }

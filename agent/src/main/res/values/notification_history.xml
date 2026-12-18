@@ -1,0 +1,31 @@
+<resources>
+    <string name="history_title">Notification history</string>
+    <string name="history_enable">Save new notifications</string>
+    <string name="history_notice">Save new previews in app-private storage even when the screen is off. The database uses Android storage protection without separate encryption of notification text. Searches can send matching text to OpenAI. Fully autonomous mode skips review. Android notification history is not imported.</string>
+    <string name="history_access">Allow notification access in Android</string>
+    <string name="history_inactive">History is off</string>
+    <string name="history_running">Saved since %2$s · %1$d</string>
+    <string name="history_gap">Some notifications may be missing. Check notification access and available storage.</string>
+    <string name="history_filter">Filter sensitive content</string>
+    <string name="history_detail">Skip likely codes, passwords and login alerts. This can miss sensitive text or exclude ordinary numbers. Turning it on filters future saves and searches. It does not erase old entries.</string>
+    <string name="history_retention">Keep for %1$s</string>
+    <string name="history_period">Retention</string>
+    <plurals name="history_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
+    <string name="history_apps">Choose apps</string>
+    <string name="history_all">All apps</string>
+    <string name="history_only">Only selected apps (%1$d)</string>
+    <string name="history_except">Excluded apps (%1$d)</string>
+    <string name="history_include">Save only checked apps</string>
+    <string name="history_exclude">Exclude checked apps</string>
+    <string name="history_find">Search apps</string>
+    <string name="history_need_apps">Choose at least one app.</string>
+    <string name="history_clear">Clear history</string>
+    <string name="history_clear_detail">Erase all saved notifications and start fresh? Agent conversations are kept separately.</string>
+    <string name="history_disable">Stop saving and erase all saved notifications? Agent conversations are kept separately.</string>
+    <string name="history_prune">This deletes saved notifications outside the new period or app selection. Apply these settings?</string>
+    <string name="history_error">Could not access notification history. Please try again.</string>
+    <string name="history_save">Save settings</string>
+</resources>

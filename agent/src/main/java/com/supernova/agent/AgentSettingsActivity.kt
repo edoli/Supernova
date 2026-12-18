@@ -52,6 +52,7 @@ internal class AgentSettingsActivity : AppCompatActivity() {
         }
         ui.toolbar.setNavigationOnClickListener { finish() }
         ui.skills.setOnClickListener { startActivity(Intent(this, SkillsActivity::class.java)) }
+        ui.notificationHistory.setOnClickListener { startActivity(Intent(this, NotificationHistoryActivity::class.java)) }
         ui.account.setOnClickListener { startActivity(Intent(this, ChatGptActivity::class.java)) }
         ui.fileAccess.setOnClickListener {
             runCatching { startActivity(storageSettings()) }.onFailure { message(R.string.manual_storage) }

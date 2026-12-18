@@ -83,6 +83,10 @@
         <activity android:name=".SkillsActivity" android:exported="false"
             android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|screenSize|smallestScreenSize" />
+        <activity android:name=".NotificationTimelineActivity" android:exported="false"
+            android:windowSoftInputMode="adjustResize|stateHidden"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout" />
+        <activity android:name=".NotificationHistoryActivity" android:exported="false" />
         <activity android:name=".RunSettingsActivity" android:exported="false" />
         <activity android:name=".AutomationActivity" android:exported="false"
             android:windowSoftInputMode="adjustResize" />

@@ -194,6 +194,7 @@ internal class ChatLayout(private val host: TaskActivity) {
             historyScroll.addView(history, -1, -2)
             side.place(historyScroll, -1, 0, 1f, start = 10, end = 10)
             side.place(View(host).apply { setBackgroundColor(getColor(R.color.ch_line)) }, -1, 1)
+            side.place(menuRow(R.drawable.ch_bell, R.string.history_title, host::notificationTimeline), start = 8, end = 8, top = 4)
             account.oneLine()
             side.place(account, start = 8, end = 8, top = 4)
             side.place(menuRow(R.drawable.ch_settings, R.string.chat_settings, host::settings), start = 8, end = 8, bottom = 6)

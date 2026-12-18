@@ -28,6 +28,12 @@
             app:iconSize="22dp" android:backgroundTint="@color/ch_card"
             android:layout_width="match_parent" android:layout_height="60dp"
             app:cornerRadius="16dp" style="@style/Widget.Material3.Button.TextButton" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/notificationHistory"
+            android:text="@string/history_title" android:textSize="16sp" android:gravity="center_vertical|start"
+            android:textColor="@color/ch_ink" app:icon="@drawable/ch_bell" app:iconPadding="16dp"
+            app:iconSize="22dp" android:backgroundTint="@color/ch_card"
+            android:layout_width="match_parent" android:layout_height="60dp"
+            app:cornerRadius="16dp" style="@style/Widget.Material3.Button.TextButton" />
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
             android:layout_marginTop="20dp" android:layout_marginBottom="7dp" android:paddingHorizontal="6dp"
             android:textAppearance="?attr/textAppearanceLabelLarge" android:textColor="@color/ch_faint"

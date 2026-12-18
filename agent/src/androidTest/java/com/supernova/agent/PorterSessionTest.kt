@@ -32,6 +32,8 @@ class PorterSessionTest : Instrumentation() {
             if (BuildConfig.DEBUG && tools.isNotEmpty()) {
                 val report = when (tools) {
                     "chat" -> ChatProbe.verify(this)
+                    "notification-history" -> HistoryProbe.verify(targetContext)
+                    "timeline" -> TimelineProbe.verify(this)
                     "auto-preview" -> {
                         val session = startSession()
                         try { PreviewTest.verifyAutoPreview(this) }
