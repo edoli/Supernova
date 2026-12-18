@@ -12,8 +12,18 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import androidx.core.view.isVisible
 import androidx.recyclerview.widget.RecyclerView
+import com.supernova.shared.search.SearchableApp
 
-internal data class AlertApp(val pkg: String, val label: String, val icon: Drawable.ConstantState?)
+internal data class AlertApp(
+    val pkg: String,
+    override val label: String,
+    val icon: Drawable.ConstantState? = null,
+    val activity: String? = null,
+    override val englishTitle: String? = null,
+    override val koreanModelNames: List<String> = emptyList()
+) : SearchableApp {
+    override val packageName get() = pkg
+}
 
 internal fun PackageManager.alertApp(pkg: String): AlertApp = try {
     val info = if (Build.VERSION.SDK_INT >= 33) getApplicationInfo(pkg, PackageManager.ApplicationInfoFlags.of(0))

@@ -2,12 +2,8 @@ package com.supernova.agent
 
 import android.content.Intent
 import android.os.Bundle
-import android.widget.ArrayAdapter
-import android.widget.EditText
-import android.widget.ListView
 import android.widget.Toast
 import androidx.core.view.isVisible
-import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.materialswitch.MaterialSwitch
@@ -124,50 +120,18 @@ internal class NotificationHistoryActivity : ToolActivity(R.string.history_title
     }
 
     private fun chooseApps() = background {
-        val names = withContext(Dispatchers.IO) {
-            launchableApps().associate { it.packageName to it.name }.toMutableMap().apply {
-                for (pkg in draft.packages) putIfAbsent(pkg, pkg)
-            }.entries.sortedBy { it.value.lowercase() }
+        val entries = withContext(Dispatchers.IO) {
+            val installed = launchableApps().associateBy { it.packageName }
+            (installed.keys + draft.packages).map { pkg ->
+                val app = installed[pkg]
+                if (app == null) packageManager.alertApp(pkg)
+                else AlertApp(pkg, app.name, activity = app.activity)
+            }.sortedBy { it.label.lowercase() }
         }
-        val selected = draft.packages.toMutableSet()
-        val panel = stack().apply { setPadding(dp(20), 0, dp(20), 0) }
-        val mode = MaterialSwitch(this).apply {
-            isChecked = draft.onlySelected
-            setText(if (isChecked) R.string.history_include else R.string.history_exclude)
+        HistoryAppPicker(this@NotificationHistoryActivity, entries).chooseTargets(draft) { updated ->
+            draft = updated
+            render()
         }
-        val search = EditText(this).apply {
-            setSingleLine()
-            setHint(R.string.history_find)
-        }
-        val list = ListView(this).apply { choiceMode = ListView.CHOICE_MODE_MULTIPLE }
-        panel.addView(mode, -1, dp(52))
-        panel.addView(search, -1, -2)
-        panel.addView(list, -1, dp(320))
-        fun update() {
-            val query = search.text.toString().trim()
-            val visible = names.filter { it.key.contains(query, true) || it.value.contains(query, true) }
-            list.adapter = ArrayAdapter(this, android.R.layout.simple_list_item_multiple_choice,
-                visible.map { it.value + "\n" + it.key })
-            list.clearChoices()
-            visible.forEachIndexed { i, app -> if (app.key in selected) list.setItemChecked(i, true) }
-            list.setOnItemClickListener { _, _, i, _ ->
-                val pkg = visible[i].key
-                if (list.isItemChecked(i)) selected.add(pkg) else selected.remove(pkg)
-            }
-        }
-        mode.setOnCheckedChangeListener { _, checked ->
-            mode.setText(if (checked) R.string.history_include else R.string.history_exclude)
-            selected.clear()
-            update()
-        }
-        search.doAfterTextChanged { update() }
-        update()
-        MaterialAlertDialogBuilder(this).setTitle(R.string.history_apps).setView(panel)
-            .setNegativeButton(android.R.string.cancel, null)
-            .setPositiveButton(android.R.string.ok) { _, _ ->
-                draft = draft.copy(onlySelected = mode.isChecked, packages = selected.toSet())
-                render()
-            }.show()
     }
 
     private fun applySettings() {

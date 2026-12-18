@@ -19,9 +19,11 @@ import android.os.UserManager
 import android.provider.Settings
 import android.util.LruCache
 import androidx.core.graphics.drawable.toDrawable
+import com.supernova.launcher.Diagnostics
 import com.supernova.launcher.runLogged
-import com.supernova.launcher.search.KoreanAppSearch
-import com.supernova.launcher.search.KoreanNameModel
+import com.supernova.shared.search.KoreanAppSearch
+import com.supernova.shared.search.KoreanNameModel
+import com.supernova.shared.search.englishAppTitle
 import java.util.Locale
 
 sealed interface AppChange {
@@ -103,7 +105,7 @@ class AppCatalog(
     private val appChanges = AppChanges(context, launcherApps, ::serialFor, packageUpdateTimes::invalidate)
     private val profiles = ProfileState(launcherApps, userManager, ::serialFor)
     private val diskIcons = IconDiskCache(context)
-    private val koreanNameModel = KoreanNameModel(context)
+    private val koreanNameModel = KoreanNameModel(context, Diagnostics::caught)
 
     fun listLaunchableApps(): List<LaunchableApp> {
         val infoCache = mutableMapOf<String, LauncherActivityInfo>()
@@ -978,21 +980,8 @@ private fun LauncherActivityInfo.englishTitle(context: Context, config: Configur
             if (user != android.os.Process.myUserHandle()) return@runCatching null
             pm.getActivityInfo(componentName, 0)
         }
-        activity.nonLocalizedLabel?.let { return@runCatching it }
-        val app = applicationInfo
-        val labelId = activity.labelRes.takeIf { it != 0 } ?: run {
-            app.nonLocalizedLabel?.let { return@runCatching it }
-            app.labelRes
-        }
-        if (labelId == 0) return@runCatching null
-        val resources = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            pm.getResourcesForApplication(app, config)
-        } else {
-            context.createPackageContext(componentName.packageName, 0)
-                .createConfigurationContext(config).resources
-        }
-        resources.getText(labelId)
-    }.getOrNull()?.toString()?.trim()?.takeIf { it.isNotEmpty() }
+        context.englishAppTitle(applicationInfo, config, activity)
+    }.getOrNull()
 
 private fun LauncherActivityInfo.launchableApp(
     userSerial: Long,

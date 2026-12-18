@@ -1,21 +1,14 @@
-package com.supernova.launcher.search
+package com.supernova.shared.search
 
-import com.supernova.launcher.data.LaunchableApp
 import com.supernova.shared.KoreanAppNames
 
 internal object KoreanAppSearch {
-    data class Name(val text: String, val conventional: Boolean)
-
     // The next rank in each tier is reserved for an automatically generated name.
     private const val EXACT_RANK = 0
     private const val PREFIX_RANK = 2
     private const val PARTIAL_RANK = 4
 
-    fun names(app: LaunchableApp): List<Name> =
-        KoreanAppNames[app.packageName]?.korean?.map { Name(it, conventional = true) }
-            ?: app.koreanModelNames.map { Name(it, conventional = false) }
-
-    fun modelNames(app: LaunchableApp, transcribe: (String) -> List<String>): List<String> {
+    fun modelNames(app: SearchableApp, transcribe: (String) -> List<String>): List<String> {
         if (KoreanAppNames[app.packageName] != null) return emptyList()
         return sequenceOf(app.englishTitle, app.label)
             .filterNotNull()
@@ -29,18 +22,19 @@ internal object KoreanAppSearch {
         private val hangul = compact.takeIf { it.any(Char::isHangul) && it.all { c -> c.isHangul() || c in '0'..'9' } }
             ?.let { HangulSearch.Query(it) }
 
-        fun rank(app: LaunchableApp): Int? {
+        fun rank(app: SearchableApp): Int? {
             val query = hangul ?: return null
-            return app.koreanSearchNames.mapNotNull { name ->
-                matchRank(name, query)?.plus(if (name.conventional) 0 else 1)
-            }.minOrNull()
+            val conventional = KoreanAppNames[app.packageName]?.korean
+            val names = conventional ?: app.koreanModelNames
+            return names.mapNotNull { matchRank(it, query, conventional != null) }
+                .minOrNull()?.plus(if (conventional != null) 0 else 1)
         }
 
-        private fun matchRank(name: Name, query: HangulSearch.Query): Int? = when {
-            name.text == compact -> EXACT_RANK
-            compact.length < 2 && !name.conventional -> null
-            name.text.startsWith(compact) -> PREFIX_RANK
-            query.match(name.text, emptyList()) != null -> PARTIAL_RANK
+        private fun matchRank(name: String, query: HangulSearch.Query, conventional: Boolean): Int? = when {
+            name == compact -> EXACT_RANK
+            compact.length < 2 && !conventional -> null
+            name.startsWith(compact) -> PREFIX_RANK
+            query.match(name, emptyList()) != null -> PARTIAL_RANK
             else -> null
         }
     }

@@ -1,6 +1,8 @@
 package com.supernova.launcher.search
 
 import com.supernova.launcher.data.LaunchableApp
+import com.supernova.shared.search.AppMatcher
+import com.supernova.shared.search.filterApps
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue

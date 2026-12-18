@@ -1,4 +1,4 @@
-package com.supernova.launcher.search
+package com.supernova.shared.search
 
 import java.text.Normalizer
 import java.util.Locale

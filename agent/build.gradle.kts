@@ -63,6 +63,7 @@ android {
         viewBinding = true
     }
     sourceSets["main"].kotlin.directories.add(rootDir.resolve("shared/src/main/kotlin").path)
+    sourceSets["main"].assets.directories.add(rootDir.resolve("shared/src/main/assets").path)
     listOf("manager", "starter", "server").forEach {
         sourceSets["main"].kotlin.directories.add(porter.resolve("$it/src/main/java").path)
     }
@@ -70,6 +71,7 @@ android {
         path = porter.resolve("manager/src/main/jni/CMakeLists.txt")
         version = "3.22.1"
     }
+    androidResources.noCompress += "tflite"
     packaging {
         jniLibs.useLegacyPackaging = true
         jniLibs.keepDebugSymbols += "**/libcodex.so"
@@ -150,6 +152,9 @@ dependencies {
     implementation(libs.recyclerview)
     implementation(libs.androidx.lifecycle.runtime)
     implementation(libs.coroutines.android)
+    implementation(libs.litert) {
+        exclude(group = "com.google.android.play", module = "ai-delivery")
+    }
     implementation("androidx.browser:browser:1.9.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("androidx.lifecycle:lifecycle-livedata-core:2.11.0")

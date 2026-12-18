@@ -27,8 +27,8 @@ import com.google.android.material.tabs.TabLayout
 import com.supernova.launcher.R
 import com.supernova.launcher.data.LaunchableApp
 import com.supernova.launcher.gesture.GestureAction
-import com.supernova.launcher.search.AppMatcher
 import com.supernova.launcher.ui.settings.EnumLabels
+import com.supernova.shared.search.AppMatcher
 
 // What the action picker hands back. A Legacy pick still has to run the
 // app's own shortcut screen (ACTION_CREATE_SHORTCUT) for the intent it makes,

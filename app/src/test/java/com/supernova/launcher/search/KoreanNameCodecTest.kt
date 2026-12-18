@@ -1,5 +1,6 @@
 package com.supernova.launcher.search
 
+import com.supernova.shared.search.KoreanNameCodec
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull

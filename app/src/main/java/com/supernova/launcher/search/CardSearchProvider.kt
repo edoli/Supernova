@@ -1,6 +1,7 @@
 package com.supernova.launcher.search
 
 import com.supernova.launcher.feed.FeedCard
+import com.supernova.shared.search.AppMatcher
 
 // Custom cards matched by name with the same rules the app filter uses, so
 // "ym" finds a card called "YouTube Music" the way it finds the app. Only

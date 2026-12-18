@@ -1,7 +1,13 @@
-package com.supernova.launcher.search
+package com.supernova.shared.search
 
-import com.supernova.launcher.data.LaunchableApp
 import com.supernova.shared.KoreanAppNames
+
+interface SearchableApp {
+    val packageName: String
+    val label: String
+    val englishTitle: String?
+    val koreanModelNames: List<String>
+}
 
 // Label matching shared by the drawer filter, the search window and card
 // search. It accepts substrings, Hangul initials and keystrokes, runs across
@@ -20,6 +26,11 @@ object AppMatcher {
     const val TIER_LOOSE = 4
     // One typo off a word start.
     const val TIER_TYPO = 5
+
+    // A typo stands level with a run in ranked results. Prefer the visible title to an alias.
+    internal val appOrder = compareBy<Match> { it.tier.coerceAtMost(TIER_LOOSE) }
+        .thenBy { it.ranges.isEmpty() }
+        .thenBy { it.pronunciationRank }
 
     fun matches(label: String, query: String): Boolean = match(label, query) != null
 
@@ -44,13 +55,13 @@ object AppMatcher {
         private val hangul = HangulSearch.Query(text)
         private val pronunciation by lazy(LazyThreadSafetyMode.NONE) { KoreanAppSearch.Query(text) }
 
-        fun matchApp(app: LaunchableApp): Match? {
+        fun matchApp(app: SearchableApp): Match? {
             val titleMatch = matchAppTitles(app)
             if (titleMatch != null && titleMatch.tier <= TIER_HANGUL) return titleMatch
             return pronunciation.rank(app)?.let { Match(TIER_HANGUL, emptyList(), it) } ?: titleMatch
         }
 
-        private fun matchAppTitles(app: LaunchableApp): Match? {
+        private fun matchAppTitles(app: SearchableApp): Match? {
             val labelMatch = match(app.label)
             if (compactLiteral.isEmpty() || labelMatch?.tier == TIER_PREFIX) return labelMatch
             val tier = sequenceOf(app.englishTitle, KoreanAppNames[app.packageName]?.english)
@@ -193,7 +204,7 @@ object AppMatcher {
     private const val TYPO_MIN_CHARS = 3
 }
 
-internal fun <T> filterApps(items: List<T>, query: String, app: (T) -> LaunchableApp): List<T> {
+internal fun <T> filterApps(items: List<T>, query: String, app: (T) -> SearchableApp): List<T> {
     val matcher = AppMatcher.Query(query)
     return filterByTier(items) { matcher.matchApp(app(it))?.tier }
 }

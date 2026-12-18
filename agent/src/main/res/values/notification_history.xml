@@ -20,7 +20,8 @@
     <string name="history_except">Excluded apps (%1$d)</string>
     <string name="history_include">Save only checked apps</string>
     <string name="history_exclude">Exclude checked apps</string>
-    <string name="history_find">Search apps</string>
+    <string name="history_find">Search app or package name</string>
+    <string name="history_no_apps">No matching apps</string>
     <string name="history_need_apps">Choose at least one app.</string>
     <string name="history_clear">Clear history</string>
     <string name="history_clear_detail">Erase all saved notifications and start fresh? Agent conversations are kept separately.</string>

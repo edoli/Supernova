@@ -25,6 +25,7 @@ import com.supernova.launcher.ui.StatusBarIcons
 import com.supernova.launcher.ui.theme.AccentColor
 import com.supernova.launcher.ui.theme.PaletteSourceMode
 import com.supernova.launcher.ui.theme.ThemeMode
+import com.supernova.shared.search.SearchableApp
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -793,9 +794,9 @@ data class BackupPayload(
 // Serializable for AppListCache, the drawer's list kept between runs.
 @Serializable
 data class LaunchableApp(
-    val packageName: String,
+    override val packageName: String,
     val className: String,
-    val label: String,
+    override val label: String,
     val userSerial: Long = 0L,
     val installTime: Long = 0L,
     // Resolved from the app's override so list surfaces can honor it.
@@ -806,13 +807,9 @@ data class LaunchableApp(
     // (dual apps) are not work apps and stay on the personal list.
     val work: Boolean = false,
     val updateTime: Long = 0L,
-    val englishTitle: String? = null,
-    val koreanModelNames: List<String> = emptyList()
-) {
-    internal val koreanSearchNames by lazy(LazyThreadSafetyMode.PUBLICATION) {
-        com.supernova.launcher.search.KoreanAppSearch.names(this)
-    }
-}
+    override val englishTitle: String? = null,
+    override val koreanModelNames: List<String> = emptyList()
+) : SearchableApp
 
 data class PrivateSpace(
     val userSerial: Long,

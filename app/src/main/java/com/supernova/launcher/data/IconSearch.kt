@@ -1,6 +1,6 @@
 package com.supernova.launcher.data
 
-import com.supernova.launcher.search.AppMatcher
+import com.supernova.shared.search.AppMatcher
 
 // The icon picker's search field. A pack icon is found by its drawable
 // name read as words ("folder_sports" is "folder sports"), anywhere in

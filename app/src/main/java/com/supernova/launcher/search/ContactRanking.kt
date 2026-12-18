@@ -1,6 +1,7 @@
 package com.supernova.launcher.search
 
 import com.supernova.launcher.data.LabelOrder
+import com.supernova.shared.search.AppMatcher
 import java.text.Normalizer
 import java.util.Locale
 

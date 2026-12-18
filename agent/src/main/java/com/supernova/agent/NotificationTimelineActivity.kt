@@ -7,7 +7,6 @@ import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
-import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import android.widget.HorizontalScrollView
 import android.widget.ProgressBar
@@ -22,7 +21,6 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
 import androidx.core.widget.TextViewCompat
-import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -66,7 +64,6 @@ internal class NotificationTimelineActivity : AppCompatActivity() {
     private val refresh by lazy { glyph(R.drawable.ch_refresh, R.string.timeline_refresh) { reload() } }
     private val settings by lazy { glyph(R.drawable.ch_settings, R.string.timeline_settings, tap = ::openSettings) }
     private val search by lazy { EditText(this) }
-    private val clear by lazy { glyph(R.drawable.ch_close, R.string.timeline_clear) { search.text.clear() } }
     private val apps by lazy { chip { showApps() } }
     private val dates by lazy { chip { showDate() } }
     private val removedOnly by lazy {
@@ -103,27 +100,7 @@ internal class NotificationTimelineActivity : AppCompatActivity() {
         top.place(settings, 48, 48)
         root.place(top, top = 6, start = 5, end = 6)
 
-        val searchBar = stack(false).apply { background = rounded(R.color.ch_card, 16, true) }
-        search.apply {
-            background = null
-            setSingleLine()
-            setHint(R.string.timeline_search)
-            textSize = 15f
-            setPadding(px(14), 0, 0, 0)
-            importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
-            isSaveEnabled = false
-            imeOptions = EditorInfo.IME_ACTION_SEARCH or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
-            setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ch_search, 0, 0, 0)
-            compoundDrawablePadding = px(10)
-            TextViewCompat.setCompoundDrawableTintList(this, ColorStateList.valueOf(getColor(R.color.ch_faint)))
-            doAfterTextChanged {
-                clear.isVisible = !it.isNullOrEmpty()
-                reload(debounce = true)
-            }
-        }
-        clear.isVisible = false
-        searchBar.place(search, 0, 48, 1f)
-        searchBar.place(clear, 48, 48)
+        val searchBar = historySearchBar(search, R.string.timeline_search) { reload(debounce = true) }
         root.place(searchBar, top = 8, start = 16, end = 16)
         val filters = stack(false)
         filters.place(apps, -2, 44, start = 16)
@@ -301,13 +278,10 @@ internal class NotificationTimelineActivity : AppCompatActivity() {
                     history.sources().map(::application).sortedBy { it.label.lowercase() }
                 }
                 if (!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return@launch
-                val labels = listOf(getString(R.string.timeline_apps)) + entries.map { it.label + "\n" + it.pkg }
-                dialog = MaterialAlertDialogBuilder(this@NotificationTimelineActivity).setTitle(R.string.history_apps)
-                    .setSingleChoiceItems(labels.toTypedArray(), 1 + entries.indexOfFirst { it.pkg == source?.pkg }) { d, i ->
-                        source = entries.getOrNull(i - 1)
-                        d.dismiss()
-                        reload()
-                    }.create().secureShow()
+                dialog = HistoryAppPicker(this@NotificationTimelineActivity, entries).chooseSource(source) { app ->
+                    source = app
+                    reload()
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {

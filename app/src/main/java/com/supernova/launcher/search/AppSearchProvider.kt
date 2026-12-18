@@ -1,6 +1,7 @@
 package com.supernova.launcher.search
 
 import com.supernova.launcher.data.LaunchableApp
+import com.supernova.shared.search.AppMatcher
 
 // Matches the drawer's visible apps with the same AppMatcher rules the
 // drawer filter uses. Suppliers keep it decoupled from the ViewModel class:
@@ -21,10 +22,7 @@ class AppSearchProvider(
             // How well the name matches comes first, so a typo-tolerant hit
             // never outranks a real prefix however often it is launched.
             .sortedWith(
-                // A typo stands level with a run here, as it always has.
-                compareBy<Pair<LaunchableApp, AppMatcher.Match>> { it.second.tier.coerceAtMost(AppMatcher.TIER_LOOSE) }
-                    .thenBy { it.second.ranges.isEmpty() }
-                    .thenBy { it.second.pronunciationRank }
+                compareBy<Pair<LaunchableApp, AppMatcher.Match>, AppMatcher.Match>(AppMatcher.appOrder) { it.second }
                     .thenByDescending { counts[countKey(it.first)] ?: 0 }
                     .then(com.supernova.launcher.data.LabelOrder.by { it.first.label })
             )

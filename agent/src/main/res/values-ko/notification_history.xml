@@ -20,6 +20,7 @@
     <string name="history_include">체크한 앱만 저장</string>
     <string name="history_exclude">체크한 앱 제외</string>
     <string name="history_find">앱 이름 또는 패키지 검색</string>
+    <string name="history_no_apps">일치하는 앱이 없습니다.</string>
     <string name="history_need_apps">저장할 앱을 한 개 이상 선택해 주세요.</string>
     <string name="history_clear">기록 모두 지우기</string>
     <string name="history_clear_detail">저장된 알림을 모두 지우고 지금부터 다시 기록할까요? Agent 대화는 별도로 유지됩니다.</string>

@@ -18,7 +18,7 @@ import androidx.appcompat.app.AlertDialog
 import androidx.core.widget.doAfterTextChanged
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.supernova.launcher.R
-import com.supernova.launcher.search.AppMatcher
+import com.supernova.shared.search.AppMatcher
 
 // Every app checklist (Select apps for home, dock and drawer folders, a
 // drawer group's apps and folders, Hidden apps, Badged apps): a search field

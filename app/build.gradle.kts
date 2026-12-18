@@ -24,6 +24,7 @@ android {
     namespace = "com.supernova.launcher"
     compileSdk = 37
     sourceSets["main"].kotlin.directories.add(rootDir.resolve("shared/src/main/kotlin").path)
+    sourceSets["main"].assets.directories.add(rootDir.resolve("shared/src/main/assets").path)
 
     defaultConfig {
         applicationId = "com.supernova.launcher"
