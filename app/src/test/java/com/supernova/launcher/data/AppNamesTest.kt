@@ -44,6 +44,18 @@ class AppNamesTest {
     }
 
     @Test
+    fun settingsNameFollowsTheLanguageOfTheRestoredLauncher() {
+        val pkg = "com.supernova.launcher"
+        val settings = icon("settings", "Supernova Settings").copy(
+            packageName = pkg, className = OwnSettings.CLASS_NAME
+        )
+        val original = LauncherModel(items = listOf(settings), pageCount = 1)
+        val korean = AppNames.restored(original, pkg, "Supernova", "Supernova 설정")
+        assertEquals("Supernova 설정", korean.items.single().label)
+        assertEquals(original, AppNames.restored(korean, pkg, "Supernova", "Supernova Settings"))
+    }
+
+    @Test
     fun iconsFollowTheAppsName() {
         val model = LauncherModel(
             items = listOf(

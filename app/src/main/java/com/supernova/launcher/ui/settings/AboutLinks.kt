@@ -6,6 +6,7 @@ import android.content.Intent
 import android.os.Build
 import android.widget.Toast
 import androidx.core.net.toUri
+import com.supernova.launcher.AppLanguage
 import com.supernova.launcher.R
 import com.supernova.launcher.SupernovaApp
 
@@ -65,7 +66,13 @@ object AboutLinks {
             androidx.core.content.pm.PackageInfoCompat.getLongVersionCode(info)
         }.getOrDefault(0L)
         val name = notes.firstOrNull { it.first == code }?.second ?: notes.firstOrNull()?.second ?: return null
-        return runCatching { context.assets.open(name).bufferedReader().use { it.readText().trim() } }.getOrNull()
+        // Only use a translation of this exact version. A missing translation
+        // should still show the current release notes.
+        val language = AppLanguage.locale(context).language
+        return listOf("changelogs/$language/$name", name).firstNotNullOfOrNull { path ->
+            runCatching { context.assets.open(path).bufferedReader().use { it.readText().trim() } }.getOrNull()
+                ?.takeIf { it.isNotEmpty() }
+        }
     }
 
     private val NOTES = Regex("""(\d+)\.txt""")

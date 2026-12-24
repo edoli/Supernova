@@ -37,7 +37,8 @@ object AppLanguage {
         Language("el", "Ελληνικά"),
         Language("ru", "Русский"),
         Language("ja", "日本語"),
-        Language("zh-CN", "简体中文")
+        Language("zh-CN", "简体中文"),
+        Language("ko", "한국어")
     )
 
     // The language picked, as a BCP 47 tag, or null to follow the phone.

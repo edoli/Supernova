@@ -18,7 +18,7 @@ object AppNames {
         "Supernova Settings", "Supernova-Einstellungen", "Ajustes de Supernova",
         "Paramètres de Supernova", "Impostazioni Supernova", "Ustawienia Supernova",
         "Configurações do Supernova", "Настройки Supernova", "Supernova 设置",
-        "Ρυθμίσεις Supernova", "Supernova Ayarları", "Supernovaの設定",
+        "Ρυθμίσεις Supernova", "Supernova Ayarları", "Supernovaの設定", "Supernova 설정",
         "Super Settings", "Super-Einstellungen", "Ajustes de Super",
         "Paramètres de Super", "Impostazioni Super", "Ustawienia Super",
         "Configurações do Super", "Настройки Super", "Super 设置",
