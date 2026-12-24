@@ -145,6 +145,11 @@ class SearchController(
         // What an empty query shows.
         val onEmptyQuery: (Surface) -> Unit
     ) {
+        fun launchApp(view: View?, app: LaunchableApp) {
+            onLaunchApp(view, app)
+            afterLaunch()
+        }
+
         // A query that led somewhere is kept for the empty window's
         // Recent searches.
         fun afterLaunch() {
@@ -554,10 +559,7 @@ class SearchController(
             return
         }
         when (val first = SearchResult.firstOpenable(surface.lastResults)) {
-            is SearchResult.App -> {
-                onLaunchApp(null, first.app)
-                surface.afterLaunch()
-            }
+            is SearchResult.App -> surface.launchApp(null, first.app)
             is SearchResult.Folder -> {
                 onOpenFolder(first)
                 surface.dismiss()
@@ -578,10 +580,7 @@ class SearchController(
     }
 
     private fun adapterCallbacks(surface: Surface) = SearchResultsAdapter.Callbacks(
-        onApp = { view, app ->
-            onLaunchApp(view, app)
-            surface.afterLaunch()
-        },
+        onApp = surface::launchApp,
         onShortcut = { view, shortcut ->
             onLaunchShortcut(view, shortcut)
             surface.afterLaunch()
@@ -616,10 +615,7 @@ class SearchController(
             if (onOpenUri(web.provider.searchUrl(web.query), null)) surface.dismiss()
         },
         onCopyCalculation = ::copyToClipboard,
-        onFrequentApp = { view, app ->
-            onLaunchApp(view, app)
-            surface.afterLaunch()
-        },
+        onFrequentApp = surface::launchApp,
         onFolder = { folder ->
             onOpenFolder(folder)
             surface.dismiss()
