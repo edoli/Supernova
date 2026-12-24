@@ -17,10 +17,11 @@ import com.supernova.launcher.data.ContainerType
 import com.supernova.launcher.data.DrawerGroup
 import com.supernova.launcher.data.FolderCopy
 import com.supernova.launcher.data.LaunchableApp
+import com.supernova.launcher.gesture.Gesture
 import com.supernova.launcher.gesture.GestureAction
 import com.supernova.launcher.gesture.GestureBinding
+import com.supernova.launcher.gesture.GestureSurface
 import com.supernova.launcher.ui.DrawerStyle
-import com.supernova.launcher.ui.ExternalActions
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
 import androidx.viewpager2.widget.ViewPager2
@@ -229,6 +230,17 @@ class LayoutEditTest {
         assertEquals(2 to 2, WorkspaceGeometry.wholeSpans(WorkspaceGeometry.itemRect(moved, cols, rows)))
     }
 
+    // Exercise the launcher's own gesture route. putTheLayoutBack restores the binding.
+    private fun swipeUpOnHome(action: GestureAction) {
+        runBlocking {
+            graph.preferences.setGestureBinding(GestureSurface.HOME, Gesture.SWIPE_UP, GestureBinding(action))
+        }
+        device.waitForIdle()
+        val page = device.findObject(By.res(appId, "workspacePager")).visibleBounds
+        val x = page.centerX()
+        assertTrue(device.swipe(x, page.centerY(), x, page.top + page.height() / 8, SWIPE_STEPS))
+    }
+
     @Test
     fun pageTurnsUseShortPaneTitlesAndLeaveTheWindowTitleAlone() {
         runBlocking {
@@ -256,7 +268,7 @@ class LayoutEditTest {
             }
         }
         turn(R.id.workspacePager, R.id.workspacePager)
-        context.startActivity(ExternalActions.intentFor(context, GestureBinding(GestureAction.OPEN_DRAWER)))
+        swipeUpOnHome(GestureAction.OPEN_DRAWER)
         assertTrue(shows("drawerPager"))
         device.waitForIdle()
         turn(R.id.drawerPager, R.id.drawerSheet)
@@ -267,7 +279,7 @@ class LayoutEditTest {
     fun feedAndHomeReturnNameTheirPanes() {
         runBlocking { graph.preferences.set(Pref.feedEnabled, true) }
         device.waitForIdle()
-        context.startActivity(ExternalActions.intentFor(context, GestureBinding(GestureAction.OPEN_FEED)))
+        swipeUpOnHome(GestureAction.OPEN_FEED)
         assertTrue(shows("feedPane"))
         device.waitForIdle()
         val feed = findNode(instrumentation.uiAutomation.rootInActiveWindow) {
@@ -428,6 +440,7 @@ class LayoutEditTest {
         const val WAIT_MS = 5_000L
         const val POLL_MS = 100L
         const val POLLS = 50
+        const val SWIPE_STEPS = 20
         const val DRAG_SPEED = 1_500
         const val HALF = 0.5f
 
