@@ -202,7 +202,7 @@
     <string name="drawer_tab_bar_hidden_note">Hidden — the drawer shows all apps</string>
     <string name="drawer_tab_bar_no_tabs">%1$s · add tabs in Drawer groups</string>
     <string name="drawer_frequent_row">Top row</string>
-    <string name="drawer_frequent_row_summary">A row of apps above the app list</string>
+    <string name="drawer_frequent_row_summary">Show recently opened apps above the sorted list</string>
     <string name="drawer_sort_buttons">Sort buttons</string>
     <string name="drawer_sort_buttons_summary">Change the order from the top of the app list</string>
     <string name="drawer_sort_apps_desc">App order: %1$s</string>
@@ -438,14 +438,20 @@
         <item quantity="other">%1$s, folder, %2$d notifications</item>
     </plurals>
     <string name="page_desc">Page %1$d of %2$d</string>
-    <!-- Said by a screen reader as the home screen moves to another page. -->
+    <!-- Said by a screen reader as the user comes back to the home screen. -->
     <string name="home_page_pane_title">Home screen, page %1$d of %2$d</string>
     <!-- Said by a screen reader as a folder opens; %1$s is the folder's name. -->
-    <string name="folder_pane_title">%1$s folder</string>
-    <!-- As folder_pane_title, for a folder of more than one page, and again as its page changes. -->
-    <string name="folder_pane_title_page">%1$s folder, page %2$d of %3$d</string>
-    <!-- As folder_pane_title_page, for a folder with no name. -->
-    <string name="folder_pane_title_page_unnamed">Folder, page %1$d of %2$d</string>
+    <string name="folder_opened_pane_title">%1$s folder opened</string>
+    <!-- As folder_opened_pane_title, for a folder of more than one page: the page it opens on and how many. -->
+    <string name="folder_opened_pane_title_page">%1$s folder opened, page %2$d of %3$d</string>
+    <!-- As folder_opened_pane_title, for a folder with no name. -->
+    <string name="folder_opened_pane_title_unnamed">Folder opened</string>
+    <!-- As folder_opened_pane_title_page, for a folder with no name. -->
+    <string name="folder_opened_pane_title_page_unnamed">Folder opened, page %1$d of %2$d</string>
+    <!-- Said when the user closes a folder with Back, Home or a tap outside. -->
+    <string name="folder_closed">Folder closed</string>
+    <!-- Said by a screen reader as the app drawer opens in the Horizontal pages style. -->
+    <string name="drawer_pane_title_page">App drawer, page %1$d of %2$d</string>
     <string name="auto_backups">Automatic backups</string>
     <string name="no_auto_backups">No automatic backups yet</string>
     <string name="auto_backups_latest">Latest %1$s</string>
@@ -680,7 +686,6 @@
     <string name="section_feed_subtitle">The page before home and its cards</string>
     <string name="section_folders_subtitle">Window, icon and labels</string>
     <string name="section_icons_subtitle">Shape, packs, labels and badges</string>
-    <string name="section_style_subtitle">Theme, colors and surfaces</string>
     <string name="section_gestures_subtitle">Swipes, taps, pinch and home button</string>
     <string name="section_backup_subtitle">Back up, restore or reset</string>
     <string name="advanced">Advanced</string>
@@ -778,7 +783,7 @@
     <!-- Dragging on (upwards) past the end of the app list opens search. -->
     <string name="drawer_pull_to_search">Pull to search</string>
     <string name="folder_prioritize_first">Prioritize first icon</string>
-    <string name="folder_prioritize_first_summary">The first app large in the folder icon, the rest small</string>
+    <string name="folder_prioritize_first_summary">Make the first app larger in folder previews. Swipe-to-open folders show only the first app.</string>
     <string name="label_customize">Customize labels</string>
     <string name="folder_icon_scale">Icon size</string>
 
@@ -842,13 +847,13 @@
     <string name="dock_overlay_summary">The dock sits over the home screen instead of below it</string>
     <string name="dock_auto_close">Automatically close</string>
     <string name="dock_remember_position">Remember position</string>
-    <!-- Group labels on the grouped settings pages (the root list and Style). -->
+    <!-- Group labels on the grouped settings pages (the root list and Styles). -->
     <string name="settings_group_screens">Screens</string>
     <string name="settings_group_customize">Customize</string>
     <string name="settings_group_app" translatable="false">Supernova</string>
     <string name="style_group_theme">Theme</string>
     <string name="style_group_surfaces">Surfaces</string>
-    <string name="style_tab">Style</string>
+    <string name="style_tab">Styles</string>
     <string name="color_palette">Color palette</string>
     <!-- Where the app's colors come from. -->
     <string name="palette_system">System</string>
@@ -1276,7 +1281,7 @@
     <!-- Popup row jumping straight to one app's widgets. -->
     <string name="widgets_row">Widgets</string>
     <!-- Switch: shows badges on folders too. -->
-    <string name="folder_badges">Badge folders</string>
+    <string name="folder_badges">Folder badges</string>
     <string name="themed_icons">Themed icons</string>
     <string name="icon_variant">Icon style</string>
     <!-- One app's icon style. -->
@@ -1322,14 +1327,10 @@
         <item quantity="other">%d activities</item>
     </plurals>
     <string name="launch_failed">Couldn\'t launch that</string>
-    <!-- Screen reader actions on a home screen widget: moving it a cell without a drag. -->
-    <string name="a11y_move_left">Move left</string>
-    <string name="a11y_move_right">Move right</string>
-    <string name="a11y_move_up">Move up</string>
-    <string name="a11y_move_down">Move down</string>
     <!-- Move item (#607): a screen reader's way to pick where a home, dock or
          folder icon goes. The spots it explores say where they are; a double
          tap drops the icon and says where it landed. -->
+    <string name="a11y_edit_home">Edit Home</string>
     <string name="a11y_move_item">Move item</string>
     <string name="a11y_cancel_move">Cancel move</string>
     <string name="a11y_move_cancelled">Move cancelled</string>

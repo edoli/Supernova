@@ -371,15 +371,19 @@ class LauncherRepository(private val context: Context) {
     // The app list went from [before] to [now]: see AppNames and
     // AppRetargets. Icons left on a switched-off activity are looked for on
     // every scan, not only on a change: one may have been left so while the
-    // launcher wasn't running, or by an older version.
+    // launcher wasn't running, or by an older version. So are app icons an
+    // older import left with no name (AppNames.filled, #610).
     suspend fun followApps(
         before: List<LaunchableApp>,
         now: List<LaunchableApp>,
         main: (packageName: String, userSerial: Long) -> String?
     ) {
         AppKeyMoves.moves(before, now).takeIf { it.isNotEmpty() }?.let { moveAppKeys(it) }
-        if (before == now && !AppRetargets.needed(modelFlow.first(), now)) return
-        mutate { current -> AppNames.followed(AppRetargets.followed(current, before, now, main), before, now) }
+        val model = modelFlow.first()
+        if (before == now && !AppRetargets.needed(model, now) && AppNames.blanks(model, now) == 0) return
+        mutate { current ->
+            AppNames.filled(AppNames.followed(AppRetargets.followed(current, before, now, main), before, now), now)
+        }
     }
 
     // What the drawer keeps by activity, moved to the one an app swapped to:
@@ -854,8 +858,8 @@ class LauncherRepository(private val context: Context) {
         mutate { CustomIcons.reset(it, kinds) }
     }
 
-    suspend fun resetHiddenLabels() {
-        mutate { HiddenLabels.reset(it) }
+    suspend fun resetHiddenLabels(apps: List<LaunchableApp>) {
+        mutate { HiddenLabels.reset(it, apps) }
     }
 
     // Feed cards (model v5). Upsert-by-id so the editor's save path is one
@@ -1066,7 +1070,12 @@ class LauncherRepository(private val context: Context) {
         val payload = runCatching { json.decodeFromString<BackupPayload>(raw) }.getOrElse {
             throw com.supernova.launcher.data.imports.UnreadableBackupException(R.string.import_not_a_backup)
         }
-        return restore(withRetiredFolderSort(raw, payload), isInstalled, widgetBound, snapshotFirst, preview)
+        val named = AppNames.restored(
+            payload.model, context.packageName, context.getString(R.string.app_label),
+            context.getString(R.string.settings_launcher_label)
+        )
+        val migrated = withRetiredFolderSort(raw, payload.copy(model = named))
+        return restore(migrated, isInstalled, widgetBound, snapshotFirst, preview)
     }
 
     // A backup from before the folder A-Z setting was retired, taken with it
@@ -1156,22 +1165,16 @@ class LauncherRepository(private val context: Context) {
         ShortcutPins.repin(context, model.items)
     }
 
-    // The fresh-install layout (see DefaultLayoutBuilder), written only into a
-    // model that holds nothing at all: an upgrade from an older version, a
-    // restored backup, or anything the user has already placed keeps its own
-    // layout untouched. Being once-per-install is the caller's business -
-    // LauncherPreferences.claimDefaultLayoutSeed.
+    // Both checks run under the layout lock, after the apps for the new
+    // grid have been resolved. A home edit or import may have landed since.
+    private val defaultLayout = DefaultLayoutSeed()
+
     suspend fun seedDefaultLayout(items: List<LauncherItem>) {
-        if (items.isEmpty()) return
-        mutate { current -> if (current.items.isEmpty()) current.copy(items = items) else current }
+        mutate { current -> defaultLayout.plant(current, items) }
     }
 
-    // The first run's grid step: the planted layout again, built for the
-    // grid just picked. Only ever over the layout the wizard planted, which
-    // nobody can have touched under it.
     suspend fun replantDefaultLayout(items: List<LauncherItem>) {
-        if (items.isEmpty()) return
-        mutate { current -> current.copy(items = items) }
+        mutate { current -> defaultLayout.replant(current, items) }
     }
 
     // Settings > Reset to default. The auto-backup snapshot goes first so the

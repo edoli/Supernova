@@ -598,7 +598,6 @@
     <string name="section_feed_subtitle">La página anterior a la de inicio y sus tarjetas</string>
     <string name="section_folders_subtitle">Ventana, icono y etiquetas</string>
     <string name="section_icons_subtitle">Forma, paquetes, etiquetas e insignias</string>
-    <string name="section_style_subtitle">Tema, colores y superficies</string>
     <string name="section_gestures_subtitle">Deslizar, tocar, pellizcar y botón de inicio</string>
     <string name="section_backup_subtitle">Guardar, restaurar o restablecer</string>
     <string name="advanced">Opciones avanzadas</string>
@@ -732,7 +731,7 @@
     <string name="settings_group_customize">Personalización</string>
     <string name="style_group_theme">Tema</string>
     <string name="style_group_surfaces">Superficies</string>
-    <string name="style_tab">Estilo</string>
+    <string name="style_tab">Estilos</string>
     <string name="color_palette">Paleta de colores</string>
     <string name="palette_system">Sistema</string>
     <string name="palette_wallpaper">Fondo de pantalla</string>
@@ -1116,10 +1115,6 @@
         <item quantity="other">%d actividades</item>
     </plurals>
     <string name="launch_failed">No se pudo abrir</string>
-    <string name="a11y_move_left">Mover a la izquierda</string>
-    <string name="a11y_move_right">Mover a la derecha</string>
-    <string name="a11y_move_up">Mover hacia arriba</string>
-    <string name="a11y_move_down">Mover hacia abajo</string>
     <string name="a11y_swatch_tone">%1$s, tono %2$d</string>
     <string name="a11y_expanded">Expandido</string>
     <string name="a11y_collapsed">Contraído</string>

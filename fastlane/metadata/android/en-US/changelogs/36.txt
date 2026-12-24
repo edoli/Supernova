@@ -1,0 +1,5 @@
+- Swipe between Settings and Styles using the tabs at the top
+- Rearrange apps in drawer folders
+- Drag contacts from search to the home screen
+- Improved screen reader navigation and backup imports
+- Added Japanese and Turkish translations

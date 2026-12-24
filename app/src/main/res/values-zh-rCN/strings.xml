@@ -564,7 +564,6 @@
     <string name="section_feed_subtitle">主屏幕前面的页面及其卡片</string>
     <string name="section_folders_subtitle">窗口、图标和名称</string>
     <string name="section_icons_subtitle">形状、图标包、名称和角标</string>
-    <string name="section_style_subtitle">主题、颜色和界面元素</string>
     <string name="section_gestures_subtitle">滑动、点按、捏合和主屏幕按钮</string>
     <string name="section_backup_subtitle">备份、恢复或重置</string>
     <string name="advanced">高级</string>
@@ -1072,10 +1071,6 @@
         <item quantity="other">%d 个活动</item>
     </plurals>
     <string name="launch_failed">无法打开此项</string>
-    <string name="a11y_move_left">左移</string>
-    <string name="a11y_move_right">右移</string>
-    <string name="a11y_move_up">上移</string>
-    <string name="a11y_move_down">下移</string>
     <string name="a11y_swatch_tone">%1$s，色调 %2$d</string>
     <string name="a11y_expanded">已展开</string>
     <string name="a11y_collapsed">已收起</string>

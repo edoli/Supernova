@@ -73,7 +73,8 @@ class SearchAppTabsView(context: Context) : LinearLayout(context) {
         textColor: Int,
         accent: Int,
         sidePaddingDp: Int,
-        rowCount: Int
+        rowCount: Int,
+        look: FrequentAppsRowView.CellLook?
     ) {
         setRowCount(rowCount)
         empty.setTextColor(textColor)
@@ -90,24 +91,15 @@ class SearchAppTabsView(context: Context) : LinearLayout(context) {
         }
         val cut = apps.chunked(columns.coerceAtLeast(1))
         rows.forEachIndexed { index, row ->
-            bindRow(row, cut.getOrNull(index).orEmpty(), columns, textColor, sidePaddingDp)
+            val entries = cut.getOrNull(index).orEmpty()
+            // Keep the height of an empty row across tab changes.
+            val shown = entries.ifEmpty { listOf(FrequentAppsRowView.Entry(" ", null) {}) }
+            row.bindLabeled(shown, textColor, columns, sidePaddingDp, look)
+            row.visibility = if (entries.isEmpty()) INVISIBLE else VISIBLE
             val top = if (index == 0) row.paddingTop else 0
             val bottom = if (index == rows.lastIndex) row.paddingBottom else 0
             row.setPadding(row.paddingLeft, top, row.paddingRight, bottom)
         }
-    }
-
-    // An empty row holds a row's height with blank cells, unseen.
-    private fun bindRow(
-        row: FrequentAppsRowView,
-        entries: List<FrequentAppsRowView.Entry>,
-        columns: Int,
-        textColor: Int,
-        sidePaddingDp: Int
-    ) {
-        val shown = entries.ifEmpty { listOf(FrequentAppsRowView.Entry(" ", null) {}) }
-        row.bindLabeled(shown, textColor, columns, sidePaddingDp)
-        row.visibility = if (entries.isEmpty()) INVISIBLE else VISIBLE
     }
 
     // A tab: its label over its underline, in a cell that picks it.

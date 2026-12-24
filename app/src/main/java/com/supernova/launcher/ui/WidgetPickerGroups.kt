@@ -14,6 +14,7 @@ import com.supernova.launcher.data.LauncherPrefs
 import com.supernova.launcher.data.WorkProfiles
 import com.supernova.launcher.gesture.ActionShortcut
 import com.supernova.launcher.gesture.GestureAction
+import com.supernova.launcher.search.SearchResult
 import com.supernova.launcher.ui.settings.EnumLabels
 import com.supernova.launcher.widget.AppActivitySpec
 import com.supernova.launcher.widget.ClockPreset
@@ -49,6 +50,9 @@ sealed interface ShortcutTarget {
 
     // One of the launcher's own actions placed as a home icon.
     data class Action(val action: GestureAction) : ShortcutTarget
+
+    // A contact picked up from search, already resolved.
+    data class Contact(val contact: SearchResult.Contact) : ShortcutTarget
 
     // Opens the any-activity picker.
     object Activities : ShortcutTarget

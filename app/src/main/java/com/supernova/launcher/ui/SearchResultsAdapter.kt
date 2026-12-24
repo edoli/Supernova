@@ -1,7 +1,9 @@
 package com.supernova.launcher.ui
 
 import android.content.res.ColorStateList
+import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.text.SpannableString
 import android.text.Spanned
@@ -11,6 +13,7 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.annotation.StringRes
 import androidx.appcompat.content.res.AppCompatResources
+import androidx.core.graphics.ColorUtils
 import androidx.core.widget.ImageViewCompat
 import androidx.recyclerview.widget.RecyclerView
 import com.supernova.launcher.R
@@ -26,6 +29,7 @@ import com.supernova.launcher.databinding.ItemSearchRowBinding
 import com.supernova.launcher.databinding.ItemSearchTopHitBinding
 import com.supernova.launcher.search.SearchChip
 import com.supernova.launcher.search.SearchResult
+import com.supernova.launcher.ui.theme.Contrast
 import kotlin.math.roundToInt
 
 // The search window's list. Empty query: suggested-shortcut
@@ -72,13 +76,14 @@ class SearchResultsAdapter(
     ) {
         // An app's menu rows a screen reader also gets as actions on it.
         var appActions: (LaunchableApp) -> List<IconAction> = { emptyList() }
+        var onContactLongPress: (View, SearchResult.Contact) -> Unit = { _, _ -> }
     }
 
     // The best match, shown as a card with the app's own shortcuts.
     class TopHit(val app: LaunchableApp, val shortcuts: List<SearchResult.Shortcut>)
 
     private sealed interface Row {
-        data class Result(val result: SearchResult) : Row
+        data class Result(val result: SearchResult, val sectionStart: Boolean = false) : Row
         data class Header(@StringRes val title: Int) : Row
         data class Frequent(val apps: List<LaunchableApp>) : Row
         // The WINDOW card's tabs: the picked one and its apps.
@@ -132,9 +137,9 @@ class SearchResultsAdapter(
     // Grid columns for the app tiles; the controller derives it from the
     // drawer's column setting.
     var columns: Int = 4
-    // The drawer's grid tile when its Rows are set: the app tiles take its
-    // row height and fit. Null keeps them at their own height.
+    // The drawer's scaled icon box and row fit.
     var tileLook: AppDrawerAdapter.TileLook? = null
+    var drawerIconTop: Int? = null
 
     init {
         setHasStableIds(true)
@@ -216,7 +221,7 @@ class SearchResultsAdapter(
         // The card already lists the top hit's shortcuts.
         results.filterIsInstance<SearchResult.Shortcut>()
             .filter { topHit == null || it.packageName != topHit.app.packageName }
-            .mapTo(rows) { Row.Result(it) }
+            .mapIndexedTo(rows) { index, shortcut -> Row.Result(shortcut, sectionStart = index == 0) }
         results.filterIsInstance<SearchResult.Contact>().mapTo(rows) { Row.Result(it) }
         // Nothing on the phone matched: said, above the ways to search on.
         if (rows.isEmpty() && showNoMatches) rows.add(Row.Header(R.string.search_no_matches))
@@ -326,7 +331,14 @@ class SearchResultsAdapter(
     }
 
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
-        when (val row = rows[position]) {
+        val row = rows[position]
+        if (holder is RowHolder) {
+            val view = holder.itemView
+            val gap = row is Row.Result && row.sectionStart
+            (view.layoutParams as ViewGroup.MarginLayoutParams).topMargin =
+                if (gap) view.resources.getDimensionPixelSize(R.dimen.space_ms) else 0
+        }
+        when (row) {
             is Row.Header -> (holder as HeaderHolder).bind(row.title)
             is Row.Frequent -> (holder as FrequentHolder).bind(row.apps)
             is Row.AppTabs -> (holder as AppTabsHolder).bind(row)
@@ -335,7 +347,7 @@ class SearchResultsAdapter(
             Row.RecentHeader -> (holder as RecentHeaderHolder).bind()
             is Row.Recent -> (holder as RowHolder).bindRecent(row.query)
             Row.Divider -> (holder as DividerHolder).bind()
-            is Row.AppGrid -> (holder as GridHolder).bind(row.apps, row.folders)
+            is Row.AppGrid -> (holder as GridHolder).bind(row.apps, row.folders, position == 0)
             is Row.Top -> (holder as TopHitHolder).bind(row.hit)
             is Row.Result -> when (val result = row.result) {
                 is SearchResult.Calculation -> (holder as CalcHolder).bind(result)
@@ -374,19 +386,27 @@ class SearchResultsAdapter(
         // long-press, out from under the finger.
         private var pillsKey: List<Any>? = null
 
-        // The colour the card's ripple was made in: a re-bind with the same
-        // colour keeps a ripple under way.
-        private var rippleColor: Int? = null
+        private val plate = binding.root.background.mutate() as GradientDrawable
+        private var appliedText: Int? = null
+        private var pillColor = 0
 
         fun bind(hit: TopHit) {
             val context = binding.root.context
-            val plate = binding.root.background?.mutate() as? android.graphics.drawable.GradientDrawable
-            plate?.setColor(cardColor)
-            // The whole card ripples, to its own corners: on the inner row
-            // the ripple stopped short of the card's padding and the pills.
-            if (rippleColor != cardTextColor) {
-                rippleColor = cardTextColor
-                binding.root.foreground = PressScale.ripple(cardTextColor, plate?.cornerRadius ?: 0f)
+            if (appliedText != cardTextColor) {
+                appliedText = cardTextColor
+                // Follow the resolved card text so custom themes invert the fills too.
+                pillColor = Contrast.readableOn(cardTextColor, Color.BLACK, Color.WHITE)
+                val line = ColorUtils.setAlphaComponent(cardTextColor, TOP_HIT_LINE_ALPHA)
+                plate.setColor(ColorUtils.setAlphaComponent(pillColor, TOP_HIT_FILL_ALPHA))
+                plate.setStroke(binding.topHitDivider.layoutParams.height, line)
+                binding.topHitDivider.setBackgroundColor(line)
+                binding.root.foreground = PressScale.ripple(cardTextColor, plate.cornerRadius)
+            }
+            tileLook?.let { look ->
+                binding.topHitIcon.layoutParams = binding.topHitIcon.layoutParams.apply {
+                    width = look.drawnIconPx
+                    height = width
+                }
             }
             binding.topHitIcon.setImageDrawable(iconFor(hit.app))
             // Hidden while it was dragged; the holder comes back for the next
@@ -407,7 +427,6 @@ class SearchResultsAdapter(
                 true
             }
             IconActions.attach(binding.root) { callbacks.appActions(hit.app) }
-            binding.topHitDivider.setBackgroundColor((0x33 shl 24) or (cardTextColor and 0xFFFFFF))
             val flow = binding.topHitShortcuts
             val key = hit.shortcuts.map { listOf(it.userSerial, it.packageName, it.shortcutId, it.label) } +
                 cardTextColor
@@ -421,6 +440,8 @@ class SearchResultsAdapter(
                             onLongPress = { view -> callbacks.onShortcutLongPress(view, shortcut) }
                         ) { view ->
                             callbacks.onShortcut(view, shortcut)
+                        }.apply {
+                            backgroundTintList = ColorStateList.valueOf(pillColor)
                         }
                     )
                 }
@@ -435,12 +456,9 @@ class SearchResultsAdapter(
 
     // App tiles, the drawer's own cell, in a fixed-column grid.
     private inner class GridHolder(private val grid: SearchGridView) : RecyclerView.ViewHolder(grid) {
-        fun bind(apps: List<SearchResult.App>, folders: List<SearchResult.Folder>) {
+        fun bind(apps: List<SearchResult.App>, folders: List<SearchResult.Folder>, first: Boolean) {
             grid.columns = columns
-            // The drawer's side padding once it is wider than the grid's own,
-            // so the tiles sit in the drawer's columns.
-            val side = (gridSideDp() * grid.resources.displayMetrics.density).toInt()
-            if (grid.paddingLeft != side || grid.paddingRight != side) grid.setPadding(side, 0, side, 0)
+            grid.iconSizePx = tileLook?.drawnIconPx ?: 0
             // The tiles already there are bound again rather than replaced
             // (see rowIds): one taken out from under a finger took its
             // long-press with it.
@@ -493,6 +511,21 @@ class SearchResultsAdapter(
                 }
                 IconActions.attach(tile.root) { callbacks.appActions(app) }
             }
+            alignGrid(if (first) drawerIconTop else null)
+        }
+
+        private fun alignGrid(target: Int?) {
+            val side = grid.dp(gridSideDp())
+            val tileTop = tileLook?.fit?.paddingPx ?: grid.dp(AppDrawerAdapter.TILE_PADDING_V_DP)
+            val top = ((target ?: tileTop) - tileTop).coerceAtLeast(0)
+            grid.setPadding(side, top, side, 0)
+            // With fixed rows, extra height normally centers the tile. Keep
+            // the leading icons at the measured inset when replacing recents.
+            if (target != null && (tileLook?.rowPx ?: 0) > 0) {
+                for (i in 0 until minOf(columns, grid.childCount)) {
+                    (grid.getChildAt(i) as IconTileLayout).gravity = android.view.Gravity.CENTER_HORIZONTAL
+                }
+            }
         }
     }
 
@@ -508,11 +541,7 @@ class SearchResultsAdapter(
             DrawerTileFit.apply(tile, 0, icon, DrawerTileFit.of(0, pad, 0, 0))
             return
         }
-        val grid = tile.root.parent as? SearchGridView
-        val cell = grid?.let { (it.width - it.paddingLeft - it.paddingRight) / columns } ?: 0
-        val room = cell - tile.root.paddingLeft - tile.root.paddingRight
-        val icon = if (room > 0) minOf(look.iconPx, room) else look.iconPx
-        DrawerTileFit.apply(tile, look.rowPx, icon, look.fit)
+        DrawerTileFit.apply(tile, look.rowPx, look.iconPx, look.fit)
     }
 
     private inner class ShortcutsHolder(private val flow: FlowLayout) : RecyclerView.ViewHolder(flow) {
@@ -585,7 +614,8 @@ class SearchResultsAdapter(
         private val binding: ItemSearchRowBinding
     ) : RecyclerView.ViewHolder(binding.root) {
 
-        private fun reset(isFolder: Boolean = false) {
+        private fun reset(isFolder: Boolean = false, isShortcut: Boolean = false) {
+            binding.root.alignment = if (isShortcut) gridAlignment(binding.root) else null
             // Hidden while it was dragged.
             binding.root.alpha = 1f
             // A folder doesn't ripple, here or as an icon. A row that stays
@@ -610,7 +640,7 @@ class SearchResultsAdapter(
         }
 
         fun bindShortcut(shortcut: SearchResult.Shortcut) {
-            reset()
+            reset(isShortcut = true)
             binding.resultIcon.setImageDrawable(shortcut.icon)
             binding.resultLabel.text = shortcut.label
             prefs?.let { LabelStyler.apply(binding.resultLabel, it, onWallpaper = false) }
@@ -637,6 +667,10 @@ class SearchResultsAdapter(
             binding.resultLabel.text = contact.name
             binding.root.contentDescription = contact.name
             binding.root.setOnClickListener { callbacks.onContact(contact) }
+            binding.root.setOnLongClickListener {
+                callbacks.onContactLongPress(it, contact)
+                true
+            }
             // Card view (D4): call/message actions when a number is known.
             contact.phoneNumber?.let { number ->
                 addActionButton(R.drawable.ic_action_phone, R.string.contact_call) {
@@ -779,21 +813,23 @@ class SearchResultsAdapter(
         private val view: FrequentAppsRowView
     ) : RecyclerView.ViewHolder(view) {
         fun bind(query: String) {
-            view.bind(
+            view.bindProviders(
                 SearchMarks.entries(view.context, prefs, renderer(view.context), accentColor) { chip ->
                     callbacks.onChip(chip, query)
                 },
-                SearchMarks.MARK_DP
+                gridAlignment(view)
             )
         }
     }
+
+    private fun appCellLook() = tileLook?.let { FrequentAppsRowView.CellLook(it.drawnIconPx) {} }
 
     // The labelled frequent row, as on the feed page.
     private inner class FrequentHolder(
         private val view: FrequentAppsRowView
     ) : RecyclerView.ViewHolder(view) {
         fun bind(apps: List<LaunchableApp>) {
-            view.bindLabeled(apps.map(::appEntry), textColor, columns, sidePaddingDp = gridSideDp())
+            view.bindLabeled(apps.map(::appEntry), textColor, columns, gridSideDp(), appCellLook())
         }
     }
 
@@ -805,7 +841,7 @@ class SearchResultsAdapter(
             view.onPick = { onAppTab(it) }
             view.bind(
                 row.tab, row.apps.map(::appEntry), columns, textColor, accentColor, gridSideDp(),
-                prefs?.searchAppActivityRows ?: SearchAppTabs.ROWS
+                prefs?.searchAppActivityRows ?: SearchAppTabs.ROWS, appCellLook()
             )
         }
     }
@@ -820,10 +856,12 @@ class SearchResultsAdapter(
     }
 
     // The app grid's sides, and the frequent row's that lines up with it.
-    private fun gridSideDp(): Int = maxOf(GRID_SIDE_DP, prefs?.drawerPaddingH ?: 0)
+    private fun gridAlignment(view: View) =
+        SearchGridAlignment(columns, view.dp(gridSideDp()), tileLook?.drawnIconPx ?: 0)
+
+    private fun gridSideDp(): Int = prefs?.drawerPaddingH ?: 0
 
     private companion object {
-        const val GRID_SIDE_DP = 8
         const val ACTION_TAG = "contact-action"
         const val TYPE_ROW = 0
         const val TYPE_CALC = 1
@@ -839,6 +877,8 @@ class SearchResultsAdapter(
         const val TYPE_APP_TABS = 12
         // The calculator's expression, a step back from its result.
         const val CALC_EXPRESSION_ALPHA = 0xB3
+        private const val TOP_HIT_LINE_ALPHA = 0x33
+        private const val TOP_HIT_FILL_ALPHA = 0x4D
         private const val APP_NAME_ALPHA = 0xB3
     }
 }
