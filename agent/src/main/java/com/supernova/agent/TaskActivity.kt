@@ -146,7 +146,9 @@ internal open class TaskActivity : AppCompatActivity() {
 
     private fun observeTurn(state: AgentState) {
         val returning = intent.action == state.id
-        val showResult = AgentWork.unviewed == state.id && prompt.text.isEmpty()
+        // An unread result from another chat must not replace an explicit new chat.
+        val showResult = AgentWork.unviewed == state.id && prompt.text.isEmpty() &&
+            (intent.action != ACTION_NEW_CHAT || chat == state.chat)
         if (!state.running && observed != state.id && !returning && !showResult) return
         if (returning) intent.action = null
         if (chat != state.chat) {
@@ -177,7 +179,8 @@ internal open class TaskActivity : AppCompatActivity() {
         }
         if (working) return
         setIntent(intent)
-        draft(intent)?.let { newChat(); setDraft(it) }
+        if (this is AgentActivity && intent.action == ACTION_NEW_CHAT) newChat()
+        else draft(intent)?.let { newChat(); setDraft(it) }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

@@ -1,0 +1,23 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="notification_history"
+        android:shortcutShortLabel="@string/history_title"
+        android:icon="@drawable/shortcut_history">
+        <intent android:action="com.supernova.agent.NOTIFICATION_HISTORY"
+            android:targetPackage="com.supernova.agent"
+            android:targetClass="com.supernova.agent.AgentShortcutActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="new_chat"
+        android:shortcutShortLabel="@string/chat_new"
+        android:icon="@drawable/shortcut_chat">
+        <intent android:action="com.supernova.agent.NEW_CHAT"
+            android:targetPackage="com.supernova.agent"
+            android:targetClass="com.supernova.agent.AgentShortcutActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="run_settings"
+        android:shortcutShortLabel="@string/shortcut_automation_settings"
+        android:icon="@drawable/shortcut_settings">
+        <intent android:action="com.supernova.agent.RUN_SETTINGS"
+            android:targetPackage="com.supernova.agent"
+            android:targetClass="com.supernova.agent.AgentShortcutActivity" />
+    </shortcut>
+</shortcuts>

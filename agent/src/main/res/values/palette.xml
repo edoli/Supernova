@@ -1,4 +1,6 @@
 <resources>
+    <color name="agent_icon_background">#394967</color>
+    <color name="agent_icon_foreground">#FAF9F5</color>
     <color name="ch_bg">#F8F9FC</color>
     <color name="ch_card">#FFFFFF</color>
     <color name="ch_ink">#171926</color>

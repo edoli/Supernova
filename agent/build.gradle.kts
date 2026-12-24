@@ -84,6 +84,29 @@ android {
     sourceSets["main"].jniLibs.directories.add(layout.buildDirectory.dir("generated/codex/jniLibs").get().asFile.path)
 }
 
+// Static shortcut intents need a literal target package, including the debug suffix.
+abstract class DebugShortcuts : DefaultTask() {
+    @get:InputFile @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val template: RegularFileProperty
+    @get:Input abstract val appId: Property<String>
+    @get:OutputDirectory abstract val output: DirectoryProperty
+
+    @TaskAction fun generate() {
+        val xml = template.get().asFile.readText()
+        val file = output.file("xml/shortcuts.xml").get().asFile
+        file.parentFile.mkdirs()
+        file.writeText(xml.replace("targetPackage=\"com.supernova.agent\"", "targetPackage=\"${appId.get()}\""))
+    }
+}
+
+androidComponents.onVariants(androidComponents.selector().withBuildType("debug")) { variant ->
+    val shortcuts = tasks.register<DebugShortcuts>("generateDebugShortcuts") {
+        template.set(layout.projectDirectory.file("src/main/res/xml/shortcuts.xml"))
+        appId.set(variant.applicationId)
+    }
+    variant.sources.res?.addGeneratedSourceDirectory(shortcuts, DebugShortcuts::output)
+}
+
 // Package OpenAI's self-contained musl executable without npm or a terminal on the phone.
 val codexArchive = "codex-$codexVersion-linux-arm64.tgz"
 val archiveHash = "bdc7e9f5645badfaac5af26f147e7c885bab95e98662c4d4d49fccffb0f90b1c"

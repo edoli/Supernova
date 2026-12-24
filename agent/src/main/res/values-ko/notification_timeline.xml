@@ -16,7 +16,7 @@
     <string name="timeline_off">알림 기록을 켜면 새로 도착한 알림을 여기서 볼 수 있어요.</string>
     <string name="timeline_denied">저장한 알림을 보려면 알림 접근을 허용해 주세요.</string>
     <string name="timeline_reset">필터 초기화</string>
-    <string name="timeline_select">선택</string>
+    <string name="timeline_app_unavailable">알림을 보낸 앱을 열 수 없습니다.</string>
     <string name="timeline_selected">%1$d건 선택</string>
     <string name="timeline_ask">Agent에게 묻기</string>
     <string name="timeline_review">선택한 알림 확인</string>

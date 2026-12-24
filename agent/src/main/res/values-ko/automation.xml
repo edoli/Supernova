@@ -1,4 +1,5 @@
 <resources>
+    <string name="shortcut_automation_settings">자동화 설정</string>
     <string name="mode_manual">수동 승인</string>
     <string name="mode_selective">선택적 승인</string>
     <string name="mode_auto">완전 자율</string>

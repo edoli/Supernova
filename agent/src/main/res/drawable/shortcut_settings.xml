@@ -1,0 +1,6 @@
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/agent_icon_foreground" />
+    <foreground>
+        <inset android:drawable="@drawable/ch_settings" android:inset="27%" />
+    </foreground>
+</adaptive-icon>

@@ -16,7 +16,7 @@
     <string name="timeline_off">Turn on history to see new notifications here.</string>
     <string name="timeline_denied">Allow notification access to view saved notifications.</string>
     <string name="timeline_reset">Reset filters</string>
-    <string name="timeline_select">Select</string>
+    <string name="timeline_app_unavailable">Couldn’t open the app that sent this notification.</string>
     <string name="timeline_selected">Selected · %1$d</string>
     <string name="timeline_ask">Ask Agent</string>
     <string name="timeline_review">Review selected notifications</string>

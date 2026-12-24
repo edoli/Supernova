@@ -1,0 +1,15 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillType="evenOdd"
+        android:fillColor="@color/agent_icon_foreground"
+        android:pathData="M54,29.5C67.8,29.5 78.5,39.1 78.5,52C78.5,64.8 67.8,74.5 54,74.5
+            C51.4,74.5 49.1,74.2 46.8,73.6Q45.6,73.3 44.4,73.8
+            L35.8,77.2C34.1,77.9 32.6,76.5 33.1,74.7L35,68Q35.4,66.7 34.5,65.6
+            C31.3,61.8 29.5,57.2 29.5,52C29.5,39.1 40.2,29.5 54,29.5Z
+            M52.9,39.3C53.3,37.9 54.7,37.9 55.1,39.3
+            C57.2,46.3 59.7,48.8 66.7,50.9C68.1,51.3 68.1,52.7 66.7,53.1
+            C59.7,55.2 57.2,57.7 55.1,64.7C54.7,66.1 53.3,66.1 52.9,64.7
+            C50.8,57.7 48.3,55.2 41.3,53.1C39.9,52.7 39.9,51.3 41.3,50.9
+            C48.3,48.8 50.8,46.3 52.9,39.3Z" />
+</vector>

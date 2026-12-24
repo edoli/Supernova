@@ -1,4 +1,5 @@
 <resources>
+    <string name="shortcut_automation_settings">Automation settings</string>
     <string name="mode_manual">Manual approval</string>
     <string name="mode_selective">Selective approval</string>
     <string name="mode_auto">Full autonomy</string>

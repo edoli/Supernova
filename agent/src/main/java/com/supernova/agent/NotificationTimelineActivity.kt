@@ -1,6 +1,7 @@
 package com.supernova.agent
 
 import android.app.DatePickerDialog
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.os.Bundle
@@ -340,9 +341,24 @@ internal class NotificationTimelineActivity : AppCompatActivity() {
         }
         dialog = MaterialAlertDialogBuilder(this)
             .setView(ScrollView(this).apply { addView(panel) })
-            .setNegativeButton(android.R.string.cancel, null)
-            .setNeutralButton(R.string.timeline_select) { _, _ -> select(row) }
+            .setNeutralButton(android.R.string.cancel, null)
+            .setNegativeButton(R.string.tool_open) { _, _ -> openSourceApp(row.alert.pkg) }
             .setPositiveButton(R.string.timeline_ask) { _, _ -> dialog = reviewAlerts(listOf(row)) }
             .create().secureShow()
+    }
+
+    private fun openSourceApp(pkg: String) {
+        val launch = packageManager.getLaunchIntentForPackage(pkg)
+        if (launch != null) {
+            try {
+                startActivity(launch)
+                return
+            } catch (_: ActivityNotFoundException) {
+                // A saved notification can outlive the app that posted it.
+            } catch (_: SecurityException) {
+                // The profile may restrict launching this app.
+            }
+        }
+        Toast.makeText(this, R.string.timeline_app_unavailable, Toast.LENGTH_SHORT).show()
     }
 }
