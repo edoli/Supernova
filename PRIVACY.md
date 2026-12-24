@@ -86,6 +86,22 @@ mode as other private reads. Clearing notification history
 does not erase Agent conversations. Message lookups never open a chat.
 Revoke notification access in Android Settings to stop delivery and
 block Agent searches of existing history.
+
+The Agent requests Android SMS read permission on demand. It can search
+existing inbox and sent SMS on the device, including messages received
+before installation. It does not archive the inbox, mark messages as read,
+send SMS or delete them. Revoke SMS permission in Android Settings to stop
+these searches. The launcher does not request this permission.
+
+Your question goes to OpenAI for planning, including any numbers or text
+you enter. The Agent filters SMS locally and asks you to review the results
+before sharing them with OpenAI in every mode, including Full autonomy.
+Search results can include excerpts, timestamps, direction, read status
+and the last four digits of a number. Count results omit addresses and text.
+The sensitive content filter can miss codes or personal information and
+can exclude ordinary messages. Approved excerpts may appear in saved
+answers and recent conversation context.
+
 Scheduled requests do not run these phone tools.
 
 A turn you start in chat can continue when you switch apps or close the

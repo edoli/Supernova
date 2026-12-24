@@ -25,6 +25,12 @@ import java.time.ZoneId
 internal fun Context.granted(name: String) = checkSelfPermission(name) == PackageManager.PERMISSION_GRANTED
 internal fun String.localMillis() = LocalDateTime.parse(this).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
 
+internal fun String.localBoundary(default: Long): Long = when {
+    isBlank() -> default
+    length == 10 -> (this + "T00:00").localMillis()
+    else -> localMillis()
+}
+
 internal fun Context.deviceInfo(): JSONObject {
     val memory = ActivityManager.MemoryInfo()
     getSystemService(ActivityManager::class.java).getMemoryInfo(memory)

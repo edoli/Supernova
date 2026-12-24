@@ -111,10 +111,13 @@ internal class ChatAgent(
             DeviceTool.CALENDARS, DeviceTool.EVENTS, DeviceTool.EVENT_ADD, DeviceTool.EVENT_UPDATE,
             DeviceTool.EVENT_DELETE -> calendarCall(call, gate)
             DeviceTool.NOTIFICATIONS, DeviceTool.NOTIFICATION_HISTORY -> notifications(call, gate)
+            DeviceTool.SMS_SEARCH, DeviceTool.SMS_COUNT -> sms(call)
             DeviceTool.APP_SEARCH -> io { directory.lookup(call) }
             DeviceTool.APP_OPEN, DeviceTool.APP_CONTROL -> {
                 if (!SCREEN_AUTOMATION_ENABLED && (skills.selected?.name == "read-messages" ||
-                        loop.trace.any { it.access == ToolAccess.ALERTS })) stopped(R.string.tool_not_granted)
+                        loop.trace.any { it.access == ToolAccess.ALERTS || it.access == ToolAccess.SMS })) {
+                    stopped(R.string.tool_not_granted)
+                }
                 val target = apps().resolve(call.item, gate, pick = ::pickApp)
                     ?: return ToolOutput(directory.unresolved(call.item, gate))
                 app(call, gate, target)
@@ -142,7 +145,8 @@ internal class ChatAgent(
         }
         if (privateRead && gate == Gate.REVIEW) {
             // Review the actual data before sharing. Denial ends this task, with no retry through another tool.
-            work.ask { confirm(call.tool.title, text(R.string.agent_share) + "\n\n" + result.toString(2), R.string.send_now) }
+            val preview = if (call.tool.access == ToolAccess.SMS) context.smsReview(result) else result.toString(2)
+            work.ask { confirm(call.tool.title, text(R.string.agent_share) + "\n\n" + preview, R.string.send_now) }
         }
         val count = result.optInt("count", -1)
         val note = if (call.tool == DeviceTool.MEDIA_COUNT && count >= 0) {
@@ -215,6 +219,12 @@ internal class ChatAgent(
         val plan = io { calendar.plan(call, book) }
         review(call, plan.summary, gate, R.string.agent_sync)
         return io { plan.execute() }
+    }
+
+    private suspend fun sms(call: ToolCall): JSONObject {
+        val query = SmsQuery.parse(call) ?: stopped(R.string.sms_invalid_filter)
+        requirePermissions(permission.READ_SMS)
+        return io { query.read(context) }
     }
 
     private suspend fun notifications(call: ToolCall, gate: Gate): JSONObject {

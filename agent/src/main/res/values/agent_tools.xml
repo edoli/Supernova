@@ -21,6 +21,17 @@
     <string name="tool_edit_event">Change event</string>
     <string name="tool_delete_event">Delete event</string>
     <string name="tool_alerts">Supernova notification reader</string>
+    <string name="tool_sms_search">Search SMS</string>
+    <string name="tool_sms_count">Count SMS</string>
+    <string name="sms_matches">Matching SMS after filtering · %1$d</string>
+    <string name="sms_partial">Partial result</string>
+    <string name="sms_review_warning">Message text may contain codes or personal information.</string>
+    <string name="sms_sent">Sent</string>
+    <string name="sms_received">Received</string>
+    <string name="sms_read">Read</string>
+    <string name="sms_unread">Unread</string>
+    <string name="sms_invalid_filter">Check the SMS folder, phone number and date range. The end must be later than the start.</string>
+    <string name="sms_access_denied">Could not read SMS. Check the SMS permission for Supernova Agent in Settings. The installer or device policy may restrict access.</string>
     <string name="tool_porter">Check Porter status</string>
     <string name="tool_start_server">Start Porter</string>
     <string name="tool_stop_server">Stop Porter</string>

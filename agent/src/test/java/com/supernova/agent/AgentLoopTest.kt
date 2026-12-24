@@ -63,6 +63,8 @@ class AgentLoopTest {
             assertFalse(payload.contains("app-automation"))
             assertTrue(payload.contains("notifications"))
             assertTrue(payload.contains("notification_history"))
+            assertTrue(payload.contains("sms_search"))
+            assertTrue(payload.contains("sms_count"))
         }
     }
 
@@ -110,7 +112,7 @@ class AgentLoopTest {
             if (tool == DeviceTool.APP_CONTROL) continue
             assertEquals(tool.name, Gate.REVIEW, manual.gate(tool))
             assertEquals(tool.name, if (tool.access == ToolAccess.READ) Gate.RUN else Gate.REVIEW, basic.gate(tool))
-            val automaticRead = tool.access == ToolAccess.READ || tool.access.sharesDetails ||
+            val automaticRead = tool.access == ToolAccess.READ || (tool.access.sharesDetails && tool.access != ToolAccess.SMS) ||
                 tool in listOf(DeviceTool.APP_OPEN, DeviceTool.PORTER_TEST, DeviceTool.WEB_SEARCH)
             assertEquals(tool.name, if (automaticRead) Gate.RUN else Gate.REVIEW, automatic.gate(tool))
         }

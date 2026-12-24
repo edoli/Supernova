@@ -21,6 +21,17 @@
     <string name="tool_edit_event">일정 수정</string>
     <string name="tool_delete_event">일정 삭제</string>
     <string name="tool_alerts">Supernova 알림 조회</string>
+    <string name="tool_sms_search">문자함 검색(SMS)</string>
+    <string name="tool_sms_count">문자 개수 조회(SMS)</string>
+    <string name="sms_matches">필터링 후 조회한 문자 %1$d건</string>
+    <string name="sms_partial">일부만 표시</string>
+    <string name="sms_review_warning">본문에 인증번호나 개인정보가 남아 있을 수 있습니다.</string>
+    <string name="sms_sent">보낸 문자</string>
+    <string name="sms_received">받은 문자</string>
+    <string name="sms_read">읽음</string>
+    <string name="sms_unread">안 읽음</string>
+    <string name="sms_invalid_filter">문자함, 전화번호 또는 검색 기간을 확인하세요. 종료 시각은 시작 시각보다 늦어야 합니다.</string>
+    <string name="sms_access_denied">문자함을 읽을 수 없습니다. 설정에서 Supernova Agent의 SMS 권한을 확인하세요. 설치 방식이나 기기 정책에 따라 권한을 허용할 수 없을 수도 있습니다.</string>
     <string name="tool_porter">Porter 상태 조회</string>
     <string name="tool_start_server">Porter 시작</string>
     <string name="tool_stop_server">Porter 중지</string>

@@ -27,14 +27,9 @@ internal data class HistoryRules(
 internal data class HistoryWindow(val from: Long, val until: Long, val removed: Boolean) {
     companion object {
         fun parse(call: ToolCall): HistoryWindow? {
-            fun String.boundary(default: Long) = when {
-                isBlank() -> default
-                length == 10 -> (this + "T00:00").localMillis()
-                else -> localMillis()
-            }
             return runCatching {
-                val from = call.from.boundary(0)
-                val until = call.until.boundary(Long.MAX_VALUE)
+                val from = call.from.localBoundary(0)
+                val until = call.until.localBoundary(Long.MAX_VALUE)
                 require(from < until && call.destination in listOf("", "removed"))
                 HistoryWindow(from, until, call.destination == "removed")
             }.getOrNull()
