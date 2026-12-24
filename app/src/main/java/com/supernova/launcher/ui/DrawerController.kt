@@ -340,7 +340,7 @@ class DrawerController(
                         behavior.state = BottomSheetBehavior.STATE_EXPANDED
                     }
                 }
-            ).also { tabSwipe = it }
+            ).also { tabSwipe = it }.listener
         )
     }
 

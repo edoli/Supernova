@@ -32,10 +32,24 @@ import kotlin.math.sign
 // puts the sheet back (#427). Otherwise a tab swipe angled down a little, or
 // one that dipped first, closed the drawer.
 internal class TabSwipeDrag(
-    // What moves with the finger: the list's container.
-    private val list: View,
+    private val currentPage: () -> View,
     private val host: Host
-) : RecyclerView.SimpleOnItemTouchListener() {
+) {
+    constructor(list: View, host: Host) : this({ list }, host)
+
+    // Search swaps the live and incoming grids on landing. The drawer and
+    // settings keep the same list and change its contents.
+    private val list get() = currentPage()
+
+    val listener = object : RecyclerView.SimpleOnItemTouchListener() {
+        override fun onInterceptTouchEvent(rv: RecyclerView, e: MotionEvent) = intercept(rv, e)
+
+        override fun onTouchEvent(rv: RecyclerView, e: MotionEvent) = touch(e)
+
+        override fun onRequestDisallowInterceptTouchEvent(disallowIntercept: Boolean) {
+            if (disallowIntercept) sideways = false
+        }
+    }
 
     interface Host {
         fun swipeable(): Boolean
@@ -96,7 +110,7 @@ internal class TabSwipeDrag(
     var settle: ValueAnimator? = null
         private set
 
-    override fun onInterceptTouchEvent(rv: RecyclerView, e: MotionEvent): Boolean {
+    fun intercept(container: View, e: MotionEvent): Boolean {
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 downX = e.rawX
@@ -112,7 +126,7 @@ internal class TabSwipeDrag(
                 val dx = abs(e.rawX - downX)
                 val dy = abs(e.rawY - downY)
                 sideways = PageSwipeGuard.isVerticalSwipe(dx, dy, slop.toFloat()) == false
-                if (dx > slop && dx > dy * SIDEWAYS_RATIO && host.swipeable()) start(rv, e.rawX)
+                if (dx > slop && dx > dy * SIDEWAYS_RATIO && host.swipeable()) start(container, e.rawX)
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 // Before the list ends its scroll, which would close the
@@ -126,13 +140,7 @@ internal class TabSwipeDrag(
         return dragging
     }
 
-    // A view in the list has taken the rest of the gesture; its lift won't
-    // come here.
-    override fun onRequestDisallowInterceptTouchEvent(disallowIntercept: Boolean) {
-        if (disallowIntercept) sideways = false
-    }
-
-    override fun onTouchEvent(rv: RecyclerView, e: MotionEvent) {
+    fun touch(e: MotionEvent) {
         if (!dragging) return
         tracker?.addOnScreen(e)
         when (e.actionMasked) {
@@ -142,7 +150,7 @@ internal class TabSwipeDrag(
         }
     }
 
-    private fun start(rv: RecyclerView, x: Float) {
+    private fun start(container: View, x: Float) {
         dragging = true
         // Taking the gesture ends the list's scroll, which would close the
         // drawer.
@@ -158,7 +166,7 @@ internal class TabSwipeDrag(
         settle?.end()
         list.animate().cancel()
         host.onMoving(true)
-        rv.parent?.requestDisallowInterceptTouchEvent(true)
+        container.parent?.requestDisallowInterceptTouchEvent(true)
     }
 
     private fun follow(x: Float) {
@@ -185,29 +193,29 @@ internal class TabSwipeDrag(
         // Measured from the press, as the pager does; the list itself only
         // moved from where the swipe was claimed.
         val dx = x - downX
-        val delta = if (cancelled || width <= 0f) 0 else target(dx, velocity, width)
+        val delta = if (cancelled || width <= 0f) 0 else {
+            target(dx / width, velocity / density, totalMotion > pagingSlop)
+        }
         if (delta != 0 && host.hasTab(delta)) {
             // On a whole width over, where the next tab sits.
-            settleTo(-delta * width, abs(velocity)) { host.onLanded(delta) }
+            slide(delta, abs(velocity))
         } else {
             // Back in place.
             settleTo(0f, abs(velocity)) { host.onMoving(false) }
         }
     }
 
-    // The classic launcher pager's choice on a lift: a significant move goes
-    // the way it went, a fling the way it flew, and a fling back against a
-    // long move stays.
-    private fun target(dx: Float, velocity: Float, width: Float): Int {
-        val significant = abs(dx) > width * SIGNIFICANT_MOVE
-        val fling = totalMotion > pagingSlop && abs(velocity) > FLING_THRESHOLD_DP * density
-        val flungBack = fling && abs(dx) > width * RETURN_THRESHOLD && sign(velocity) != sign(dx)
-        return when {
-            flungBack -> 0
-            fling -> if (velocity < 0) 1 else -1
-            significant -> if (dx < 0) 1 else -1
-            else -> 0
-        }
+    fun slide(delta: Int, speed: Float = 0f) {
+        settleTo(-delta * list.width.toFloat(), speed) { host.onLanded(delta) }
+    }
+
+    // A recycled search row must never commit a previous gesture later.
+    fun reset() {
+        settle?.removeAllListeners()
+        settle?.cancel()
+        settle = null
+        release()
+        list.translationX = 0f
     }
 
     // In the pager's settle time for the finger's speed.
@@ -219,7 +227,7 @@ internal class TabSwipeDrag(
             return
         }
         val ms = PageFlingSettle.durationMs(abs(target - from).toInt(), list.width, velocityPxPerS, density)
-        settle = ValueAnimator.ofFloat(from, target).apply {
+        val animator = ValueAnimator.ofFloat(from, target).apply {
             duration = ms.toLong()
             interpolator = PageFlingSettle.QuinticOut
             addUpdateListener { moveTo(it.animatedValue as Float) }
@@ -229,8 +237,9 @@ internal class TabSwipeDrag(
                 moveTo(target)
                 done()
             }
-            start()
         }
+        settle = animator
+        animator.start()
     }
 
     private fun release() {
@@ -239,14 +248,29 @@ internal class TabSwipeDrag(
         tracker = null
     }
 
-    private companion object {
-        const val SIDEWAYS_RATIO = 1.5f
+    companion object {
+        // The classic launcher pager's choice on a lift: a significant move goes
+        // the way it went, a fling the way it flew, and a fling back against a
+        // long move stays.
+        fun target(fraction: Float, speedDp: Float, pastSlop: Boolean): Int {
+            val significant = abs(fraction) > SIGNIFICANT_MOVE
+            val fling = pastSlop && abs(speedDp) > FLING_THRESHOLD_DP
+            val flungBack = fling && abs(fraction) > RETURN_THRESHOLD && sign(speedDp) != sign(fraction)
+            return when {
+                flungBack -> 0
+                fling -> if (speedDp < 0) 1 else -1
+                significant -> if (fraction < 0) 1 else -1
+                else -> 0
+            }
+        }
+
+        private const val SIDEWAYS_RATIO = 1.5f
         // The classic launcher pager's thresholds.
-        const val SIGNIFICANT_MOVE = 0.4f
-        const val RETURN_THRESHOLD = 0.33f
-        const val FLING_THRESHOLD_DP = 500f
-        const val EDGE_RESISTANCE = 0.25f
-        const val MS_PER_S = 1000
+        private const val SIGNIFICANT_MOVE = 0.4f
+        private const val RETURN_THRESHOLD = 0.33f
+        private const val FLING_THRESHOLD_DP = 500f
+        private const val EDGE_RESISTANCE = 0.25f
+        private const val MS_PER_S = 1000
     }
 }
 

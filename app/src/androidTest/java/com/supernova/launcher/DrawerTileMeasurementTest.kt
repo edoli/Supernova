@@ -51,7 +51,8 @@ class DrawerTileMeasurementTest {
             val look = FrequentAppsRowView.CellLook(context.dp(37)) {}
             val app = FrequentAppsRowView.Entry("Test", null) {}
             for (count in listOf(1, 5, 2)) {
-                tabs.bind(SearchAppTab.RECENT, listOf(app), 4, Color.BLACK, Color.BLUE, 8, count, look)
+                val grid = SearchAppTabsView.Grid(4, Color.BLACK, 8, count, look)
+                tabs.bind(SearchAppTab.RECENT, grid, Color.BLUE) { listOf(app) }
                 val rows = tabs.descendants.filterIsInstance<FrequentAppsRowView>().toList()
                 assertEquals(count, rows.size)
                 assertEquals(View.VISIBLE, rows.first().visibility)

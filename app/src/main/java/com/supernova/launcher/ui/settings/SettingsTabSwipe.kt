@@ -32,7 +32,7 @@ internal class SettingsTabSwipe(
         incoming.itemAnimator = null
         incoming.adapter = rows
         incoming.addItemDecoration(background)
-        list.addOnItemTouchListener(drag)
+        list.addOnItemTouchListener(drag.listener)
     }
 
     // Finish before the next press is hit-tested, even if the live list

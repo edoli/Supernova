@@ -43,6 +43,8 @@ object SearchAppTabs {
             tab = picked
             viewModel.setSearchAppTab(picked)
         }
+
+        fun apps(page: SearchAppTab, limit: Int) = viewModel.suggestedApps(page, limit)
     }
 
     fun apps(

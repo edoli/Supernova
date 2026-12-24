@@ -394,7 +394,6 @@ class SearchController(
         surface.adapter.onAppTab = { tab ->
             if (isOpen && ui.searchInput.text.isNullOrBlank()) {
                 appTab.pick(tab)
-                showZeroState()
             }
         }
         SearchWindowFit.onRowCountChange(surface.adapter) { fitWindowFoot(ui) }
@@ -645,9 +644,9 @@ class SearchController(
         // Each list has its own switch (#368, #509); the store keeps the
         // queries, so turning Recent searches back on brings them back.
         // Suggested apps covers the tabs too.
-        val tab = appTab.tab.takeIf { prefs.searchAppActivityTabs && prefs.searchRecentApps }
+        val tabs = appTab.takeIf { prefs.searchAppActivityTabs && prefs.searchRecentApps }
         val limit = gridColumns() * prefs.searchAppActivityRows.coerceIn(Pref.SEARCH_APP_ACTIVITY_ROWS)
-        val frequent = if (prefs.searchRecentApps) viewModel.suggestedApps(tab, limit) else emptyList()
+        val frequent = if (prefs.searchRecentApps && tabs == null) viewModel.suggestedApps(null, limit) else emptyList()
         val queries = prefs.visibleRecentQueries(recentQueries)
         // Suggested shortcuts are app shortcuts too: "Search app shortcuts"
         // off leaves them out (#510).
@@ -681,7 +680,7 @@ class SearchController(
         val surface = overlaySurface ?: return
         styleSurface(surface)
         surface.adapter.submitZeroState(
-            prefs, shortcuts, frequent, allApps, folders, queries, tab
+            prefs, shortcuts, frequent, allApps, folders, queries, tabs
         )
     }
 

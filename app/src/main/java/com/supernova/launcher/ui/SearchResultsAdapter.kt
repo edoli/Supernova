@@ -86,8 +86,8 @@ class SearchResultsAdapter(
         data class Result(val result: SearchResult, val sectionStart: Boolean = false) : Row
         data class Header(@StringRes val title: Int) : Row
         data class Frequent(val apps: List<LaunchableApp>) : Row
-        // The WINDOW card's tabs: the picked one and its apps.
-        data class AppTabs(val tab: SearchAppTab, val apps: List<LaunchableApp>) : Row
+        // Read the current choice on rebind, including a swipe that just landed.
+        data class AppTabs(val choice: SearchAppTabs.Choice) : Row
         data class Shortcuts(val pills: List<SuggestedShortcuts.Pill>) : Row
         object Divider : Row
         // Tiles; each app carries the matched ranges to embolden (none in
@@ -257,7 +257,7 @@ class SearchResultsAdapter(
         folders: List<SearchResult.Folder> = emptyList(),
         recents: List<String> = emptyList(),
         // The WINDOW card's tabs, in place of the frequent row; null for none.
-        appTab: SearchAppTab? = null
+        appTabs: SearchAppTabs.Choice? = null
     ) {
         this.prefs = prefs
         rows.clear()
@@ -266,8 +266,8 @@ class SearchResultsAdapter(
             recents.mapTo(rows) { Row.Recent(it) }
         }
         if (shortcuts.isNotEmpty()) rows.add(Row.Shortcuts(shortcuts))
-        if (appTab != null) {
-            rows.add(Row.AppTabs(appTab, frequentApps))
+        if (appTabs != null) {
+            rows.add(Row.AppTabs(appTabs))
         } else {
             frequentApps.chunked(columns.coerceAtLeast(1)).mapTo(rows) { Row.Frequent(it) }
         }
@@ -839,10 +839,13 @@ class SearchResultsAdapter(
     ) : RecyclerView.ViewHolder(view) {
         fun bind(row: Row.AppTabs) {
             view.onPick = { onAppTab(it) }
-            view.bind(
-                row.tab, row.apps.map(::appEntry), columns, textColor, accentColor, gridSideDp(),
-                prefs?.searchAppActivityRows ?: SearchAppTabs.ROWS, appCellLook()
+            view.animatePages = { prefs?.let(Animations::enabled) == true }
+            val grid = SearchAppTabsView.Grid(
+                columns, textColor, gridSideDp(), prefs?.searchAppActivityRows ?: SearchAppTabs.ROWS, appCellLook()
             )
+            view.bind(row.choice.tab, grid, accentColor) { tab ->
+                row.choice.apps(tab, grid.capacity).map(::appEntry)
+            }
         }
     }
 
