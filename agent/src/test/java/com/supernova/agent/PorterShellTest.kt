@@ -90,13 +90,13 @@ class PorterShellTest {
         assertFalse(data.getString("stdout").contains('\u202E'))
         assertTrue(data.put("command", "\\".repeat(ShellCommand.MAX_LENGTH)).toString().length < 11500)
         assertEquals(3, data.getInt("exitCode"))
-        assertFalse(data.getBoolean("timedOut"))
+        assertFalse(data.has("timedOut"))
     }
 
-    private fun runner(ms: Long = 5000, kill: (Int) -> Unit = {}): PorterShell {
+    private fun runner(kill: (Int) -> Unit = {}): PorterShell {
         val bin = if (File("/system/bin/setsid").canExecute()) "/system/bin/" else "/usr/bin/"
         assumeTrue(File(bin + "setsid").canExecute() && File(bin + "sh").canExecute())
-        return PorterShell(bin + "sh", bin + "setsid", ms, kill)
+        return PorterShell(bin + "sh", bin + "setsid", kill)
     }
 
     @Test fun realShellHandlesPipesMultilineQuotesAndNonzeroExit() {
@@ -116,17 +116,20 @@ class PorterShellTest {
         assertEquals(0, out.getInt("exitCode"))
     }
 
-    @Test fun cancellationAndTimeoutStopTheShell() {
+    @Test fun aQuietCommandCanFinishAfterMultipleCancellationChecks() {
+        var checks = 0
+        val output = runner().run("sleep 1; printf done") { checks++; true }
+        assertTrue(checks > 2)
+        assertEquals("done", output.getString("stdout"))
+        assertEquals(0, output.getInt("exitCode"))
+    }
+
+    @Test fun cancellationStopsTheShell() {
         var group = 0
-        val runner = runner(200) { group = it }
-        val out = runner.run("while :; do :; done") { true }
-        assertTrue(out.getBoolean("timedOut"))
-        assertFalse(out.has("exitCode"))
-        assertTrue(group > 1)
+        val runner = runner { group = it }
         var allowed = true
-        group = 0
         assertThrows(IllegalStateException::class.java) {
-            runner.run("while :; do :; done") { allowed.also { allowed = false } }
+            runner.run("exec sleep 5") { allowed.also { allowed = false } }
         }
         assertTrue(group > 1)
         assertThrows(IllegalStateException::class.java) {

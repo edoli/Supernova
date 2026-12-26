@@ -39,8 +39,9 @@ planner. Approval covers the entire block, including pipelines and additional
 lines. A fresh non-interactive shell starts in `/` with closed standard input.
 Porter drains stdout and stderr independently, retaining up to 8 KiB of each
 and clipping again to fit the observation budget. The result also reports
-exit status or timeout, clipping and control character replacement.
-Cancellation and the 30-second timeout trigger process group cleanup.
+exit status, clipping and control character replacement. There is no separate
+per-command timeout. Cancellation, device lock, session loss or the overall
+task deadline triggers process group cleanup.
 Changes and detached work may persist. The native model runtime's own shell
 and unified execution features stay disabled.
 

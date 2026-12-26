@@ -39,7 +39,6 @@ internal object ShellCommand {
 internal class PorterShell(
     private val sh: String = "/system/bin/sh",
     private val setsid: String = "/system/bin/setsid",
-    private val timeoutMs: Long = 30000,
     private val killGroup: (Int) -> Unit = { Os.kill(-it, OsConstants.SIGKILL) }
 ) {
     private class Capture(input: InputStream) {
@@ -96,23 +95,15 @@ internal class PorterShell(
             group = pid.toString().toInt().also { check(it > 1) }
             val stdout = Capture(output)
             val stderr = Capture(process.errorStream)
-            val start = System.nanoTime()
-            var timedOut = false
-            while (!process.waitFor(150, TimeUnit.MILLISECONDS)) {
-                check(active())
-                if (TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start) >= timeoutMs) {
-                    timedOut = true
-                    break
-                }
-            }
+            // Only the parent task controls lifetime. Poll so cancellation can stop a quiet command.
+            while (!process.waitFor(150, TimeUnit.MILLISECONDS)) check(active())
             // Close inherited pipes too, including children of pipelines.
             terminate(process, group)
             group = 0
             check(active())
             val out = stdout.finish()
             val err = stderr.finish()
-            return result(out, err, if (timedOut) null else process.exitValue(),
-                stdout.truncated || stderr.truncated)
+            return result(out, err, process.exitValue(), stdout.truncated || stderr.truncated)
         } finally {
             if (group > 1 || process.isAlive) terminate(process, group)
             process.inputStream.close()
@@ -128,7 +119,7 @@ internal class PorterShell(
     companion object {
         // Keep the encoded observation below AgentLoop's budget, even for binary
         // output and heavily escaped JSON. Only this rendered output can be shared.
-        fun result(out: String, err: String, exit: Int?, clipped: Boolean): JSONObject {
+        fun result(out: String, err: String, exit: Int, clipped: Boolean): JSONObject {
             var sanitized = '\uFFFD' in out || '\uFFFD' in err
             fun clean(value: String) = buildString {
                 for (c in value) {
@@ -138,8 +129,7 @@ internal class PorterShell(
             }
             val stdout = clean(out)
             val stderr = clean(err)
-            val data = JSONObject().put("timedOut", exit == null).put("sanitized", sanitized)
-            if (exit != null) data.put("exitCode", exit)
+            val data = JSONObject().put("exitCode", exit).put("sanitized", sanitized)
             var max = 8192
             fun take(text: String) = if (text.length <= max) text else
                 text.take(if (text[max].isLowSurrogate()) max - 1 else max)

@@ -138,8 +138,7 @@ internal class AgentInteraction(private val host: AppCompatActivity) {
         label(host.getString(if (output == null) R.string.shell_warning else R.string.shell_share))
         code(command)
         if (output != null) {
-            label(if (output.getBoolean("timedOut")) host.getString(R.string.shell_timeout)
-                else host.getString(R.string.shell_exit, output.getInt("exitCode")))
+            label(host.getString(R.string.shell_exit, output.getInt("exitCode")))
             if (output.getBoolean("truncated")) label(host.getString(R.string.shell_clipped))
             if (output.getBoolean("sanitized")) label(host.getString(R.string.shell_sanitized))
             for (field in listOf("stdout", "stderr")) {

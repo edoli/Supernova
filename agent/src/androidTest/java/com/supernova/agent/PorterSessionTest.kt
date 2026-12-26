@@ -50,7 +50,7 @@ class PorterSessionTest : Instrumentation() {
                             val shell = JSONObject(server.runReviewedShell(
                                 "printf 'one\\ntwo\\n' | grep two; printf '오류' >&2; exit 7", live))
                             check(shell.getInt("exitCode") == 7 && shell.getString("stdout") == "two\n")
-                            check(shell.getString("stderr") == "오류" && !shell.getBoolean("timedOut"))
+                            check(shell.getString("stderr") == "오류")
                             "OK. Verified Porter diagnostics, app list, settings, protected targets and shell output."
                         } finally {
                             server.stop()
