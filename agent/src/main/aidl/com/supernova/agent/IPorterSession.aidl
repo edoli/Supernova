@@ -4,7 +4,7 @@ import android.content.ComponentName;
 import android.view.Surface;
 import com.supernova.agent.IFileCheck;
 
-// Deliberately narrow. The caller cannot forward Binder transactions or submit commands.
+// Private, manager-UID-only interface. Commands require a separate on-device review.
 interface IPorterSession {
     int getServerUid();
     int testDisplay();
@@ -26,11 +26,12 @@ interface IPorterSession {
     String readSharedText(String path);
     String previewSharedEdit(String kind, String item, String destination, String text, IFileCheck check);
     String applySharedEdit(String kind, String item, String destination, String text, String fingerprint, IFileCheck check);
-    // Primary-user diagnostics and individually reviewed changes. No command or argv transport.
+    // Primary-user diagnostics and individually reviewed changes.
     String readDiagnostics(String topic);
     String listRunningApps(int limit);
     int readDisplaySetting(String key);
     int updateDisplaySetting(String key, int expected, int value);
     int stoppableAppUid(String packageName);
     boolean stopUserApp(String packageName, int expectedUid);
+    String runReviewedShell(String command, IFileCheck check);
 }

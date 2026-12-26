@@ -65,6 +65,11 @@ class AgentLoopTest {
             assertTrue(payload.contains("notification_history"))
             assertTrue(payload.contains("sms_search"))
             assertTrue(payload.contains("sms_count"))
+            assertTrue(payload.contains("porter_shell"))
+        }
+        for (mode in listOf("chat", "research")) {
+            assertFalse(PlanResponses.body(JSONObject().put("mode", mode).put("prompt", "goal"), "m")
+                .toString().contains("porter_shell"))
         }
     }
 

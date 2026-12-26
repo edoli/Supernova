@@ -1,7 +1,9 @@
 package com.supernova.agent
 
 import android.content.Intent
+import android.graphics.Typeface
 import android.net.Uri
+import android.view.View
 import android.view.WindowManager
 import android.widget.CheckBox
 import android.widget.ScrollView
@@ -20,6 +22,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import org.json.JSONObject
 
 internal class AgentInteraction(private val host: AppCompatActivity) {
     private var launched: CompletableDeferred<ActivityResult>? = null
@@ -115,6 +118,56 @@ internal class AgentInteraction(private val host: AppCompatActivity) {
             .setOnCancelListener { result.cancel() }.show()
         dialog.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         try { result.await() } finally { dialog.dismiss() }
+        foreground()
+    }
+
+    suspend fun reviewShell(command: String, startPorter: Boolean = false, output: JSONObject? = null) {
+        foreground()
+        val approved = CompletableDeferred<Unit>()
+        val panel = host.stack().apply { setPadding(host.px(22), host.px(8), host.px(22), host.px(8)) }
+        fun label(text: String) = panel.place(host.caption(14).apply { this.text = text }, top = 8)
+        fun code(text: String) = panel.place(host.caption(14).apply {
+            typeface = Typeface.MONOSPACE
+            textDirection = View.TEXT_DIRECTION_LTR
+            background = host.rounded(R.color.ch_chip, 12)
+            setPadding(host.px(12), host.px(12), host.px(12), host.px(12))
+            this.text = text
+            setTextIsSelectable(true)
+        }, top = 8)
+        if (startPorter) label(host.getString(R.string.shell_start))
+        label(host.getString(if (output == null) R.string.shell_warning else R.string.shell_share))
+        code(command)
+        if (output != null) {
+            label(if (output.getBoolean("timedOut")) host.getString(R.string.shell_timeout)
+                else host.getString(R.string.shell_exit, output.getInt("exitCode")))
+            if (output.getBoolean("truncated")) label(host.getString(R.string.shell_clipped))
+            if (output.getBoolean("sanitized")) label(host.getString(R.string.shell_sanitized))
+            for (field in listOf("stdout", "stderr")) {
+                label(host.getString(if (field == "stdout") R.string.shell_stdout else R.string.shell_stderr))
+                val value = output.getString(field)
+                if (value.isEmpty()) label(host.getString(R.string.shell_empty)) else code(value)
+            }
+        }
+        val scroll = ScrollView(host).apply { addView(panel) }
+        val dialog = MaterialAlertDialogBuilder(host)
+            .setTitle(if (output == null) R.string.tool_shell else R.string.shell_result)
+            .setView(scroll)
+            .setPositiveButton(if (output == null) R.string.shell_execute else R.string.shell_send) { _, _ ->
+                approved.complete(Unit)
+            }
+            .setNegativeButton(if (output == null) R.string.task_stop else R.string.shell_end) { _, _ -> approved.cancel() }
+            .setOnCancelListener { approved.cancel() }.create()
+        dialog.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        dialog.show()
+        val accept = dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE)
+        accept.filterTouchesWhenObscured = true
+        if (output == null) {
+            // Long commands can contain several lines. Require the end to be visible before running.
+            accept.isEnabled = false
+            scroll.viewTreeObserver.addOnGlobalLayoutListener { accept.isEnabled = !scroll.canScrollVertically(1) }
+            scroll.setOnScrollChangeListener { _, _, _, _, _ -> accept.isEnabled = !scroll.canScrollVertically(1) }
+        }
+        try { approved.await() } finally { dialog.dismiss() }
         foreground()
     }
 

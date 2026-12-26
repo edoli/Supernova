@@ -10,12 +10,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** One instance per approved request. Only typed actions, no shell, raw intents or provider URIs from the model. */
+/** One instance per approved request. A shell proposal is reviewed separately for execution and sharing. */
 internal class ChatAgent(
     private val work: AgentWork,
     private val account: PlanAccount,
@@ -125,6 +126,7 @@ internal class ChatAgent(
                 app(call, gate, target)
             }
             DeviceTool.PORTER_STATUS -> porterStatus()
+            DeviceTool.PORTER_SHELL -> shell(call, gate)
             DeviceTool.PORTER_DIAGNOSTICS, DeviceTool.PORTER_RUNNING_APPS, DeviceTool.PORTER_GET_SETTING,
             DeviceTool.PORTER_SET_SETTING, DeviceTool.PORTER_FORCE_STOP -> porterAction(call, gate)
             DeviceTool.PORTER_START, DeviceTool.PORTER_STOP, DeviceTool.PORTER_TEST -> {
@@ -246,6 +248,42 @@ internal class ChatAgent(
             work.ask { open(intent) }
         }
         return io { AgentNotifications.current?.list(filter, call.limit) ?: stopped(R.string.tool_permission_denied) }
+    }
+
+    private suspend fun shell(call: ToolCall, gate: Gate): JSONObject {
+        val start = SessionProvider.connectedSession() == null
+        suspend fun checkOwner() {
+            checkDevice()
+            if (PlanAccounts(context).list().active?.session != account.session) throw PlanFailure("login")
+        }
+        return ShellCommand.perform(call, gate, approve = { command ->
+            if (start && !porter.paired) stopped(R.string.agent_pair_first)
+            work.ask { reviewShell(command, startPorter = start) }
+            checkOwner()
+            if (start) startPorter(temporary = true)
+        }, execute = { command ->
+            checkOwner()
+            val server = SessionProvider.connectedSession() ?: stopped(R.string.agent_start_failed)
+            io {
+                val job = currentCoroutineContext()
+                val check = object : IFileCheck.Stub() {
+                    override fun active() = job.isActive && context.unlocked() &&
+                        SessionProvider.connectedSession() === server
+                }
+                try {
+                    JSONObject(server.runReviewedShell(command, check))
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    job.ensureActive()
+                    stopped(R.string.shell_failed)
+                }
+            }
+        }, share = { output ->
+            checkOwner()
+            work.ask { reviewShell(call.query, output = output) }
+            checkOwner()
+        })
     }
 
     private suspend fun porterAction(call: ToolCall, gate: Gate): JSONObject {

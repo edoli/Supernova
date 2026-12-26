@@ -26,10 +26,23 @@ and [privacy details](../PRIVACY.md#optional-supernova-agent).
 
 `AgentLoop` validates one structured call at a time and passes bounded results
 to the next model turn. `ChatAgent` checks the session and routes calls to
-Android APIs. The model cannot supply shell commands, raw intents or provider
-URIs. Opening an app and web research finish the tool loop.
+Android APIs. It accepts a shell proposal only through `porter_shell`, which
+always requires a foreground review. Intent and provider tools use typed
+fields. Opening an app and web research finish the tool loop.
 Reopening history and executing
 a scheduled request do not replay actions.
+
+`porter_shell` uses the existing paired, manager-only Porter session.
+The model supplies Android shell text in `query`. The user approves the exact
+text locally and reviews the result separately before returning it to the
+planner. Approval covers the entire block, including pipelines and additional
+lines. A fresh non-interactive shell starts in `/` with closed standard input.
+Porter drains stdout and stderr independently, retaining up to 8 KiB of each
+and clipping again to fit the observation budget. The result also reports
+exit status or timeout, clipping and control character replacement.
+Cancellation and the 30-second timeout trigger process group cleanup.
+Changes and detached work may persist. The native model runtime's own shell
+and unified execution features stay disabled.
 
 App tools share the launcher's Korean and English names. `app_search` accepts
 aliases and returns an `item` for each installed launcher entry. In Full

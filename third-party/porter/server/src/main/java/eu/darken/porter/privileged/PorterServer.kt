@@ -1,5 +1,5 @@
 // Supernova adaptation of PorterServer.kt. Single manager, no client discovery,
-// arbitrary command dispatch, permission grants or privileged third-party services.
+// permission grant API or privileged third-party services.
 package eu.darken.porter.privileged
 
 import android.app.ActivityThread
@@ -19,6 +19,7 @@ import android.view.Surface
 import com.supernova.agent.BuildConfig
 import com.supernova.agent.IPorterSession
 import com.supernova.agent.PorterSystem
+import com.supernova.agent.PorterShell
 import com.supernova.agent.IFileCheck
 import com.supernova.agent.SharedDisk
 import com.supernova.agent.TooManyFiles
@@ -66,6 +67,10 @@ class PorterServer private constructor(
     override fun stoppableAppUid(packageName: String) = managed { eligibleUid(packageName) }
     override fun stopUserApp(packageName: String, expectedUid: Int) =
         managed { forceStop(packageName, expectedUid) }
+
+    override fun runReviewedShell(command: String, check: IFileCheck): String = managed {
+        PorterShell().run(command) { check.active() }.toString()
+    }
 
     private fun files(check: IFileCheck?, operation: (SharedDisk) -> JSONObject): String {
         enforceManager()

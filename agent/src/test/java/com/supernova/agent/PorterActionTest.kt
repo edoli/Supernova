@@ -22,7 +22,7 @@ class PorterActionTest {
         val exposed = DeviceTool.availableTools.map { it.key }
         assertTrue(exposed.containsAll(listOf("porter_diagnostics", "porter_running_apps",
             "porter_get_setting", "porter_set_setting", "porter_force_stop")))
-        assertFalse(exposed.any { it.contains("shell") || it.contains("exec") })
+        assertEquals(listOf("porter_shell"), exposed.filter { it.contains("shell") || it.contains("exec") })
         for (mode in ApprovalMode.entries) {
             val options = AgentOptions(RunOptions(mode))
             assertEquals(Gate.REVIEW, options.gate(stop.tool))

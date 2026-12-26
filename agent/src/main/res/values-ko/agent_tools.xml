@@ -1,4 +1,21 @@
 <resources>
+    <string name="tool_shell">ADB 셸 명령 확인</string>
+    <string name="shell_start">이번 요청에 Porter가 시작됩니다. 실행 중에는 파일 도구가 공유 저장소에 접근할 수 있습니다.</string>
+    <string name="shell_warning">Android 셸 권한으로 실행됩니다. 설정 변경, 파일 삭제, 외부로 데이터 전송이 가능하며 실행을 되돌릴 수 없습니다. 모든 줄을 확인하세요.</string>
+    <string name="shell_execute">한 번 실행</string>
+    <string name="shell_result">셸 실행 결과</string>
+    <string name="shell_share">명령 실행이 끝났습니다. 아래 명령과 실행 상태, 출력에 개인정보가 있는지 확인하세요. 여기서 끝내면 결과를 OpenAI에 보내지 않습니다.</string>
+    <string name="shell_send">OpenAI에 보내기</string>
+    <string name="shell_end">여기서 종료</string>
+    <string name="shell_timeout">30초가 지나 실행을 중단했습니다. 이미 적용된 변경이 있을 수 있습니다.</string>
+    <string name="shell_exit">종료 코드 %1$d</string>
+    <string name="shell_clipped">긴 출력을 일부만 표시합니다.</string>
+    <string name="shell_sanitized">표시할 수 없는 제어 문자를 대체했습니다.</string>
+    <string name="shell_stdout">표준 출력</string>
+    <string name="shell_stderr">오류 출력</string>
+    <string name="shell_empty">(없음)</string>
+    <string name="shell_invalid">숨은 제어 문자 없이 1~2,048자 사이의 셸 명령이 필요합니다.</string>
+    <string name="shell_failed">셸 실행 결과를 확인할 수 없습니다. 이미 변경된 내용이 있을 수 있으니 다시 시도하기 전에 확인하세요.</string>
     <string name="tool_diagnostics">배터리·메모리 상세 조회</string>
     <string name="tool_running_apps">실행 중인 앱과 캐시된 앱 조회</string>
     <string name="tool_get_setting">화면 설정 조회</string>

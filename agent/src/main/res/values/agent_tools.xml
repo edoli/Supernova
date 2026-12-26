@@ -1,4 +1,21 @@
 <resources>
+    <string name="tool_shell">Review ADB shell command</string>
+    <string name="shell_start">Porter will start for this request. Its file tools can access shared storage.</string>
+    <string name="shell_warning">Review every line before running it with Android shell privileges. Commands can change settings, delete files or send data. Running a command cannot be undone here.</string>
+    <string name="shell_execute">Run once</string>
+    <string name="shell_result">Shell result</string>
+    <string name="shell_share">The command has run. Check for private data before sending the command, status and output below to OpenAI. You can stop here without sharing.</string>
+    <string name="shell_send">Send to OpenAI</string>
+    <string name="shell_end">Stop here</string>
+    <string name="shell_timeout">30-second timeout. Changes may have already taken effect.</string>
+    <string name="shell_exit">Exit code %1$d</string>
+    <string name="shell_clipped">Some output was cut off.</string>
+    <string name="shell_sanitized">Non-printing characters were replaced.</string>
+    <string name="shell_stdout">Standard output</string>
+    <string name="shell_stderr">Standard error</string>
+    <string name="shell_empty">(empty)</string>
+    <string name="shell_invalid">Use a non-empty command of up to 2,048 characters without hidden control characters.</string>
+    <string name="shell_failed">Could not confirm the shell result. Check the phone before retrying. Changes may already have taken effect.</string>
     <string name="tool_diagnostics">Check battery or memory details</string>
     <string name="tool_running_apps">List running and cached apps</string>
     <string name="tool_get_setting">Check display setting</string>

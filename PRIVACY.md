@@ -63,8 +63,7 @@ All-files access also allows media queries across shared storage. To limit
 chat to a selected folder, stop Porter and turn off all-files access.
 
 After wireless debugging pairing, the Agent can ask to start Porter for a
-request. The server runs with Android shell privileges. Chat has a fixed set
-of operations and cannot pass arbitrary shell commands. Diagnostics return
+request. The server runs with Android shell privileges. Diagnostics return
 selected battery measurements, memory statistics and display settings.
 The running app list can include package names, process importance and
 cached status. In selective mode you review this list before sharing it
@@ -73,6 +72,16 @@ Display changes and force-stopping a user-installed app always require
 individual confirmation. Their results can include previous and new values
 or the app package and stop status. Force-stopping can interrupt notifications
 and discard unsaved work.
+
+The model can also propose arbitrary Android shell commands. You review the
+exact command on the phone before execution in every approval mode. A single
+approval covers every operation in the displayed script. Shell commands can
+read data, change settings, delete files or transfer data over the network.
+The limits on individual file and settings tools do not restrict shell code.
+The Agent asks separately before sending the command and captured output
+to OpenAI, including errors and exit status. Declining that step stops the
+conversation turn. It cannot undo changes or transfers made by the command.
+Approved results may appear in answers and recent conversation history.
 
 The folder picker can retain access for undo after batch organization.
 If enabled, notification access lets Android deliver notifications to the
