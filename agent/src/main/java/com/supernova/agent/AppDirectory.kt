@@ -52,6 +52,9 @@ internal class AppDirectory(private val apps: List<Launchable>, goal: String) {
 
     fun named(app: Launchable) = app.packageName in mentioned
 
+    // A force-stop must use an entry actually offered by app_search during this request.
+    fun searchResult(item: String): Launchable? = results[item]
+
     private fun exact(key: String): List<Launchable> {
         if (key.isEmpty()) return emptyList()
         return apps.filter { it.packageName.equals(key, true) }.ifEmpty { apps.filter { key in it.names } }

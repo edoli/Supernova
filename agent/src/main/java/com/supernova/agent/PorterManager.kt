@@ -15,6 +15,9 @@ import eu.darken.porter.manager.adb.PreferenceAdbKeyStore
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -52,7 +55,9 @@ internal class PorterManager(private val context: Context) {
         }
     }
 
-    suspend fun start(manual: Int?, recovery: Boolean = false) = withContext(Dispatchers.IO) {
+    suspend fun start(
+        manual: Int?, recovery: Boolean = false, onTemporaryStart: ((IPorterSession) -> Unit)? = null
+    ) = withContext(Dispatchers.IO) {
         lock.withLock {
             if (recovery && !(autoRecover && wanted && paired)) return@withLock
             if (SessionProvider.session.value == null) {
@@ -61,14 +66,29 @@ internal class PorterManager(private val context: Context) {
                 require(starter.matches(Regex("/[a-zA-Z0-9/_.=~+-]+")))
                 AdbClient(LOCALHOST, port, key(), requireTls = true).use {
                     it.connect()
+                    currentCoroutineContext().ensureActive()
                     it.command("shell:'$starter'")
                 }
-                if (withTimeoutOrNull(8000) { SessionProvider.session.first { it != null } } == null) {
-                    throw NoServer()
+                // Once the starter runs, record ownership before cancellation returns
+                // to ChatAgent. Its finally block can then release just this session.
+                withContext(NonCancellable) {
+                    val started = withTimeoutOrNull(8000) { SessionProvider.session.first { it != null } }
+                        ?: throw NoServer()
+                    onTemporaryStart?.invoke(started)
                 }
             }
+            if (onTemporaryStart != null) return@withLock
             prefs.edit { putBoolean("wanted", true) }
             if (!recovery) schedule()
+        }
+    }
+
+    suspend fun releaseTemporary(session: IPorterSession) = withContext(Dispatchers.IO) {
+        lock.withLock {
+            if (!wanted && SessionProvider.session.value === session) {
+                session.stop()
+                withTimeoutOrNull(4000) { SessionProvider.session.first { it !== session } }
+            }
         }
     }
 

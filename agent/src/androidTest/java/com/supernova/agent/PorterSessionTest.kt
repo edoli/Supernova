@@ -6,6 +6,7 @@ import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.util.Log
+import org.json.JSONObject
 
 // Standalone instrumentation keeps the release test independent of test frameworks removed by R8.
 class PorterSessionTest : Instrumentation() {
@@ -34,6 +35,23 @@ class PorterSessionTest : Instrumentation() {
                     "chat" -> ChatProbe.verify(this)
                     "notification-history" -> HistoryProbe.verify(targetContext)
                     "timeline" -> TimelineProbe.verify(this)
+                    "porter-system" -> {
+                        val server = startSession()
+                        try {
+                            check(server.serverUid == 2000)
+                            check(JSONObject(server.readDiagnostics("battery")).has("level"))
+                            check(JSONObject(server.readDiagnostics("memory")).has("MemTotal"))
+                            check(JSONObject(server.listRunningApps(1)).getJSONArray("items").length() <= 1)
+                            check(server.readDisplaySetting("screen_brightness_mode") in 0..1)
+                            check(server.stoppableAppUid(targetContext.packageName) < 0)
+                            check(server.stoppableAppUid("com.android.settings") < 0)
+                            check(runCatching { server.readDisplaySetting("unsupported") }.isFailure)
+                            "OK. Verified Porter diagnostics, running apps, display settings and protected app checks."
+                        } finally {
+                            server.stop()
+                            awaitSession(running = false)
+                        }
+                    }
                     "auto-preview" -> {
                         val session = startSession()
                         try { PreviewTest.verifyAutoPreview(this) }

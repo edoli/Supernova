@@ -43,6 +43,11 @@ internal enum class DeviceTool(val access: ToolAccess, val title: Int, val help:
     PORTER_START(ToolAccess.SERVER, R.string.tool_start_server, "Start paired Porter only on explicit request."),
     PORTER_STOP(ToolAccess.SERVER, R.string.tool_stop_server, "Stop Porter only on explicit request."),
     PORTER_TEST(ToolAccess.SERVER, R.string.tool_test_server, "Create and release a blank test display only on explicit request."),
+    PORTER_DIAGNOSTICS(ToolAccess.READ, R.string.tool_diagnostics, "Detailed phone diagnostics. item=battery for charging, voltage and temperature or memory for RAM, cache and swap. Use device for basic info."),
+    PORTER_RUNNING_APPS(ToolAccess.APPS, R.string.tool_running_apps, "Snapshot of visible launcher apps with processes, including cached apps. Optional limit. Do not infer usage, focus or that an omitted app is stopped."),
+    PORTER_GET_SETTING(ToolAccess.READ, R.string.tool_get_setting, "Read one supported display setting by exact item key."),
+    PORTER_SET_SETTING(ToolAccess.SERVER, R.string.tool_set_setting, "Change a single display setting on explicit request. item=key, query=new integer as a string. Reports actual value after the operation."),
+    PORTER_FORCE_STOP(ToolAccess.SERVER, R.string.tool_force_stop, "Force-stop one user-installed app only on direct request. Required item from app_search in this task. No system apps, home or input methods."),
     WEB_SEARCH(ToolAccess.WEB, R.string.tool_web, "Research the original request on the web with verified citations. Final step.");
 
     val key get() = name.lowercase(Locale.ROOT)
@@ -87,6 +92,13 @@ internal enum class DeviceTool(val access: ToolAccess, val title: Int, val help:
             time-bounded alerts. Use localTime for dates and restrict item, query, from and until to the request.
             Never broaden a failed or empty lookup. Explain disabled history, gaps and truncation.
             Never send a reply just to check messages.
+            Porter supports only the listed actions. Never request raw commands or use a workaround.
+            For diagnostics, running apps, force-stop and display settings the phone handles any temporary Porter start.
+            Only these setting keys are supported: screen_brightness (1..255, automatic mode may override it),
+            screen_brightness_mode (0 manual, 1 auto), accelerometer_rotation (0 locked, 1 auto),
+            screen_off_timeout (milliseconds: 15000, 30000, 60000, 120000, 300000, 600000).
+            Never change an additional setting implicitly. Ask if the desired value is ambiguous or unsupported.
+            Never force-stop apps to optimize memory. Only stop a specific app the user asked to force-stop.
             Use paths relative to fileScope (Download, DCIM/Camera, Documents, returned @volume or picked root).
             File access is automatic. Never start Porter for files. Use returned event handles only.
             Unused fields are empty strings. Dates are local yyyy-MM-ddTHH:mm, until exclusive. List limit 1..50 or 0.
@@ -129,11 +141,12 @@ internal data class AgentOptions(val run: RunOptions, val skills: SkillChoice = 
             DeviceTool.DEVICE, DeviceTool.MEDIA_COUNT, DeviceTool.MEDIA_ALBUMS, DeviceTool.MEDIA_LIST,
             DeviceTool.FILE_SEARCH, DeviceTool.FILE_READ, DeviceTool.CALENDARS, DeviceTool.EVENTS,
             DeviceTool.NOTIFICATIONS, DeviceTool.NOTIFICATION_HISTORY, DeviceTool.APP_SEARCH, DeviceTool.APP_OPEN, DeviceTool.APP_CONTROL,
-            DeviceTool.PORTER_STATUS, DeviceTool.PORTER_TEST, DeviceTool.WEB_SEARCH -> Gate.RUN
+            DeviceTool.PORTER_STATUS, DeviceTool.PORTER_TEST, DeviceTool.WEB_SEARCH,
+            DeviceTool.PORTER_DIAGNOSTICS, DeviceTool.PORTER_RUNNING_APPS, DeviceTool.PORTER_GET_SETTING -> Gate.RUN
             DeviceTool.FILE_WRITE, DeviceTool.FOLDER_CREATE, DeviceTool.FILE_COPY, DeviceTool.FILE_MOVE,
             DeviceTool.FILE_RENAME, DeviceTool.FILE_ORGANIZE, DeviceTool.FILE_DELETE,
             DeviceTool.EVENT_ADD, DeviceTool.EVENT_UPDATE, DeviceTool.EVENT_DELETE,
-            DeviceTool.PORTER_START, DeviceTool.PORTER_STOP,
+            DeviceTool.PORTER_START, DeviceTool.PORTER_STOP, DeviceTool.PORTER_SET_SETTING, DeviceTool.PORTER_FORCE_STOP,
             DeviceTool.SMS_SEARCH, DeviceTool.SMS_COUNT -> Gate.REVIEW
         }
     }
@@ -197,7 +210,8 @@ internal class AgentLoop(private val options: AgentOptions) {
                 seen.removeAll(awaitingSearch)
                 awaitingSearch.clear()
             } else if (output.data.optString("error") == "app_search_required" &&
-                call.tool.access in setOf(ToolAccess.LAUNCH, ToolAccess.DISPLAY, ToolAccess.ALERTS)) {
+                (call.tool == DeviceTool.PORTER_FORCE_STOP ||
+                    call.tool.access in setOf(ToolAccess.LAUNCH, ToolAccess.DISPLAY, ToolAccess.ALERTS))) {
                 awaitingSearch.add(key)
             }
             // A change invalidates prior reads. A mutation must never be retried just by changing the list limit.

@@ -26,4 +26,11 @@ interface IPorterSession {
     String readSharedText(String path);
     String previewSharedEdit(String kind, String item, String destination, String text, IFileCheck check);
     String applySharedEdit(String kind, String item, String destination, String text, String fingerprint, IFileCheck check);
+    // Primary-user diagnostics and individually reviewed changes. No command or argv transport.
+    String readDiagnostics(String topic);
+    String listRunningApps(int limit);
+    int readDisplaySetting(String key);
+    int updateDisplaySetting(String key, int expected, int value);
+    int stoppableAppUid(String packageName);
+    boolean stopUserApp(String packageName, int expectedUid);
 }

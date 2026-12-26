@@ -1,4 +1,23 @@
 <resources>
+    <string name="tool_diagnostics">Check battery or memory details</string>
+    <string name="tool_running_apps">List running and cached apps</string>
+    <string name="tool_get_setting">Check display setting</string>
+    <string name="tool_set_setting">Change display setting</string>
+    <string name="tool_force_stop">Force-stop app</string>
+    <string name="porter_brightness">Screen brightness</string>
+    <string name="porter_auto_brightness">Automatic brightness</string>
+    <string name="porter_rotation">Auto-rotate</string>
+    <string name="porter_timeout">Screen timeout</string>
+    <string name="porter_on">On</string>
+    <string name="porter_off">Off</string>
+    <string name="porter_seconds">%1$d s</string>
+    <string name="porter_temporary">Start Porter with ADB shell privileges for this request? It can also access shared files. You will review each change separately.</string>
+    <string name="porter_setting_warning">Apply this change to the phone and share the result with OpenAI. Adaptive brightness may override a manual value.</string>
+    <string name="porter_stop_warning">Force-stopping can lose unsaved work and interrupt notifications until the app is opened again. The result goes to OpenAI.</string>
+    <string name="porter_protected">This app cannot be force-stopped. Select a user-installed app other than a home app, keyboard, device administrator or the Agent.</string>
+    <string name="porter_unsupported">Unsupported Porter action or value. Check the requested setting and range.</string>
+    <string name="porter_unverified">Porter could not confirm the change. Check the current state on the phone before retrying.</string>
+    <string name="porter_query_failed">Porter could not read these details. Check the server connection and device support.</string>
     <string name="tool_device">Device status</string>
     <string name="tool_media_count">Count media</string>
     <string name="tool_albums">List albums</string>

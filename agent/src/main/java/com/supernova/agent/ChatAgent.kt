@@ -35,7 +35,7 @@ internal class ChatAgent(
     private val porter = PorterManager(context)
     private var files: AgentFiles? = null
     private var usedSharedStorage = false
-    private var startedPorter = false
+    private var temporaryPorter: IPorterSession? = null
     private var history: String? = null
     private val loop = AgentLoop(options)
     private val directory by lazy { AppDirectory(context.launchableApps(), goal) }
@@ -66,8 +66,10 @@ internal class ChatAgent(
             }, ::execute)
             report.put("toolsUsed", JSONArray(receipts))
         } finally {
-            if (startedPorter) withContext(NonCancellable) {
-                withTimeoutOrNull(5000) { runCatching { porter.stop() } }
+            temporaryPorter?.let { session ->
+                withContext(NonCancellable) {
+                    withTimeoutOrNull(5000) { runCatching { porter.releaseTemporary(session) } }
+                }
             }
         }
     }
@@ -123,6 +125,8 @@ internal class ChatAgent(
                 app(call, gate, target)
             }
             DeviceTool.PORTER_STATUS -> porterStatus()
+            DeviceTool.PORTER_DIAGNOSTICS, DeviceTool.PORTER_RUNNING_APPS, DeviceTool.PORTER_GET_SETTING,
+            DeviceTool.PORTER_SET_SETTING, DeviceTool.PORTER_FORCE_STOP -> porterAction(call, gate)
             DeviceTool.PORTER_START, DeviceTool.PORTER_STOP, DeviceTool.PORTER_TEST -> {
                 review(call, call.arguments(), gate, R.string.agent_server)
                 when (call.tool) {
@@ -244,6 +248,45 @@ internal class ChatAgent(
         return io { AgentNotifications.current?.list(filter, call.limit) ?: stopped(R.string.tool_permission_denied) }
     }
 
+    private suspend fun porterAction(call: ToolCall, gate: Gate): JSONObject {
+        val action = PorterAction(call)
+        val target = if (call.tool == DeviceTool.PORTER_FORCE_STOP) {
+            apps().searchResult(call.item) ?: return JSONObject().put("error", "app_search_required")
+        } else null
+        if (SessionProvider.connectedSession() == null) {
+            if (!porter.paired) stopped(R.string.agent_pair_first)
+            work.ask { confirm(R.string.tool_start_server, listOf(goal, text(call.tool.title),
+                text(R.string.porter_temporary)).joinToString("\n\n")) }
+            checkDevice()
+            startPorter(temporary = true)
+        }
+        val server = SessionProvider.connectedSession() ?: stopped(R.string.agent_start_failed)
+        suspend fun approve(detail: String, warning: Int) {
+            if (gate != Gate.REVIEW) stopped(R.string.tool_not_granted)
+            review(call, detail, gate, warning)
+            if (server !== SessionProvider.connectedSession()) stopped(R.string.porter_unverified)
+            if (PlanAccounts(context).list().active?.session != account.session) throw PlanFailure("login")
+        }
+        return io {
+            try {
+                action.execute(server, target, { key, before, next ->
+                    approve(text(key.title) + "\n" + key.format(context, before) + " → " + key.format(context, next),
+                        R.string.porter_setting_warning)
+                }, { app ->
+                    approve(app.name + "\n" + app.packageName, R.string.porter_stop_warning)
+                })
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: ToolStopped) {
+                throw error
+            } catch (error: PlanFailure) {
+                throw error
+            } catch (_: Exception) {
+                stopped(if (call.tool.access == ToolAccess.SERVER) R.string.porter_unverified else R.string.porter_query_failed)
+            }
+        }
+    }
+
     private fun porterStatus() = JSONObject().put("paired", porter.paired)
         .put("fileAccess", currentStorage().name)
         .put("allFilesGranted", android.os.Environment.isExternalStorageManager())
@@ -251,11 +294,11 @@ internal class ChatAgent(
         .put("phoneControls", SCREEN_AUTOMATION_ENABLED && PreviewAccessibility.connected != null)
         .put("privateDisplayHeld", DisplayKeeper.held != null)
 
-    private suspend fun startPorter() {
-        if (SessionProvider.connectedSession() != null) return
+    private suspend fun startPorter(temporary: Boolean = false) {
+        if (temporary && SessionProvider.connectedSession() != null) return
         if (!porter.paired) stopped(R.string.agent_pair_first)
         try {
-            porter.start(null)
+            if (temporary) porter.start(null) { temporaryPorter = it } else porter.start(null)
         } catch (e: CancellationException) { throw e }
         catch (_: Exception) { stopped(R.string.agent_start_failed) }
     }
@@ -282,8 +325,7 @@ internal class ChatAgent(
             if (DisplayKeeper.held != null) stopped(R.string.run_held)
             if (start) {
                 // A paired server started for this display is stopped in run()'s finally block.
-                startPorter()
-                startedPorter = true
+                startPorter(temporary = true)
             }
         } else {
             if (PreviewAccessibility.connected == null) {

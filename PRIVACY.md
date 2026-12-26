@@ -61,6 +61,19 @@ all-files access is off. Otherwise the Agent can use all-files access if
 you enable it in Android settings, or work inside a folder you choose.
 All-files access also allows media queries across shared storage. To limit
 chat to a selected folder, stop Porter and turn off all-files access.
+
+After wireless debugging pairing, the Agent can ask to start Porter for a
+request. The server runs with Android shell privileges. Chat has a fixed set
+of operations and cannot pass arbitrary shell commands. Diagnostics return
+selected battery measurements, memory statistics and display settings.
+The running app list can include package names, process importance and
+cached status. In selective mode you review this list before sharing it
+with OpenAI. In Full autonomy the list is sent without another prompt.
+Display changes and force-stopping a user-installed app always require
+individual confirmation. Their results can include previous and new values
+or the app package and stop status. Force-stopping can interrupt notifications
+and discard unsaved work.
+
 The folder picker can retain access for undo after batch organization.
 If enabled, notification access lets Android deliver notifications to the
 Agent service. By default it reads current alerts on request and filters

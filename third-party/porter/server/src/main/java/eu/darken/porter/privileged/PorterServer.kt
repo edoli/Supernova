@@ -18,6 +18,7 @@ import android.view.MotionEvent
 import android.view.Surface
 import com.supernova.agent.BuildConfig
 import com.supernova.agent.IPorterSession
+import com.supernova.agent.PorterSystem
 import com.supernova.agent.IFileCheck
 import com.supernova.agent.SharedDisk
 import com.supernova.agent.TooManyFiles
@@ -34,6 +35,7 @@ class PorterServer private constructor(
     private val managerUid: Int
 ) : IPorterSession.Stub() {
     private val preview = VirtualAppDisplay(shell)
+    private val system = PorterSystem(shell)
 
     private fun enforceManager() {
         check(Binder.getCallingUid() == managerUid) { "Unrecognized manager" }
@@ -43,6 +45,27 @@ class PorterServer private constructor(
         enforceManager()
         return Process.myUid()
     }
+
+    private inline fun <T> managed(block: PorterSystem.() -> T): T {
+        enforceManager()
+        return try {
+            asShell { system.block() }
+        } catch (_: java.io.IOException) {
+            throw IllegalStateException("System service unavailable")
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+            throw IllegalStateException("System operation interrupted")
+        }
+    }
+
+    override fun readDiagnostics(topic: String) = managed { diagnostics(topic).toString() }
+    override fun listRunningApps(limit: Int) = managed { runningApps(limit).toString() }
+    override fun readDisplaySetting(key: String) = managed { setting(key) }
+    override fun updateDisplaySetting(key: String, expected: Int, value: Int) =
+        managed { changeSetting(key, expected, value) }
+    override fun stoppableAppUid(packageName: String) = managed { eligibleUid(packageName) }
+    override fun stopUserApp(packageName: String, expectedUid: Int) =
+        managed { forceStop(packageName, expectedUid) }
 
     private fun files(check: IFileCheck?, operation: (SharedDisk) -> JSONObject): String {
         enforceManager()

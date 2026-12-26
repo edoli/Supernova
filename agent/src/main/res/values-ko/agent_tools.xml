@@ -1,4 +1,23 @@
 <resources>
+    <string name="tool_diagnostics">배터리·메모리 상세 조회</string>
+    <string name="tool_running_apps">실행 중인 앱과 캐시된 앱 조회</string>
+    <string name="tool_get_setting">화면 설정 조회</string>
+    <string name="tool_set_setting">화면 설정 변경</string>
+    <string name="tool_force_stop">앱 강제 종료</string>
+    <string name="porter_brightness">화면 밝기</string>
+    <string name="porter_auto_brightness">자동 밝기</string>
+    <string name="porter_rotation">자동 회전</string>
+    <string name="porter_timeout">화면 자동 꺼짐 시간</string>
+    <string name="porter_on">켜짐</string>
+    <string name="porter_off">꺼짐</string>
+    <string name="porter_seconds">%1$d초</string>
+    <string name="porter_temporary">이번 요청에 ADB 셸 권한으로 Porter를 시작할까요? 실행 중에는 공유 파일에도 접근할 수 있습니다. 변경할 때는 건별로 확인합니다.</string>
+    <string name="porter_setting_warning">휴대폰에 이 설정을 적용하고 결과를 OpenAI에 보냅니다. 자동 밝기가 켜져 있으면 밝기가 다시 조절될 수 있습니다.</string>
+    <string name="porter_stop_warning">저장하지 않은 작업이 사라지거나 앱을 다시 열 때까지 알림이 중단될 수 있습니다. 종료 결과는 OpenAI에 보냅니다.</string>
+    <string name="porter_protected">이 앱은 강제 종료할 수 없습니다. 홈 앱, 키보드, 기기 관리자, Agent를 제외한 사용자 설치 앱을 선택하세요.</string>
+    <string name="porter_unsupported">지원하지 않는 Porter 작업이나 값입니다. 설정 항목과 허용 범위를 확인하세요.</string>
+    <string name="porter_unverified">Porter가 변경 결과를 확인할 수 없습니다. 다시 요청하기 전에 휴대폰에서 현재 상태를 확인하세요.</string>
+    <string name="porter_query_failed">Porter가 정보를 읽지 못했습니다. 서버 연결과 기기 지원 여부를 확인하세요.</string>
     <string name="tool_device">기기 상태</string>
     <string name="tool_media_count">미디어 개수 조회</string>
     <string name="tool_albums">앨범 조회</string>
