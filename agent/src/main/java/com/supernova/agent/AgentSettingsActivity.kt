@@ -58,6 +58,8 @@ internal class AgentSettingsActivity : AppCompatActivity() {
             runCatching { startActivity(storageSettings()) }.onFailure { message(R.string.manual_storage) }
         }
         ui.runSettings.setOnClickListener { startActivity(Intent(this, RunSettingsActivity::class.java)) }
+        ui.controlAccess.setOnClickListener { offerControlAccess() }
+        observeControlAccess(ui.controlAccess)
         ui.more.setOnClickListener { ui.extras.isVisible = !ui.extras.isVisible }
         ui.manual.setOnClickListener { ui.ports.isVisible = !ui.ports.isVisible }
         ui.notifyPair.setOnClickListener {

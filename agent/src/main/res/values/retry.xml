@@ -1,0 +1,3 @@
+<resources>
+    <string name="retry_app_goal">Please specify the app and what you want to check. I can only retry a recent approved lookup. I won’t repeat a send, deletion or other change.</string>
+</resources>

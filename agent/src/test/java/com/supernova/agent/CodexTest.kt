@@ -14,6 +14,25 @@ import java.net.URI
 class CodexTest {
     private val approved = PlanResponses.body(JSONObject().put("mode", "chat").put("prompt", "hello"), "model")
 
+    @Test fun displayStreamIsOptInAndOnlyEmitsTheMatchingTurn() {
+        val packets = listOf(
+            """{"id":2,"result":{"thread":{"id":"t"}}}""",
+            """{"id":3,"result":{"turn":{"id":"a"}}}""",
+            """{"method":"item/agentMessage/delta","params":{"threadId":"other","turnId":"a","delta":"wrong"}}""",
+            """{"method":"item/agentMessage/delta","params":{"threadId":"t","turnId":"b","delta":"old"}}""",
+            """{"method":"item/agentMessage/delta","params":{"threadId":"t","turnId":"a","delta":"{}"}}""",
+            """{"method":"item/completed","params":{"threadId":"t","turnId":"a","item":{"type":"agentMessage","text":"{}"}}}""",
+            """{"method":"turn/completed","params":{"threadId":"t","turn":{"id":"a","status":"completed"}}}"""
+        )
+        val output = Buffer()
+        val rpc = CodexRpc(Buffer().writeUtf8(packets.joinToString("\n", postfix = "\n")), output)
+        val deltas = mutableListOf<String>()
+        assertThrows(IllegalArgumentException::class.java) { rpc.turn("/work", approved, "chat") { deltas.add(it) } }
+        rpc.turn("/work", approved, "display") { deltas.add(it) }
+        assertEquals(listOf("{}"), deltas)
+        assertEquals("low", JSONObject(output.readUtf8().trim().lines().last()).getJSONObject("params").getString("effort"))
+    }
+
     @Test fun onlyApprovedUserContentAndToolsLeaveThePhone() {
         val posted = JSONObject(approved.toString())
         val user = posted.getJSONArray("input").getJSONObject(0)

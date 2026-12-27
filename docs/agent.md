@@ -84,13 +84,56 @@ out of the saved question. The `timeline` instrumentation probe needs an
 isolated debug emulator with listener access enabled and recording off. It
 uses synthetic notifications and stops before sending anything.
 
-### Screen automation is paused
+### Skydive screen automation
 
-`SCREEN_AUTOMATION_ENABLED` is false. The companion hides `app-automation`
-and screen controls, omits `app_control` from the model contract and rejects
-it locally in every mode. Existing skill overrides and settings stay on
-the device. Manual Porter previews remain available. See the
-[design and restart checklist](agent-screen-automation.ko.md).
+Use **Tools → Skydive app control** to pick one app, or explicitly request
+in-app work in immediate chat. Chat resolves the exact `app_search` item
+before `app_control` and returns the result directly. Each task requires a
+managed Codex account and explicit sharing approval. The only screen planner is
+Skydive. WebRTC sessions are scoped to one approved task. Normal chat,
+research and data tools retain their usual routes.
+See [implementation and device tests](agent-screen-automation.ko.md).
+
+Choose a virtual display or the phone screen. The Agent automatically selects
+how to read the app and shows what it may share before you approve the task.
+
+- A virtual display requires Porter. Start it before using the tool menu.
+  In chat you can approve a temporary start of a paired server. A failed
+  virtual task never switches to the phone screen.
+- The phone screen uses Porter only if already connected on a supported
+  Android 14+ device. Otherwise the Agent requires the **Supernova app
+  controls** accessibility service and sends no screenshots. Connecting
+  Porter later cannot expand that approval. Allow notifications for review
+  and cancellation, and keep the app full screen.
+
+On either display, the Agent first tries the connected accessibility service.
+When that service is off on Android 14+ and Porter is available for this task,
+Porter tries a read-only `UiAutomation` connection. It checks the target app and
+display, leaves other accessibility services running and changes no settings.
+The Agent sends visible labels and a numbered layout when those suffice.
+It may send approved screenshots if the layout is unavailable, incomplete or
+cannot answer a visual question.
+
+On the phone, the Agent prefers accessibility actions and can continue using
+them if Porter is unavailable and the target app can still be verified.
+Each Porter gesture by coordinates requires review. Phone text entry requires
+the Agent accessibility service.
+
+Large observations may include only selected rows of screen text. While
+Skydive is deciding, the Agent updates the same connection with the latest
+changed text or approved image, skipping intermediate states. A delayed
+response can trigger a frame refresh. The Agent checks the current target
+and permissions before acting. A replaced target can trigger a new decision
+on that connection. Screen changes have no retry count limit. The task's
+time and input budgets still apply. One separate recovery attempt is
+available for a connection, timeout, stale command or request size error
+during planning. Result verification cannot issue further input.
+
+In chat, **try again** immediately after an approved app lookup restores
+the goal only for the same chat and sign-in session. The Agent checks the
+installed launcher entry and asks you to approve sharing again. It does not
+replay earlier actions. For unclear requests or changes such as sending or
+deleting a message, specify the app and task again.
 
 ### Skills in immediate chat
 
@@ -152,7 +195,7 @@ and test notifications only. The probes create and remove test data.
 
 ## Preview behavior
 
-The Agent supplies a Surface to Porter. The server verifies a launchable, exported component for the primary user and opens it on one private 720 × 1280 display at 320 dpi. The preview accepts manual input. Porter restricts input to its private display. The optional accessibility service supports inspecting elements and replacing text on request. See [privacy details](../PRIVACY.md#optional-supernova-agent).
+The Agent supplies a Surface to Porter. The server verifies a launchable, exported component for the primary user and opens it on one private 720 × 1280 display at 320 dpi. The preview accepts manual input. Porter restricts preview input to that private display. The optional accessibility service supports inspecting elements and replacing text on request. See [privacy details](../PRIVACY.md#optional-supernova-agent).
 
 On supported phones, Porter creates a private trusted display with independent focus so the phone keeps keyboard focus during preview input. It uses the original private display settings if the shell lacks permission or the combined focus flags are unavailable. See the [S23 Ultra routing experiment](agent-display-experiment.ko.md) for the device-specific results.
 

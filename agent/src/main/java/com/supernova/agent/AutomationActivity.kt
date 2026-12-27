@@ -9,7 +9,6 @@ import android.os.Bundle
 import android.provider.Settings
 import android.text.InputFilter
 import android.view.View
-import android.widget.AdapterView
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -18,6 +17,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
 import java.util.UUID
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
@@ -41,30 +42,12 @@ internal class RunForm(panel: LinearLayout, draft: String, virtualOnly: Boolean)
         panel.heading(R.string.run_environment)
         panel.choices(TargetScreen.entries.map { context.getString(it.title) }, defaults.screen.ordinal)
     }
-    private val source = panel.choices(listOf(R.string.send_nodes, R.string.send_frame).map { context.getString(it) },
-        if (PreviewAccessibility.connected == null) 1 else 0)
     private val mode = panel.run {
         heading(R.string.run_mode)
         modePicker(defaults.mode)
     }
     val options get() = defaults.copy(mode = mode.mode(),
-        screen = TargetScreen.entries[environment?.selectedItemPosition ?: 0])
-    val image get() = options.screen == TargetScreen.VIRTUAL && source.selectedItemPosition == 1
-    fun bindStart(button: TextView) {
-        fun update() = button.setText(if (options.mode == ApprovalMode.AUTO) R.string.run_start else R.string.run_review)
-        update()
-        mode.setOnCheckedChangeListener { _, _ -> update() }
-    }
-
-    init {
-        source.isVisible = options.screen == TargetScreen.VIRTUAL
-        environment?.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                source.isVisible = position == TargetScreen.VIRTUAL.ordinal
-            }
-            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
-        }
-    }
+        screen = environment?.let { TargetScreen.entries[it.selectedItemPosition] } ?: TargetScreen.VIRTUAL)
 }
 
 internal class AutomationActivity : ToolActivity(R.string.run_title) {
@@ -101,9 +84,10 @@ internal class AutomationActivity : ToolActivity(R.string.run_title) {
         pick = button(R.string.run_pick) {
             picker.launch(Intent(this, PreviewActivity::class.java).putExtra("chooseOnly", true))
         }
+        observeControlAccess(button(R.string.inspect_setup) { offerControlAccess() })
         form = RunForm(setup, intent.getStringExtra("draft").orEmpty(), false)
         label(R.string.run_environment_help)
-        form.bindStart(button(R.string.run_review, primary = true) { prepare() })
+        button(R.string.run_review, primary = true) { prepare() }
         content = outer
         val view = button(R.string.bg_view) {
             AgentWork.active?.let { startActivity(AgentViewer.intent(this, it.id)) }
@@ -118,7 +102,9 @@ internal class AutomationActivity : ToolActivity(R.string.run_title) {
                 setup.isVisible = !state.running
                 stop.isVisible = state.running
                 view.isVisible = state.preview
-                status.text = state.turn?.trace ?: getString(R.string.bg_done)
+                status.text = state.turn?.trace ?: withContext(Dispatchers.IO) {
+                    Tasks(applicationContext).messages(state.chat, 1).lastOrNull()?.report?.answer
+                } ?: getString(R.string.bg_done)
             }
         }
     }
@@ -135,15 +121,12 @@ internal class AutomationActivity : ToolActivity(R.string.run_title) {
         val goal = form.goal.text.toString().trim()
         if (goal.isEmpty()) return toast(R.string.task_hint)
         val options = form.options
-        val image = form.image
-        if (options.screen == TargetScreen.VIRTUAL) {
-            if (SessionProvider.connectedSession() == null) return toast(R.string.preview_offline)
-            if (DisplayKeeper.held != null) return toast(R.string.run_held)
-        }
-        if (!image && PreviewAccessibility.connected == null) {
-            confirm(R.string.inspect_access, getString(R.string.inspect_access_description), R.string.inspect_enable) {
-                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-            }
+        val connected = SessionProvider.connectedSession()
+        val route = ScreenRoute(options.screen, Build.VERSION.SDK_INT, connected != null)
+        if (route.needsPorterStart) return toast(R.string.preview_offline)
+        if (route.virtual && DisplayKeeper.held != null) return toast(R.string.run_held)
+        if (!route.image && PreviewAccessibility.connected == null) {
+            offerControlAccess()
             return
         }
         if (options.screen == TargetScreen.PHONE && !getSystemService(NotificationManager::class.java).areNotificationsEnabled()) {
@@ -154,16 +137,22 @@ internal class AutomationActivity : ToolActivity(R.string.run_title) {
         running = lifecycleScope.launch {
             val account = runCatching { PlanAccounts(applicationContext).list().active }.getOrNull()
             if (!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) || isFinishing) return@launch
-            if (account == null) {
-                confirm(R.string.run_title, getString(R.string.plan_login), R.string.open_account) {
+            if (account?.managed != true) {
+                confirm(R.string.run_title, getString(R.string.skydive_login), R.string.open_account) {
                     startActivity(Intent(this@AutomationActivity, ChatGptActivity::class.java))
                 }
                 return@launch
             }
-            ScreenTask(app, pick.text.toString(), goal, image, account, options).confirm(this@AutomationActivity) {
-                if (!AgentWork.start(this@AutomationActivity, UUID.randomUUID().toString(), it.goal, it.options.notify) {
-                        runScreen(it)
-                    }) toast(R.string.run_busy)
+            ScreenTask(app, pick.text.toString(), goal, route.image, account, options, connected).confirm(this@AutomationActivity) { task ->
+                val started = AgentWork.start(this@AutomationActivity, UUID.randomUUID().toString(), task.goal, task.options.notify) {
+                    // The foreground service can start after the connection has changed.
+                    val samePorter = connected === SessionProvider.connectedSession()
+                    if (route.virtual && !samePorter) throw ToolStopped(R.string.preview_offline)
+                    val image = route.approvedImages(samePorter)
+                    if (!image && PreviewAccessibility.connected == null) throw ToolStopped(R.string.inspect_setup_help)
+                    runScreen(task.copy(image = image))
+                }
+                if (!started) toast(R.string.run_busy)
             }
         }
     }

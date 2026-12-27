@@ -4,10 +4,15 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.BroadcastReceiver
+import android.content.IntentFilter
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.graphics.Bitmap
+import android.widget.ImageView
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
@@ -31,7 +36,7 @@ internal class RunSession(val task: ScreenTask, context: Context, val work: Agen
     var pending: Review? = null
         private set
 
-    class Review(val text: String) {
+    class Review(val text: String, val preview: Bitmap?) {
         val id = UUID.randomUUID().toString()
         val response = CompletableDeferred<Boolean>()
     }
@@ -41,7 +46,18 @@ internal class RunSession(val task: ScreenTask, context: Context, val work: Agen
         owner = currentCoroutineContext().job
         active = this
         val service = Intent(context, AutomationService::class.java)
+        // Discard approvals and sessions when the screen turns off, even on a quick unlock.
+        val screenOff = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                if (intent.action == Intent.ACTION_SCREEN_OFF) stop()
+            }
+        }
+        var listening = false
         try {
+            ContextCompat.registerReceiver(context, screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF),
+                ContextCompat.RECEIVER_NOT_EXPORTED)
+            listening = true
+            if (!context.unlocked()) throw PlanFailure("scope")
             if (work != null) {
                 if (onPhone && (!manager.areNotificationsEnabled() || manager.getNotificationChannel(CHANNEL)?.importance == 0))
                     throw PlanFailure("run_alerts")
@@ -58,6 +74,7 @@ internal class RunSession(val task: ScreenTask, context: Context, val work: Agen
             }
             return block()
         } finally {
+            if (listening) context.unregisterReceiver(screenOff)
             pending?.response?.cancel()
             pending = null
             owner = null
@@ -67,6 +84,8 @@ internal class RunSession(val task: ScreenTask, context: Context, val work: Agen
     }
 
     fun stop() { owner?.cancel() }
+
+    fun ownsScreen() = active === this && owner?.isActive == true && context.unlocked()
 
     fun report(reason: EndReason, chat: Boolean = false) {
         if (!manager.areNotificationsEnabled()) return
@@ -85,8 +104,8 @@ internal class RunSession(val task: ScreenTask, context: Context, val work: Agen
         if (notifying) manager.notify(ID, notification())
     }
 
-    suspend fun approve(text: String): Boolean {
-        val review = Review(text)
+    suspend fun approve(text: String, preview: Bitmap? = null): Boolean {
+        val review = Review(text, preview)
         pending = review
         return try {
             progress(count)
@@ -165,6 +184,14 @@ internal class RunReviewActivity : ToolActivity(R.string.run_review) {
         if (run == null || item == null || intent.action != item.id || !unlocked()) return finish()
         review = item
         label().text = item.text
+        // The crop stays in this process. Notifications and activity intents contain only IDs.
+        item.preview?.let { image ->
+            content.addView(ImageView(this).apply {
+                adjustViewBounds = true
+                maxHeight = dp(190)
+                setImageBitmap(image)
+            }, -1, -2)
+        }
         button(R.string.run_once, primary = true) {
             if (unlocked() && run.pending === item) item.response.complete(true)
             finish()

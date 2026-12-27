@@ -109,7 +109,11 @@ internal class CodexRpc(private val source: BufferedSource, private val sink: Bu
         throw PlanFailure("skill")
     }
 
-    fun turn(cwd: String, payload: JSONObject, managedMode: String? = null, skill: AgentSkill? = null): JSONObject {
+    fun turn(
+        cwd: String, payload: JSONObject, managedMode: String? = null, skill: AgentSkill? = null,
+        onDisplayDelta: ((String) -> Unit)? = null
+    ): JSONObject {
+        require(onDisplayDelta == null || managedMode == "display")
         if (managedMode == null) initialize()
         val selected = skill?.let { skillInput(cwd, it) }
         val evidence = JSONArray()
@@ -136,8 +140,9 @@ internal class CodexRpc(private val source: BufferedSource, private val sink: Bu
             input.put(selected)
         }
         val schema = payload.getJSONObject("text").getJSONObject("format").getJSONObject("schema")
-        val start = call("turn/start", 3, JSONObject().put("threadId", threadId)
-            .put("input", input).put("outputSchema", schema))
+        val params = JSONObject().put("threadId", threadId).put("input", input).put("outputSchema", schema)
+        if (onDisplayDelta != null) params.put("effort", "low")
+        val start = call("turn/start", 3, params)
         val turnId = start.getJSONObject("turn").getString("id")
         var reply: String? = null
         while (true) {
@@ -145,6 +150,9 @@ internal class CodexRpc(private val source: BufferedSource, private val sink: Bu
             val params = packet.optJSONObject("params") ?: continue
             if (params.optString("threadId") != threadId) continue
             when (packet.optString("method")) {
+                "item/agentMessage/delta" -> if (params.optString("turnId") == turnId) {
+                    onDisplayDelta?.invoke(params.getString("delta"))
+                }
                 "rawResponseItem/completed" -> {
                     if (managedMode != "research" || params.optString("turnId") != turnId) continue
                     val item = params.getJSONObject("item")

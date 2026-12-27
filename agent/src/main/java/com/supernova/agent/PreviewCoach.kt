@@ -30,19 +30,13 @@ internal class PreviewCoach(
             .setPositiveButton(R.string.run_review) { _, _ ->
                 draft = form.goal.text.toString().trim()
                 if (draft.isEmpty()) return@setPositiveButton toast(R.string.task_hint)
-                if (!form.image && PreviewAccessibility.connected == null)
-                    return@setPositiveButton toast(R.string.inspect_none)
                 job = host.lifecycleScope.launch {
                     val account = runCatching { PlanAccounts(host).list().active }.getOrNull()
-                        ?: return@launch toast(R.string.plan_login)
-                    // AUTO starts synchronously, so the account lookup must no longer count as a running task.
-                    job = null
-                    if (control.available()) ScreenTask(app, label, draft, form.image, account, form.options)
+                    if (account?.managed != true) return@launch toast(R.string.skydive_login)
+                    if (control.available()) ScreenTask(app, label, draft, image = true, account = account, options = form.options)
                         .confirm(host, ::run)
                 }
-            }.setNegativeButton(android.R.string.cancel, null).show().also {
-                form.bindStart(it.getButton(android.content.DialogInterface.BUTTON_POSITIVE))
-            }
+            }.setNegativeButton(android.R.string.cancel, null).show()
     }
 
     fun run(spec: ScreenTask) {

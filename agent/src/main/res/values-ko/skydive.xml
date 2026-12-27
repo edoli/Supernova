@@ -1,0 +1,8 @@
+<resources>
+    <string name="skydive_timeout">Skydive 응답 시간이 초과됐습니다. 현재 화면을 확인한 후 다시 시도하세요.</string>
+    <string name="skydive_connection">Skydive에 연결하지 못했거나 연결이 끊어졌습니다. 네트워크와 현재 화면을 확인하세요.</string>
+    <string name="skydive_unsupported">Skydive가 이 화면에서 지원하지 않는 동작을 요청했습니다. 직접 조작해 주세요.</string>
+    <string name="skydive_blocked">Skydive에서 동작의 안전성을 확인할 수 없어 화면 조작을 중단했습니다.</string>
+    <string name="skydive_protocol">Skydive 응답을 해석할 수 없어 화면 조작을 중단했습니다.</string>
+    <string name="skydive_service">Skydive 서비스에 오류가 발생했습니다. 현재 화면을 확인한 후 다시 시도하세요.</string>
+</resources>

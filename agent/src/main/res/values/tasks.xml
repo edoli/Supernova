@@ -18,8 +18,6 @@
     <string name="saved">Saved</string>
     <string name="save_error">Could not save the file.</string>
     <string name="files">Organize a folder on this phone</string>
-    <string name="send_nodes">Visible labels and coordinates</string>
-    <string name="send_frame">Current screenshot</string>
     <string name="run_once">Perform once</string>
     <string name="screen_changed">The screen changed. Ask again.</string>
     <string name="verify_step">Check the target and action against your request. Cancel if uncertain.</string>

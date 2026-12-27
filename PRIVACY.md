@@ -38,9 +38,55 @@ In manual and selective modes you can review private results before sending
 them. Full autonomy sends results to OpenAI without further prompts, including
 media metadata, file paths, text excerpts, app names, calendar entries and
 current or saved notification text. It can search the web, look up installed apps
-and launch an app you request. AI control of the phone screen and virtual
-displays is disabled. The Agent does not send screenshots or accessibility
-trees to OpenAI for screen control.
+and launch an app you request.
+
+For a screen task the Agent asks for separate sharing approval, including in
+Full autonomy. It uses the selected Codex sign-in to connect directly to
+OpenAI Skydive over an unofficial WebRTC connection. This can consume plan
+usage and may pose an account restriction risk. The task goal, app identity,
+recent steps, visible text and positions can include private messages and
+other personal information.
+
+The Agent automatically selects how to read the chosen app. On either
+display it first uses the Agent accessibility service when connected.
+On Android 14+, if the service is off and Porter is available for the approved
+task, Porter can read visible controls and text through Android `UiAutomation`.
+This read-only connection is limited to the approved task and uses the
+same checks on the app and display. It leaves other accessibility services
+running and does not change accessibility settings.
+
+When those details suffice, the Agent sends text and a rendered map of
+controls to Skydive. For large layouts it may send only some rows of text.
+If the controls are unavailable or incomplete, or the task needs visual
+information, it can send screenshots of the selected app only when the task
+approval covers them. A virtual display requires Porter. In chat you can
+approve starting a paired server for that virtual task.
+
+On the phone screen, the Agent only uses Porter if it is already connected
+on a supported Android 14+ device. Otherwise the task uses accessibility
+alone and shares no screenshots, even if Porter connects later. If Porter
+becomes unavailable, the Agent can continue through accessibility only
+when it can verify the selected app. Each Porter touch gesture on the
+phone screen requires a separate review. Phone text entry requires the
+Agent accessibility service.
+
+The connection does not capture microphone audio. During an approved task,
+the Agent samples the selected app while waiting for a decision. Changed
+text or approved images may be sent over the same Skydive connection,
+including content that appeared after the previous input. A delayed response
+can cause the latest frame to be sent again. Sampling pauses during input
+approval. A planning or connection error may require a new session with
+the same model.
+Skydive has a separate service connection, so the Responses storage setting
+does not establish its retention policy.
+
+The Agent marks app control requests in local chat records. For eligible
+approved lookups, it also stores the goal, app package, launcher activity
+and local sign-in session identifier with the request. A failed turn can
+retain these details temporarily in memory. An explicit retry uses only
+the preceding lookup in the same chat and sign-in session. It requires new
+sharing approval and does not send the previous answer or replay past input.
+
 File and calendar changes require approval for each operation. The results
 can be sent back to OpenAI and changes in synced accounts may propagate to
 other devices.
@@ -105,7 +151,8 @@ send your question and the selected previews, including source and times.
 The question and answer are saved in a new conversation. The answer may
 quote the previews. Searches requested from chat use the same approval
 mode as other private reads. Clearing notification history
-does not erase Agent conversations. Message lookups never open a chat.
+does not erase Agent conversations. Notification tools never open a chat.
+A separately approved screen task can open a conversation and mark it read.
 Revoke notification access in Android Settings to stop delivery and
 block Agent searches of existing history.
 
@@ -134,8 +181,9 @@ You can manually open and operate an app on a private virtual display using
 Porter. Android may move an existing window and close it when the display ends.
 The optional Agent accessibility service can inspect that app's visible
 elements and replace text in a focused field on your request. These manual
-controls work locally. Previous app control records can still be viewed or
-cleared in Run settings.
+controls work locally. Run settings allow you to disable, view or clear
+local screen action history. When enabled it retains up to 20 records of time,
+package, mode, step types and outcome. Task answers in chat are stored separately.
 
 New accounts on ARM64 use the bundled Codex App Server for sign-in, token
 renewal, model selection and inference. Codex opens a browser sign-in flow

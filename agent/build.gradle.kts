@@ -9,6 +9,7 @@ plugins {
 }
 
 val codexVersion = "0.177.4"
+val screenLab = providers.gradleProperty("screenLab").isPresent
 
 val signingProperties = Properties().apply {
     listOf("local/keystore.properties", "keystore.properties")
@@ -32,8 +33,18 @@ android {
         externalNativeBuild.cmake.arguments += listOf("-DANDROID_STL=c++_static", "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON")
     }
 
-    val testRelease = providers.gradleProperty("agentTestRelease").isPresent
+    val testRelease = providers.gradleProperty("agentTestRelease").isPresent || screenLab
     if (testRelease) testBuildType = "release"
+    if (screenLab) {
+        // Hosted by the actual Agent process so instrumentation cannot suppress its service.
+        sourceSets["release"].manifest.srcFile("src/screenLab/host/AndroidManifest.xml")
+        sourceSets["release"].kotlin.directories.add("src/screenLab/host/kotlin")
+        sourceSets["androidTest"].java.srcDir("src/screenLab/java")
+        sourceSets["androidTest"].kotlin.directories.add("src/screenLab/kotlin")
+        sourceSets["androidTest"].manifest.srcFile("src/screenLab/AndroidManifest.xml")
+        defaultConfig.testInstrumentationRunner = if (providers.gradleProperty("talkLookup").isPresent)
+            "com.supernova.agent.TalkLookup" else "com.supernova.agent.ScreenLab"
+    }
 
     signingConfigs {
         if (signingProperties.isNotEmpty()) {
@@ -50,8 +61,8 @@ android {
         debug { applicationIdSuffix = ".debug" }
         release {
             signingConfig = signingConfigs.findByName("release")
-            isMinifyEnabled = true
-            isShrinkResources = true
+            isMinifyEnabled = !screenLab
+            isShrinkResources = !screenLab
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             if (testRelease) proguardFile("src/androidTest/release-access.pro")
         }
@@ -168,6 +179,10 @@ val packageCodex = tasks.register<Sync>("packageCodex") {
 tasks.named("preBuild") { dependsOn(packageCodex) }
 
 dependencies {
+    implementation("io.github.webrtc-sdk:android:150.7871.10")
+    if (screenLab && !providers.gradleProperty("localOnly").isPresent) {
+        android.sourceSets["androidTest"].kotlin.directories.add("src/screenLab/rtc")
+    }
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)
     implementation(libs.material)

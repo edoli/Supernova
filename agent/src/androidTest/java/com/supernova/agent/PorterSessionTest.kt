@@ -9,7 +9,7 @@ import android.util.Log
 import org.json.JSONObject
 
 // Standalone instrumentation keeps the release test independent of test frameworks removed by R8.
-class PorterSessionTest : Instrumentation() {
+open class PorterSessionTest : Instrumentation() {
     private var codex = false
     private var login = false
     private var phone = false
@@ -102,7 +102,7 @@ class PorterSessionTest : Instrumentation() {
         }
     }
 
-    private fun startSession(): IPorterSession {
+    protected fun startSession(): IPorterSession {
         check(SessionProvider.connectedSession() == null) { "Already running" }
         val starter = targetContext.applicationInfo.nativeLibraryDir + "/libporter.so"
         val fd = uiAutomation.executeShellCommand(starter)
@@ -130,7 +130,7 @@ class PorterSessionTest : Instrumentation() {
         }
     }
 
-    private fun awaitSession(running: Boolean): IPorterSession? {
+    protected fun awaitSession(running: Boolean): IPorterSession? {
         val deadline = SystemClock.elapsedRealtime() + 10_000
         while (SystemClock.elapsedRealtime() < deadline) {
             val server = SessionProvider.connectedSession()

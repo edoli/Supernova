@@ -1,0 +1,12 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <queries>
+        <package android:name="com.supernova.controlsfixture" />
+    </queries>
+    <application>
+        <activity android:name="com.supernova.agent.NativeStabilityActivity"
+            android:taskAffinity="com.supernova.agent.stability"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
+    </application>
+</manifest>

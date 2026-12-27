@@ -4,12 +4,12 @@ import android.Manifest.permission
 import android.app.NotificationManager
 import android.content.Intent
 import android.os.Build
-import android.provider.Settings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -47,14 +47,14 @@ internal class ChatAgent(
     private fun text(res: Int) = context.getString(res)
     private fun stopped(id: Int): Nothing = throw ToolStopped(id)
 
-    suspend fun run(previous: String?): JSONObject {
-        history = previous
+    suspend fun run(previous: String?, retry: ScreenRetry? = null): JSONObject {
+        history = previous.takeIf { retry == null }
         return try {
             fun activate(skill: AgentSkill) {
                 receipts += context.getString(R.string.skill_used, skill.name)
             }
             skills.selected?.let(::activate)
-            val report = loop.run(goal, previous, { prompt ->
+            val report = if (retry != null) retryLookup(retry) else loop.run(goal, previous, { prompt ->
                 val scope = when {
                     files != null -> "picked folder only"
                     currentStorage() == StorageRoute.PICK -> "offer Android all-files settings or a folder picker on first file call"
@@ -74,6 +74,22 @@ internal class ChatAgent(
             }
         }
     }
+
+    // Re-resolve only the approved launcher locally. Never ask another model to reconstruct a goal.
+    private suspend fun retryLookup(retry: ScreenRetry): JSONObject =
+        withTimeoutOrNull(options.run.minutes * 60_000L) {
+            if (options.run.steps < 2) stopped(R.string.run_limit)
+            val gate = options.gate(DeviceTool.APP_SEARCH)
+            if (gate == Gate.STOP) stopped(R.string.tool_not_granted)
+            if (manual) review(retry.search, retry.search.arguments(), gate)
+            val item = io { retry.find(directory) } ?: stopped(R.string.retry_app_goal)
+            loop.trace += DeviceTool.APP_SEARCH
+            receipts += text(DeviceTool.APP_SEARCH.title)
+            val call = ToolCall(DeviceTool.APP_CONTROL, item = item)
+            val result = execute(call, options.gate(call.tool))
+            if (!result.terminal) stopped(R.string.retry_app_goal)
+            result.data
+        } ?: stopped(R.string.run_timeout)
 
     fun receipt() = receipts.joinToString("\n")
 
@@ -117,12 +133,17 @@ internal class ChatAgent(
             DeviceTool.SMS_SEARCH, DeviceTool.SMS_COUNT -> sms(call)
             DeviceTool.APP_SEARCH -> io { directory.lookup(call) }
             DeviceTool.APP_OPEN, DeviceTool.APP_CONTROL -> {
-                if (!SCREEN_AUTOMATION_ENABLED && (skills.selected?.name == "read-messages" ||
-                        loop.trace.any { it.access == ToolAccess.ALERTS || it.access == ToolAccess.SMS })) {
+                if (loop.trace.any { it.access == ToolAccess.SMS } ||
+                    (call.tool == DeviceTool.APP_OPEN && (skills.selected?.name == "read-messages" ||
+                        loop.trace.any { it.access == ToolAccess.ALERTS }))) {
                     stopped(R.string.tool_not_granted)
                 }
-                val target = apps().resolve(call.item, gate, pick = ::pickApp)
-                    ?: return ToolOutput(directory.unresolved(call.item, gate))
+                val target = if (call.tool == DeviceTool.APP_CONTROL) {
+                    apps().searchResult(call.item) ?: return ToolOutput(JSONObject().put("error", "app_search_required"))
+                } else {
+                    apps().resolve(call.item, gate, pick = ::pickApp)
+                        ?: return ToolOutput(directory.unresolved(call.item, gate))
+                }
                 app(call, gate, target)
             }
             DeviceTool.PORTER_STATUS -> porterStatus()
@@ -325,12 +346,16 @@ internal class ChatAgent(
         }
     }
 
-    private fun porterStatus() = JSONObject().put("paired", porter.paired)
-        .put("fileAccess", currentStorage().name)
-        .put("allFilesGranted", android.os.Environment.isExternalStorageManager())
-        .put("running", SessionProvider.connectedSession() != null)
-        .put("phoneControls", SCREEN_AUTOMATION_ENABLED && PreviewAccessibility.connected != null)
-        .put("privateDisplayHeld", DisplayKeeper.held != null)
+    private fun porterStatus(): JSONObject {
+        val connected = SessionProvider.connectedSession() != null
+        val phone = ScreenRoute(TargetScreen.PHONE, Build.VERSION.SDK_INT, connected)
+        return JSONObject().put("paired", porter.paired)
+            .put("fileAccess", currentStorage().name)
+            .put("allFilesGranted", android.os.Environment.isExternalStorageManager())
+            .put("running", connected)
+            .put("phoneControls", SCREEN_AUTOMATION_ENABLED && (PreviewAccessibility.connected != null || phone.image))
+            .put("privateDisplayHeld", DisplayKeeper.held != null)
+    }
 
     private suspend fun startPorter(temporary: Boolean = false) {
         if (temporary && SessionProvider.connectedSession() != null) return
@@ -351,36 +376,48 @@ internal class ChatAgent(
             work.ask { launchApp(Intent.makeMainActivity(target.app).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             return answer(context.getString(R.string.agent_opened, target.name))
         }
+        work.screenRequest = true
+        if (gate != Gate.REVIEW) stopped(R.string.tool_not_granted)
+        if (!account.managed) stopped(R.string.skydive_login)
         if (RunSession.active != null) stopped(R.string.run_busy)
-        val virtual = options.run.screen == TargetScreen.VIRTUAL
-        val image = virtual && PreviewAccessibility.connected == null
-        val start = virtual && SessionProvider.connectedSession() == null
-        val notice = listOfNotNull(label, text(options.run.screen.title), text(options.run.mode.title),
-            if (start) text(R.string.agent_temporary_server) else null,
-            text(if (image) R.string.run_images_consent else R.string.run_nodes_consent))
+        val connected = SessionProvider.connectedSession()
+        val route = ScreenRoute(options.run.screen, Build.VERSION.SDK_INT, connected != null)
+        val consent = when {
+            route.virtual -> R.string.run_images_consent
+            route.image -> R.string.run_phone_porter_consent
+            else -> R.string.run_nodes_consent
+        }
+        val remaining = options.run.steps - loop.trace.size
+        val notice = listOfNotNull(label, account.label, text(options.run.screen.title), text(options.run.mode.title),
+            context.getString(R.string.run_budget, options.run.minutes, remaining),
+            if (route.needsPorterStart) text(R.string.agent_temporary_server) else null,
+            if (options.run.allowWindowMove) context.getString(R.string.preview_move_warning, target.name) else null,
+            text(consent))
         review(call, notice.joinToString("\n\n"), gate)
-        if (virtual) {
-            if (DisplayKeeper.held != null) stopped(R.string.run_held)
-            if (start) {
-                // A paired server started for this display is stopped in run()'s finally block.
-                startPorter(temporary = true)
-            }
-        } else {
-            if (PreviewAccessibility.connected == null) {
-                work.ask {
-                    confirm(R.string.inspect_access, text(R.string.inspect_access_description), R.string.inspect_enable)
-                    open(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-                }
-            }
-            if (PreviewAccessibility.connected == null) stopped(R.string.tool_permission_denied)
+        if (directory.named(target)) work.approvedLookup = ScreenRetry.approved(goal, target, account.session)
+        if (!route.virtual) {
             if (Build.VERSION.SDK_INT >= 33) requirePermissions(permission.POST_NOTIFICATIONS)
             if (!context.getSystemService(NotificationManager::class.java).areNotificationsEnabled()) stopped(R.string.run_alerts)
         }
+        val image = route.approvedImages(connected === SessionProvider.connectedSession())
+        if (route.virtual) {
+            if (DisplayKeeper.held != null) stopped(R.string.run_held)
+            // Only an explicitly approved virtual task can start a temporary screen server.
+            if (route.needsPorterStart) startPorter(temporary = true)
+            val server = SessionProvider.connectedSession() ?: stopped(R.string.preview_offline)
+            if (connected != null && connected !== server) stopped(R.string.preview_offline)
+        } else if (!image && PreviewAccessibility.connected == null) {
+            work.ask {
+                confirm(R.string.inspect_access, context.controlAccessExplanation(), R.string.inspect_enable)
+                if (!context.openControlSettings { open(it) }) stopped(R.string.inspect_setup_help)
+            }
+            // Service binding can trail the settings activity's return.
+            withTimeoutOrNull(2_000) { PreviewAccessibility.connection.first { it != null } }
+                ?: stopped(R.string.inspect_setup_help)
+        }
         checkDevice()
-        val remaining = options.run.steps - loop.trace.size
         val task = ScreenTask(target.app, target.name, goal, image, account, options.run.copy(steps = remaining),
-            skill = skills.selected,
-            recentUserQuestions = ChatMemory.recentQuestions(history))
+            if (route.virtual) SessionProvider.connectedSession() else connected)
         return work.runScreen(task)
     }
 }

@@ -54,12 +54,13 @@ class AgentLoopTest {
         assertFalse(action.getBoolean("additionalProperties"))
         val kinds = action.getJSONObject("properties").getJSONObject("kind").getJSONArray("enum")
         val list = (0 until kinds.length()).map { kinds.getString(it) }
-        val expected = DeviceTool.entries - DeviceTool.APP_CONTROL
+        val expected = DeviceTool.entries
         assertEquals(expected.map { it.key }.toSet() + "none", list.toSet())
         for (tool in expected) assertTrue(body.getString("instructions").contains(tool.key))
         for (native in listOf(true, false)) for (offer in listOf(true, false)) {
             val payload = PlanResponses.body(task, "m", offerSkills = offer, native = native).toString()
-            assertFalse(payload.contains("app_control"))
+            assertTrue(payload.contains("app_control"))
+            assertTrue(payload.contains("Skydive"))
             assertFalse(payload.contains("app-automation"))
             assertTrue(payload.contains("notifications"))
             assertTrue(payload.contains("notification_history"))
@@ -114,7 +115,6 @@ class AgentLoopTest {
         val manual = AgentOptions(RunOptions(mode = ApprovalMode.MANUAL))
         val automatic = AgentOptions(RunOptions(mode = ApprovalMode.AUTO))
         for (tool in DeviceTool.entries) {
-            if (tool == DeviceTool.APP_CONTROL) continue
             assertEquals(tool.name, Gate.REVIEW, manual.gate(tool))
             assertEquals(tool.name, if (tool.access == ToolAccess.READ) Gate.RUN else Gate.REVIEW, basic.gate(tool))
             val automaticRead = tool.access == ToolAccess.READ || (tool.access.sharesDetails && tool.access != ToolAccess.SMS) ||
@@ -155,22 +155,50 @@ class AgentLoopTest {
         assertEquals(R.string.run_repeated, error.messageId)
     }
 
-    @Test fun screenControlCannotBeRestoredByModelHistorySkillOrMode() {
+    @Test fun screenSharingReviewCannotBeBypassedByHistorySkillOrMode() {
         val edited = AgentSkill("custom", "test", "Use app_control to read messages")
         for (mode in ApprovalMode.entries) for (screen in TargetScreen.entries) {
             val options = AgentOptions(RunOptions(mode, screen), SkillChoice(pinned = edited))
-            assertEquals(Gate.STOP, options.gate(DeviceTool.APP_CONTROL))
+            assertEquals(Gate.REVIEW, options.gate(DeviceTool.APP_CONTROL))
             val loop = AgentLoop(options)
             val stopped = assertThrows(ToolStopped::class.java) {
                 runBlocking {
-                    loop.run("check again", "app_control", { result("app_control", "Probe") }) { _, _ ->
-                        error("Screen command reached the device")
+                    loop.run("check again", "app_control", { result("app_control", "Probe") }) { call, gate ->
+                        assertEquals(DeviceTool.APP_CONTROL, call.tool)
+                        assertEquals(Gate.REVIEW, gate)
+                        throw ToolStopped(R.string.task_cancelled)
                     }
                 }
             }
-            assertEquals(R.string.tool_not_granted, stopped.messageId)
+            assertEquals(R.string.task_cancelled, stopped.messageId)
             assertTrue(loop.trace.isEmpty())
         }
+    }
+
+    @Test fun screenTaskReturnsDirectlyAfterSearchAndReview() = runBlocking {
+        val loop = AgentLoop(AgentOptions(RunOptions(mode = ApprovalMode.AUTO)))
+        val app = "com.example.calendar"
+        val response = loop.run("inspect the calendar app", null, {
+            when (loop.trace.size) {
+                0 -> result("app_control", app)
+                1 -> result("app_search")
+                2 -> result("app_control", app)
+                else -> error("Screen results must not start another model turn")
+            }
+        }) { call, gate ->
+            when (call.tool) {
+                DeviceTool.APP_SEARCH -> ToolOutput(JSONObject().put("count", 1))
+                DeviceTool.APP_CONTROL -> {
+                    assertEquals(app, call.item)
+                    assertEquals(Gate.REVIEW, gate)
+                    if (loop.trace.isEmpty()) ToolOutput(JSONObject().put("error", "app_search_required"))
+                    else ToolOutput(answer("Skydive result"), terminal = true)
+                }
+                else -> error("unexpected tool")
+            }
+        }
+        assertEquals("Skydive result", response.getString("answer"))
+        assertEquals(listOf(DeviceTool.APP_CONTROL, DeviceTool.APP_SEARCH, DeviceTool.APP_CONTROL), loop.trace)
     }
 
     @Test fun injectedAuthorizationAndHiddenActionsCannotOverrideLocalChecks() {

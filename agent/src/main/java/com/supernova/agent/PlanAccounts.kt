@@ -142,6 +142,23 @@ internal class PlanAccounts(context: Context) {
         file.writeBytes(Base64.getDecoder().decode(auth))
     }
 
+    // Read only the current managed session. Codex remains the sole owner of refresh/rotation.
+    suspend fun skydiveTokens(session: String): JSONObject = locked { data ->
+        val user = current(data, session)
+        if (!session.startsWith("codex:") || !data.optString("active").startsWith("codex:"))
+            throw PlanFailure("skydive_login")
+        val auth = user.optString("codexAuth").ifEmpty { throw PlanFailure("skydive_login") }
+        val bytes = Base64.getDecoder().decode(auth)
+        try {
+            val tokens = JSONObject(bytes.toString(Charsets.UTF_8)).optJSONObject("tokens")
+            if (tokens == null || tokens.isNull("access_token") || tokens.optString("access_token").isBlank())
+                throw PlanFailure("skydive_login")
+            JSONObject().put("access_token", tokens.getString("access_token")).apply {
+                if (!tokens.isNull("account_id")) put("account_id", tokens.getString("account_id"))
+            }
+        } finally { bytes.fill(0) }
+    }
+
     suspend fun syncCodex(session: String, file: File) = locked { data ->
         val users = data.getJSONObject("users")
         val key = users.keys().asSequence().firstOrNull { users.getJSONObject(it).optString("session") == session }

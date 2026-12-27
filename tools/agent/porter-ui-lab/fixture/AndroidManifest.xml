@@ -1,0 +1,8 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.supernova.controlsfixture">
+    <uses-sdk android:minSdkVersion="30" android:targetSdkVersion="37"/>
+    <application android:label="001 Fruit Check" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:allowBackup="false">
+       <activity android:name=".Board" android:exported="true">
+           <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+       </activity>
+    </application>
+</manifest>

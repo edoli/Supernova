@@ -265,6 +265,10 @@ internal open class TaskActivity : AppCompatActivity() {
                 prompt.requestFocus()
                 prompt.post { getSystemService(InputMethodManager::class.java).showSoftInput(prompt, 0) }
             }
+            if (SCREEN_AUTOMATION_ENABLED) item(R.drawable.ch_display, R.string.run_title) {
+                startActivity(Intent(this@TaskActivity, AutomationActivity::class.java)
+                    .putExtra("draft", prompt.text.toString()))
+            }
             item(R.drawable.ch_display, R.string.preview_start) {
                 if (SessionProvider.connectedSession() != null) navigate(PreviewActivity::class.java)
                 else { toast(R.string.preview_offline); settings() }
@@ -461,6 +465,8 @@ internal open class TaskActivity : AppCompatActivity() {
         val active = account ?: return openAccount()
         val mention = SkillChoice.mention(raw)
         if (mention != null && enabledSkills.none { it.name == mention }) return toast(R.string.skill_missing)
+        val lastId = turns.lastOrNull()?.id
+        val errorId = transient?.id
         val memory = ChatMemory.recent(turns)
         val id = chat
         active.bind(request)
@@ -471,13 +477,14 @@ internal open class TaskActivity : AppCompatActivity() {
             }) { options, previous ->
             if (chat != id || account?.session != active.session || working) return@review
             if (options == null) submit(request.put("previous", previous), System.currentTimeMillis())
-            else runChat(active, raw, previous, options)
+            else runChat(active, raw, previous, options, lastId, errorId)
         }
     }
 
-    private fun runChat(active: PlanAccount, goal: String, previous: String?, options: AgentOptions) {
+    private fun runChat(active: PlanAccount, goal: String, previous: String?, options: AgentOptions,
+                        lastId: String?, errorId: String?) {
         if (working || !unlocked()) return
-        if (!AgentWork.startChat(this, chat, goal, active, previous, options)) return toast(R.string.run_busy)
+        if (!AgentWork.startChat(this, chat, goal, active, previous, options, lastId, errorId)) return toast(R.string.run_busy)
         setDraft("")
         prompt.clearFocus()
         AgentWork.state.value?.let(::observeTurn)

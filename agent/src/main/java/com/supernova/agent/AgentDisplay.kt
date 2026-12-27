@@ -104,10 +104,11 @@ internal class AgentDisplay private constructor(
         }
         if (display <= 0) throw ToolStopped(R.string.preview_unavailable)
         val ready = withTimeoutOrNull(8000) {
-            while (frame == null) delay(80)
-            delay(900)
-            val deadline = SystemClock.elapsedRealtime() + 1500
-            while (SystemClock.elapsedRealtime() < deadline && SystemClock.elapsedRealtime() - lastFrameAt < 300) delay(75)
+            while (frame == null) delay(40)
+            val first = SystemClock.elapsedRealtime()
+            while (SystemClock.elapsedRealtime() - first < 1200 &&
+                (SystemClock.elapsedRealtime() - first < 300 || SystemClock.elapsedRealtime() - lastFrameAt < 140))
+                delay(40)
             true
         }
         if (ready != true) throw ToolStopped(R.string.frame_missing)
@@ -130,16 +131,21 @@ internal class AgentDisplay private constructor(
     }
 
     companion object {
-        suspend fun <T> use(work: AgentWork, task: ScreenTask, block: suspend (AgentDisplay) -> T): T {
+        suspend fun <T> use(work: AgentWork, task: ScreenTask, block: suspend (AgentDisplay) -> T): T =
+            use(work.context, task, work::showDisplay, block)
+
+        suspend fun <T> use(context: Context, task: ScreenTask, show: (AgentDisplay?) -> Unit,
+                            block: suspend (AgentDisplay) -> T): T {
             if (DisplayKeeper.held != null) throw ToolStopped(R.string.run_held)
             val server = SessionProvider.connectedSession() ?: throw ToolStopped(R.string.preview_offline)
-            val display = AgentDisplay(work.context, server, task)
+            if (task.image && task.approvedServer !== server) throw ToolStopped(R.string.preview_offline)
+            val display = AgentDisplay(context, server, task)
             try {
                 display.open()
-                work.showDisplay(display)
+                show(display)
                 return block(display)
             } finally {
-                try { work.showDisplay(null) } finally { display.close() }
+                try { show(null) } finally { display.close() }
             }
         }
     }
@@ -149,7 +155,7 @@ internal suspend fun AgentWork.runScreen(task: ScreenTask): JSONObject {
     if (!SCREEN_AUTOMATION_ENABLED) throw ToolStopped(R.string.tool_not_granted)
     val run = RunSession(task, context, this)
     val actions = AutomationLoop(task.options)
-    var reason = EndReason.CANCELLED
+    var reason = EndReason.FAILED
     return try {
         suspend fun execute(control: VirtualControl?) =
             ScreenRunner(context, run, control, ::screenProgress).execute(actions)
@@ -157,6 +163,18 @@ internal suspend fun AgentWork.runScreen(task: ScreenTask): JSONObject {
         reason = result.reason
         answer(listOf(context.getString(reason.title), context.getString(R.string.run_performed, actions.actions.size),
             result.answer).filter { it.isNotBlank() }.joinToString("\n"))
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        reason = EndReason.CANCELLED
+        throw e
+    } catch (e: PlanFailure) {
+        reason = when (e.reason) {
+            "scope" -> EndReason.SCOPE
+            "skydive_stale" -> EndReason.STALE
+            "skydive_timeout" -> EndReason.TIMEOUT
+            "sensitive", "skydive_blocked" -> EndReason.BLOCKED
+            else -> EndReason.FAILED
+        }
+        throw e
     } finally {
         RunSettings(context).record(task, actions.actions, reason)
     }

@@ -6,9 +6,8 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 
-// Pause AI screen control on both displays. Manual Porter previews and non-UI tools stay available.
-// See docs/agent-screen-automation.ko.md before re-enabling.
-internal const val SCREEN_AUTOMATION_ENABLED = false
+// ScreenTask is the only production entry to the Skydive screen planner.
+internal const val SCREEN_AUTOMATION_ENABLED = true
 
 internal enum class ApprovalMode { MANUAL, SELECTIVE, AUTO }
 internal enum class TargetScreen { VIRTUAL, PHONE }
@@ -32,7 +31,7 @@ internal data class RunOptions(
 
 internal data class TargetInfo(
     val label: String, val editable: Boolean = false, val scrollable: Boolean = false,
-    val toggle: Boolean = false
+    val toggle: Boolean = false, val coordinateOnly: Boolean = false
 )
 
 /** The model can request stricter review but cannot grant permission, extend the budget or change the app. */
@@ -61,8 +60,14 @@ internal object RunPolicy {
         if (!step.inScope) return Gate.STOP
         val labels = listOfNotNull(target?.label, step.target).map { it.trim() }
         if (labels.any(protected::containsMatchIn)) return Gate.STOP
-        if (options.mode == ApprovalMode.MANUAL || target?.toggle == true ||
+        if (options.mode == ApprovalMode.MANUAL || target?.toggle == true || target?.coordinateOnly == true ||
             step.effect in restricted || step.effect == Effect.UNKNOWN) return Gate.REVIEW
+        // Raw pointer events have no trustworthy information about side effects.
+        if (step.kind in setOf("tap", "hold") && target?.label.isNullOrBlank() && target?.editable != true)
+            return Gate.REVIEW
+        if (step.kind in setOf("type", "replace") && target?.editable != true) return Gate.REVIEW
+        if (step.kind == "swipe" && (target?.scrollable != true ||
+                kotlin.math.abs(step.endY - step.y) <= kotlin.math.abs(step.endX - step.x))) return Gate.REVIEW
         val navigation = options.mode == ApprovalMode.AUTO && step.kind == "tap" && step.effect == Effect.NAVIGATE
         if (labels.any { sensitive.containsMatchIn(it) && !(navigation && historyTab.matches(it)) }) return Gate.REVIEW
         if (options.mode == ApprovalMode.AUTO) {
@@ -99,12 +104,18 @@ internal interface ScreenDriver {
     suspend fun plan(screen: ObservedScreen, recent: String): JSONObject
     suspend fun approve(step: DisplayStep, explanation: String): Boolean
     suspend fun unchanged(screen: ObservedScreen): Boolean
+    suspend fun validFor(screen: ObservedScreen, step: DisplayStep?, reviewed: Boolean): Boolean =
+        unchanged(screen)
+    suspend fun validAnswer(screen: ObservedScreen, answer: String) = validFor(screen, null, false)
+    // Opt in only if the driver can discard the outstanding command and obtain a fresh plan.
+    suspend fun resetPlan(reason: String): Boolean = false
     suspend fun perform(step: DisplayStep, screen: ObservedScreen): Boolean
+    suspend fun afterInput(screen: ObservedScreen) {}
     fun progress(count: Int) {}
 }
 
 /** Each observation is single use. An approval is valid only for that frame and action. */
-internal class AutomationLoop(private val options: RunOptions, private val settleMs: Long = 650) {
+internal class AutomationLoop(private val options: RunOptions, private val settleMs: Long = 0) {
     val actions = mutableListOf<String>()
     private val recent = ArrayDeque<String>()
     private val visited = mutableMapOf<Pair<Int, String>, Int>()
@@ -113,32 +124,89 @@ internal class AutomationLoop(private val options: RunOptions, private val settl
         withTimeoutOrNull(options.minutes * 60_000L) { execute(driver) } ?: RunResult(EndReason.TIMEOUT)
 
     private suspend fun execute(driver: ScreenDriver): RunResult {
+        var recoveredSession = false
+        var afterReconnect = false
+        var lastInput: DisplayStep? = null
+        var verifyingAnswer = false
+        suspend fun refresh(reason: String): Boolean {
+            currentCoroutineContext().ensureActive()
+            // Changes are new observations of this task. Only actual input counts
+            // towards the step budget. The outer task deadline still applies.
+            if (!driver.resetPlan(reason)) return false
+            if (settleMs > 0) delay(settleMs)
+            return true
+        }
         while (actions.size < options.steps) {
             currentCoroutineContext().ensureActive()
             driver.progress(actions.size)
             val snapshot = driver.observe()
             try {
-                val reply = driver.plan(snapshot, recent.joinToString("\n"))
+                val reply = try {
+                    driver.plan(snapshot, recent.joinToString("\n"))
+                } catch (e: PlanFailure) {
+                    // Only planning can be retried. Never retry dispatch, approval, safety
+                    // checks or acknowledgement of an input that may already have happened.
+                    if (e.reason !in setOf("skydive_timeout", "skydive_connection", "skydive_stale", "skydive_size") ||
+                        recoveredSession || !refresh(e.reason)) throw e
+                    recoveredSession = true
+                    afterReconnect = true
+                    continue
+                }
                 currentCoroutineContext().ensureActive()
                 val action = reply.getJSONObject("action")
                 val answer = reply.getString("answer")
                 if (action.getString("kind") == "none") {
-                    val reason = if (action.optString("outcome") == "done") EndReason.COMPLETE else EndReason.BLOCKED
-                    return RunResult(reason, answer)
+                    val outcome = action.optString("outcome")
+                    if (outcome != "done") {
+                        // An ordinary BLOCKED answer can describe a loading frame. Only
+                        // re-read after a navigation whose observation has since changed.
+                        // Safety refusals are PlanFailures, never handled by this branch.
+                        if (outcome == "blocked" && !verifyingAnswer && lastInput?.effect == Effect.NAVIGATE &&
+                            !driver.validFor(snapshot, null, false) && refresh("result_changed")) {
+                            verifyingAnswer = true
+                            continue
+                        }
+                        return RunResult(EndReason.BLOCKED, answer)
+                    }
+                    if (!driver.validAnswer(snapshot, answer)) {
+                        verifyingAnswer = true
+                        if (refresh("result_changed")) continue
+                        return RunResult(EndReason.STALE)
+                    }
+                    return RunResult(EndReason.COMPLETE, answer)
                 }
+                // Once the model has declared completion, a refresh is read-only. A new
+                // session must not restart the user's task even if a counter is changing.
+                if (verifyingAnswer) return RunResult(EndReason.STALE)
                 val step = DisplayStep.parse(action)
                 if (action.optString("outcome") != "continue") return RunResult(EndReason.BLOCKED)
+                // The previous input was acknowledged before this new session.
+                // A lost answer must not make it repeat the same interaction.
+                val prior = lastInput
+                if (afterReconnect && prior != null && step.kind == prior.kind &&
+                    (step.kind !in setOf("tap", "hold", "swipe") ||
+                        (kotlin.math.abs(prior.x - step.x) < 32 && kotlin.math.abs(prior.y - step.y) < 32))) {
+                    verifyingAnswer = true
+                    if (refresh("result_changed")) continue
+                    return RunResult(EndReason.REPEAT)
+                }
                 val signature = snapshot.fingerprint to when (step.kind) {
                     "hold", "tap", "swipe" -> "${step.kind}:${step.x / 32}:${step.y / 32}"
                     else -> step.kind
                 }
                 val count = (visited[signature] ?: 0) + 1
-                visited[signature] = count
                 if (count >= 3) return RunResult(EndReason.REPEAT)
                 val target = snapshot.target(step)
-                when (RunPolicy.decide(options, step, target)) {
+                val gate = RunPolicy.decide(options, step, target)
+                when (gate) {
                     Gate.STOP -> return RunResult(EndReason.SCOPE)
                     Gate.REVIEW -> {
+                        // A delayed answer may already point at an obsolete search result.
+                        // Verify before interrupting the user, then again after their decision.
+                        if (!driver.validFor(snapshot, step, true)) {
+                            if (refresh("target_changed")) continue
+                            return RunResult(EndReason.STALE)
+                        }
                         val why = listOfNotNull(target?.label?.take(250), answer.take(1000),
                             action.optString("reason").take(500)).joinToString("\n")
                         if (!driver.approve(step, why)) return RunResult(EndReason.CANCELLED)
@@ -146,12 +214,19 @@ internal class AutomationLoop(private val options: RunOptions, private val settl
                     Gate.RUN -> Unit
                 }
                 currentCoroutineContext().ensureActive()
-                if (!driver.unchanged(snapshot)) return RunResult(EndReason.STALE)
+                if (!driver.validFor(snapshot, step, gate == Gate.REVIEW)) {
+                    if (refresh("target_changed")) continue
+                    return RunResult(EndReason.STALE)
+                }
                 currentCoroutineContext().ensureActive()
                 if (!driver.perform(step, snapshot)) return RunResult(EndReason.FAILED)
+                visited[signature] = count
+                lastInput = step
+                afterReconnect = false
                 actions.add(step.kind)
                 recent.addLast("${actions.size}. ${step.kind} ${step.target.take(70)} (${step.x},${step.y})")
                 if (recent.size > 8) recent.removeFirst()
+                driver.afterInput(snapshot)
             } finally {
                 snapshot.release()
             }

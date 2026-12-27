@@ -86,7 +86,7 @@ class PlanTest {
         assertThrows(PlanFailure::class.java) { PlanAccounts.updateTokens(record, tokens.put("scope", "openid")) }
     }
 
-    @Test fun requestExcludesLocalSessionAndOnlyDisplayMayIncludeImage() {
+    @Test fun requestExcludesLocalSessionAndNeverAcceptsScreenImages() {
         val body = PlanResponses.body(request().put("session", "LOCAL_ONLY"), "my-model")
         assertTrue(body.getBoolean("stream"))
         assertFalse(body.getBoolean("store"))
@@ -94,8 +94,9 @@ class PlanTest {
         assertFalse(body.toString().contains("LOCAL_ONLY"))
         assertTrue(PlanResponses.body(request("research"), "m").has("tools"))
         assertThrows(IllegalArgumentException::class.java) { PlanResponses.body(request().put("image", "/9j/"), "m") }
-        assertTrue(PlanResponses.body(request("display").put("image", "/9j/"), "m")
-            .getJSONArray("input").getJSONObject(0).getJSONArray("content").length() == 2)
+        assertThrows(IllegalArgumentException::class.java) {
+            PlanResponses.body(request("display").put("image", "/9j/"), "m")
+        }
     }
 
     @Test fun acceptsOnlyCompletedReportsAndRejectsErrorMidStream() {

@@ -1,6 +1,9 @@
 <resources>
     <string name="inspect_access">Supernova 앱 조작</string>
-    <string name="inspect_access_description">가상 화면에서 직접 요청할 때 선택한 앱의 화면 요소를 확인하거나 입력란의 텍스트를 바꿉니다. 비밀번호 입력란은 제외합니다. Android에서 부여하는 접근 권한 자체는 더 넓습니다.</string>
+    <string name="inspect_setup">접근성 켜기 · 미연결</string>
+    <string name="inspect_connected">접근성 연결됨 · 설정</string>
+    <string name="inspect_setup_help">Android 설정에서 접근성 → 설치된 앱 → Supernova 앱 조작 → 사용을 선택하세요. 권한을 확인하고 Agent로 돌아오세요.</string>
+    <string name="inspect_access_description">요청한 작업을 위해 선택한 앱에서 보이는 항목과 위치를 읽고 탭·스크롤·문자 입력을 수행합니다. 공유를 승인한 경우에만 화면 정보를 Skydive로 보냅니다. 비밀번호 입력란은 제외합니다. Android에서 부여하는 접근 권한 자체는 더 넓습니다.</string>
     <string name="input_text">문자 입력</string>
     <string name="input_replace">입력란 바꾸기</string>
     <string name="input_back">뒤로</string>

@@ -1,6 +1,9 @@
 package com.supernova.agent;
 
 import android.content.ComponentName;
+import android.graphics.Bitmap;
+import android.graphics.Rect;
+import android.os.Bundle;
 import android.view.Surface;
 import com.supernova.agent.IFileCheck;
 
@@ -34,4 +37,13 @@ interface IPorterSession {
     int stoppableAppUid(String packageName);
     boolean stopUserApp(String packageName, int expectedUid);
     String runReviewedShell(String command, IFileCheck check);
+    // Physical-display operations are scoped to a validated foreground app and its safe bounds.
+    @nullable Rect phoneArea(String pkg);
+    @nullable Bitmap capturePhone(String pkg, in Rect area);
+    boolean phoneGesture(String pkg, in Rect area, String kind, int x, int y, int endX, int endY, IFileCheck check);
+    // Read-only labels and bounds for a single approved run. No node handles cross IPC.
+    @nullable Bundle screenTree(int displayId, String pkg, in @nullable Rect area, IFileCheck owner);
+    void releaseScreenTree(IFileCheck owner);
+    // Return the safe crop and the app window it belongs to from one WMS observation.
+    @nullable Rect phoneRegion(String pkg, out Rect window);
 }

@@ -177,14 +177,14 @@ class PreviewActivity : AppCompatActivity(), TextureView.SurfaceTextureListener 
                     val text = field.text.toString()
                     send { s, id -> s.previewText(id, text) }
                 }.setNeutralButton(R.string.input_replace) { _, _ ->
-                    val access = PreviewAccessibility.connected ?: return@setNeutralButton offerAccess()
+                    val access = PreviewAccessibility.connected ?: return@setNeutralButton offerControlAccess()
                     val text = field.text.toString()
                     val pkg = selected?.packageName ?: return@setNeutralButton
                     send { _, id -> access.replaceText(id, pkg, text) }
                 }.show()
         }
         ui.inspect.setOnClickListener {
-            val access = PreviewAccessibility.connected ?: return@setOnClickListener offerAccess()
+            val access = PreviewAccessibility.connected ?: return@setOnClickListener offerControlAccess()
             val id = activeId
             val pkg = selected?.packageName ?: return@setOnClickListener
             lifecycleScope.launch {
@@ -203,17 +203,10 @@ class PreviewActivity : AppCompatActivity(), TextureView.SurfaceTextureListener 
         ui.keep.setOnClickListener { detach() }
         ui.assist.isVisible = SCREEN_AUTOMATION_ENABLED
         if (SCREEN_AUTOMATION_ENABLED) {
+            ui.assist.setText(R.string.run_title)
             ui.assist.setOnClickListener { selected?.let { coach.start(it, ui.toolbar.title.toString()) } }
         }
         ui.stopRun.setOnClickListener { coach.stop() }
-    }
-
-    private fun offerAccess() {
-        MaterialAlertDialogBuilder(this).setMessage(R.string.inspect_access_description)
-            .setNegativeButton(android.R.string.cancel, null)
-            .setPositiveButton(R.string.inspect_enable) { _, _ ->
-                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-            }.show()
     }
 
     override fun onPictureInPictureModeChanged(enabled: Boolean, config: Configuration) {

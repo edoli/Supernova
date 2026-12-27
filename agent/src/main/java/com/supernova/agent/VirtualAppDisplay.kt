@@ -131,8 +131,8 @@ internal class VirtualAppDisplay(private val shell: Context) {
     // The app only needs a yes/no answer for its own private display, never the task list.
     @Synchronized
     @Suppress("DEPRECATION")
-    fun isTarget(id: Int): Boolean {
-        if (!owns(id)) return false
+    fun isTarget(id: Int, pkg: String? = null): Boolean {
+        if (!owns(id) || (pkg != null && pkg != targetPackage)) return false
         return runCatching {
             val tasks = shell.getSystemService(ActivityManager::class.java).getRunningTasks(TASK_LIMIT)
             val top = tasks.firstOrNull { it.javaClass.getField("displayId").getInt(it) == id }

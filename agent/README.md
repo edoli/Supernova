@@ -136,7 +136,32 @@ Agent 메인 화면의 **이 폰에서 폴더 정리**는 로그인 및 인터�
 
 ## 백그라운드 실행과 앱 사용
 
-Agent의 실제 화면 및 가상 화면 자동 조작은 모든 승인 모드에서 보류했습니다. 앱 검색과 직접 요청한 앱 열기, 알림 조회, Porter 파일 관리, 수동 가상 화면은 사용할 수 있습니다. 자동 조작 전용 스킬과 실행 화면 선택은 숨겼습니다. 자세한 내용은 [보류 이유와 재개 계획](../docs/agent-screen-automation.ko.md)을 참고하세요.
+채팅창 도구 메뉴에서 **Skydive 앱 조작**을 선택해 앱과 목표를 지정하세요. 채팅에 “계산기 앱에서 단위 변환기를 열고 표시된 단위를 알려 줘”처럼 요청할 수도 있습니다. 기존 가상 화면 미리보기에서도 시작할 수 있습니다.
+
+**가상 화면**과 **실제 화면** 중 어디에서 실행할지 정하면 Agent가 화면을 읽는 방법을 자동으로 선택합니다. 작업을 승인하기 전에 선택한 앱과 스크린샷 전송 여부를 확인하세요. 완전 자율 모드에서도 작업마다 공유를 승인합니다.
+
+- **가상 화면**에는 Porter가 필요합니다. 도구 메뉴에서 직접 실행할 때는 먼저 Porter를 시작하세요. 채팅에서는 승인 후 페어링된 서버를 해당 작업 동안만 시작할 수 있습니다. 가상 화면을 열지 못해도 실제 화면으로 전환하지 않습니다.
+- **실제 화면**에서는 지원되는 Android 14 이상 기기에 Porter가 이미 연결된 경우에만 사용합니다. 페어링만 된 서버는 시작하지 않습니다. 그 외에는 **Supernova 앱 조작** 접근성 서비스로만 실행하며 스크린샷을 보내지 않습니다. 작업 검토와 중지를 위해 알림을 허용하고 대상 앱을 전체 화면으로 유지하세요.
+
+두 화면 모두 **Supernova 앱 조작**이 연결되어 있으면 우선 이 서비스로 보이는 항목과 위치를 읽습니다. 서비스가 꺼져 있으면 Android 14 이상에서 해당 작업에 연결된 Porter가 `UiAutomation`으로 같은 정보를 읽어 봅니다. 이 조회는 승인된 작업 중에만 이루어지며 접근성 설정을 바꾸거나 다른 접근성 서비스를 중지하지 않습니다.
+
+항목 정보가 충분하면 Skydive에 텍스트와 위치를 표시한 번호 화면을 보냅니다. 정보가 부족하거나 사진·차트 등을 확인해야 하면 승인된 범위에서만 선택한 앱의 스크린샷을 보냅니다. 접근성만으로 실행을 승인한 뒤 Porter를 연결해도 그 작업에서 스크린샷을 보내지 않습니다.
+
+Skydive가 판단하는 동안에도 선택한 앱에서 바뀐 정보만 같은 연결로 갱신합니다. 연속으로 바뀌면 중간 화면을 건너뛰고 최신 상태를 보냅니다. 응답이 지연되면 마지막 화면을 다시 보낼 수 있습니다. 화면 변화 횟수로 작업을 종료하지 않습니다. 사용자 승인과 작업 시간·조작 횟수 제한은 유지합니다.
+
+실제 화면에서는 접근성으로 가능한 조작을 우선합니다. Porter가 좌표로 탭·길게 누르기·스와이프를 할 때는 매번 알림에서 승인하세요. 문자 입력에는 **Supernova 앱 조작**이 필요합니다. Porter를 사용할 수 없어도 접근성으로 대상 앱을 확인하고 조작할 수 있으면 계속합니다. 키보드나 다른 창이 화면을 가리면 작업이 중단될 수 있습니다.
+
+접근성을 사용하려면 Agent 설정이나 **Skydive 앱 조작**에서 **접근성 켜기 · 미연결**을 누르세요. 안내를 확인하고 **접근성 설정**을 누른 뒤 Android에서 **Supernova 앱 조작**을 켜세요. 접근성 목록이 열리면 **설치된 앱 → Supernova 앱 조작 → 사용**을 선택하세요. Agent로 돌아와 **접근성 연결됨 · 설정**으로 바뀌면 사용할 수 있습니다.
+
+런처용 **Supernova**와 Agent용 **Supernova 앱 조작**은 별도 서비스입니다. Agent의 접근성을 사용하려면 **Supernova 앱 조작**의 상단 사용 스위치만 켜면 됩니다. **바로가기**는 선택 사항이며, 작업할 때마다 접근성 버튼을 누를 필요가 없습니다.
+
+화면에 보이는 개인 정보와 메시지 본문이 전송될 수 있고 대화방을 열면 읽음 처리될 수 있습니다. 민감한 앱에서는 수동 승인으로 각 입력을 확인하세요. 기존 Codex 로그인으로 OpenAI Skydive에 비공식 연결하므로 구독 사용량 차감과 계정 제한 위험이 있습니다.
+
+누르려는 항목이 바뀌거나 승인 범위가 달라지면 이전 명령만 폐기하고 같은 연결에서 다시 판단합니다. 판단 중 통신 오류는 작업당 한 번 복구를 시도합니다. 앞서 실행한 입력을 자동으로 반복하지 않으며, 완료 답변을 다시 검증할 때는 추가 입력을 하지 않습니다.
+
+작업이 중단되면 앱에서 앞선 입력 결과를 먼저 확인하세요. 일반 채팅에서 앱 조회 직후 **다시 해봐줘**라고 하면 같은 대화와 로그인 세션에서 직전에 승인한 앱과 조회 내용을 다시 보여 줍니다. 화면 공유를 새로 승인해야 시작합니다. 대상이 불분명하거나 전송·삭제처럼 앱을 변경하는 요청이면 앱과 할 일을 구체적으로 다시 알려 주세요.
+
+[화면 제어 방식과 실기기 검증](../docs/agent-screen-automation.ko.md)
 
 입력창 옆 승인 방식이나 **대화 목록 → 설정 → 실행 설정**에서 승인 방식과 한도를 설정합니다. 기본 한도는 10분과 도구 호출 100회입니다.
 
@@ -188,7 +213,7 @@ Porter만 별도로 무선 디버깅 페어링이 필요합니다. 자동 복구
 - `.\gradlew.bat :app:assembleRelease :agent:assembleRelease :agent:testDebugUnitTest :app:testDebugUnitTest :agent:lintRelease`
 - ARM64 실기기에 `:agent:assembleDebug :agent:assembleDebugAndroidTest`의 두 APK를 설치하고 `adb shell am instrument -w -e codex true com.supernova.agent.debug.test/com.supernova.agent.PorterSessionTest`를 실행하면 실제 엔진과 모의 응답으로 대화·웹 조사·화면 첨부·취소·오류를 검증합니다. 계정과 Porter는 사용하지 않습니다.
 - 디버그 앱과 테스트 APK가 있는 테스트 기기에서 서버가 꺼져 있을 때 `adb shell am instrument -w com.supernova.agent.debug.test/com.supernova.agent.PorterSessionTest`를 실행하면 전용 테스트 화면에 탭과 길게 누르기를 순서대로 수행합니다. 모델의 제안과 사용자 승인만 모의하며 실제 입력 후 색이 바뀌는지 검사합니다.
-- 아래 화면 조작 검증은 개발용 테스트 앱에서 보존한 구성 요소를 직접 호출합니다. 일반 대화에서 AI 화면 조작은 사용할 수 없습니다.
+- 아래 화면 조작 검증은 개발용 테스트 앱에서 구성 요소를 직접 호출합니다. Skydive 실기기 검증 절차는 [화면 제어 문서](../docs/agent-screen-automation.ko.md)에 있습니다.
 - 백그라운드 검증에는 알림을 허용한 디버그 앱과 테스트 APK를 사용합니다. Porter와 테스트 앱의 접근성 서비스를 끄고 `adb shell am start -n com.supernova.agent.debug.test/com.supernova.agent.fixture.ColorActivity --ez phoneStart true`로 테스트 창을 만든 뒤 홈으로 이동합니다. `adb shell am instrument -w -e tools auto-preview com.supernova.agent.debug.test/com.supernova.agent.PorterSessionTest`로 기존 창 이동, 대화 화면 종료 후 입력, 확인 대기, 보기 화면 열기와 닫기, 결과 저장과 알림 취소를 검증합니다.
 - 일반 화면 검증은 격리된 Android 에뮬레이터의 디버그 앱에서만 지원합니다. 알림을 허용하고 `adb shell am instrument -w -e phone true com.supernova.agent.debug.test/com.supernova.agent.PorterSessionTest` 실행 중 테스트 앱의 접근성 서비스를 켭니다. 별도 테스트 버튼의 클릭, 같은 화면에 대한 중복 입력 차단, 검토 알림과 중지를 확인합니다.
 - Porter 실기기 검증에는 `-PagentTestRelease :agent:assembleRelease :agent:assembleReleaseAndroidTest`로 빌드한 동일 서명의 두 APK와 잠금 해제된 테스트 기기가 필요합니다. 서버를 중지하고 `adb shell am instrument -w com.supernova.agent.test/com.supernova.agent.PorterSessionTest`를 실행합니다. 검증 후 일반 릴리스로 다시 설치하세요.

@@ -49,7 +49,7 @@
     <string name="tool_sort">Organize folder</string>
     <string name="tool_apps">Find apps</string>
     <string name="tool_open">Open app</string>
-    <string name="tool_control">Operate app</string>
+    <string name="tool_control">Operate app with Skydive</string>
     <string name="tool_calendars">Calendars</string>
     <string name="tool_events">Read events</string>
     <string name="tool_add_event">Create event</string>

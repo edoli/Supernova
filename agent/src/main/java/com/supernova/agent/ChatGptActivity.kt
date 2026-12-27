@@ -17,6 +17,16 @@ internal fun Context.managePlan() {
 }
 
 internal fun planMessage(reason: String?) = when (reason) {
+    "skydive_login" -> R.string.skydive_login
+    "skydive" -> R.string.skydive_failed
+    "skydive_blocked" -> R.string.skydive_blocked
+    "skydive_connection" -> R.string.skydive_connection
+    "skydive_protocol" -> R.string.skydive_protocol
+    "skydive_unsupported" -> R.string.skydive_unsupported
+    "skydive_service" -> R.string.skydive_service
+    "skydive_size" -> R.string.skydive_size
+    "skydive_stale" -> EndReason.STALE.title
+    "skydive_timeout" -> R.string.skydive_timeout
     "skill" -> R.string.skill_missing
     "permission" -> R.string.plan_permission
     "login" -> R.string.plan_login

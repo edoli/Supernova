@@ -109,10 +109,11 @@ internal class AgentInteraction(private val host: AppCompatActivity) {
         return try { result.await() } finally { dialog.dismiss() }
     }
 
-    suspend fun confirm(title: Int, detail: String, accept: Int = R.string.run_once) {
+    suspend fun confirm(title: Int, detail: String, accept: Int = R.string.run_once, preview: View? = null) {
         foreground()
         val result = CompletableDeferred<Unit>()
         val dialog = MaterialAlertDialogBuilder(host).setTitle(title).setMessage(detail)
+            .apply { if (preview != null) setView(preview) }
             .setPositiveButton(accept) { _, _ -> result.complete(Unit) }
             .setNegativeButton(R.string.task_stop) { _, _ -> result.cancel() }
             .setOnCancelListener { result.cancel() }.show()

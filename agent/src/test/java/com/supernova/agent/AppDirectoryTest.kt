@@ -143,9 +143,9 @@ class AppDirectoryTest {
         assertEquals(1, opened)
     }
 
-    @Test fun messageSkillOnlyChecksNotificationsEvenWhenNoneAreAvailable() = runBlocking {
+    @Test fun messagePreviewLookupDoesNotImplicitlyOpenAChatWhenNoNotificationsExist() = runBlocking {
         val skill = File("src/main/assets/skills/read-messages/SKILL.md").inputStream().use(AgentSkill::read)
-        assertFalse(skill.markdown().contains("app_control"))
+        assertTrue(skill.markdown().contains("app_control"))
         assertFalse(skill.markdown().contains("app_open"))
         fun action(kind: String, item: String = "", query: String = "") = answer("ok").put("action",
             JSONObject().put("kind", kind).put("item", item).put("query", query)

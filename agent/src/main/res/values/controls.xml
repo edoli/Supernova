@@ -1,6 +1,9 @@
 <resources>
     <string name="inspect_access">Supernova app controls</string>
-    <string name="inspect_access_description">Manually inspect the selected app on a virtual display or replace text in a focused field. Password fields are excluded. Android grants broader screen access.</string>
+    <string name="inspect_setup">Enable accessibility · Disconnected</string>
+    <string name="inspect_connected">Accessibility connected · Settings</string>
+    <string name="inspect_setup_help">In Android settings, choose Accessibility → Installed apps → Supernova app controls → On. Confirm the permission and return to Agent.</string>
+    <string name="inspect_access_description">Read visible labels and positions in the selected app and perform taps, scrolling and text entry on request. Skydive receives screen information only after you approve sharing. Password fields are excluded. Android grants broader screen access.</string>
     <string name="input_text">Type</string>
     <string name="input_replace">Replace text</string>
     <string name="input_back">Back</string>

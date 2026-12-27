@@ -29,7 +29,7 @@ internal enum class DeviceTool(val access: ToolAccess, val title: Int, val help:
     FILE_ORGANIZE(ToolAccess.EDIT, R.string.tool_sort, "Batch-organize immediate files. destination=directory REQUIRED on shared drives, empty for a picked folder. item=month|type|duplicates|rename. query=prefix for rename. Duplicates are moved, never deleted."),
     APP_SEARCH(ToolAccess.APPS, R.string.tool_apps, "Find installed launchers. query=name, nickname or package fragment. Use the returned item for the chosen app. namedInGoal is a hint, not a requirement."),
     APP_OPEN(ToolAccess.LAUNCH, R.string.tool_open, "Show an app on the phone only when the user wants to open it for themselves. Use item from app_search. Final step."),
-    APP_CONTROL(ToolAccess.DISPLAY, R.string.tool_control, "Inspect or operate an app for the user, including opening it to check content. Use item from app_search. The screen agent gets the original goal. Final step."),
+    APP_CONTROL(ToolAccess.DISPLAY, R.string.tool_control, "Ask Skydive to inspect or operate one app for the original goal. Use the exact item from app_search. Requires screen sharing approval. Final step."),
     CALENDARS(ToolAccess.AGENDA, R.string.tool_calendars, "List visible calendars and their local handles."),
     EVENTS(ToolAccess.AGENDA, R.string.tool_events, "Calendar instances from/until, optionally filter title with query. Defaults to today. Returns event handles."),
     EVENT_ADD(ToolAccess.SCHEDULE, R.string.tool_add_event, "Create a timed calendar event. query=title, from and until required. item=calendar handle or empty for user choice."),
@@ -58,7 +58,16 @@ internal enum class DeviceTool(val access: ToolAccess, val title: Int, val help:
         val availableTools = entries.filter { it.available }
         val instructions by lazy {
             val screenPolicy = if (SCREEN_AUTOMATION_ENABLED) {
-                "For non-SMS messages prefer targeted notifications. If insufficient, use app_control only within the request."
+                """
+                Use app_open only for a direct launch request. Use app_control for in-app inspection or
+                actions, within the requested app and goal. Skydive handles the screen after approval.
+                The phone handles setup and action reviews. Do not start Porter separately for app_control.
+                Prefer targeted notifications for message previews. To inspect a specific chat in the app
+                use app_control when the user requests that access. Opening a chat may mark messages read.
+                Never infer unread counts from notifications or use app_control to bypass a denied permission.
+                Never use shell or another model to retry screen control. Sensitive actions such as sending,
+                deleting, buying and changing settings require separate review even in automatic mode.
+                """.trimIndent()
             } else {
                 """
                 Screen inspection and interaction are unavailable on both physical and virtual displays.
@@ -149,18 +158,18 @@ internal data class AgentOptions(val run: RunOptions, val skills: SkillChoice = 
     fun gate(tool: DeviceTool): Gate = if (!tool.available) Gate.STOP else when (run.mode) {
         ApprovalMode.MANUAL -> Gate.REVIEW
         ApprovalMode.SELECTIVE -> if (tool.access == ToolAccess.READ) Gate.RUN else Gate.REVIEW
-        // Opening a screen starts a separately gated loop. It does not authorize any of its steps.
+        // Screen sharing needs one approval per task. Each action is still subject to RunPolicy.
         ApprovalMode.AUTO -> when (tool) {
             DeviceTool.DEVICE, DeviceTool.MEDIA_COUNT, DeviceTool.MEDIA_ALBUMS, DeviceTool.MEDIA_LIST,
             DeviceTool.FILE_SEARCH, DeviceTool.FILE_READ, DeviceTool.CALENDARS, DeviceTool.EVENTS,
-            DeviceTool.NOTIFICATIONS, DeviceTool.NOTIFICATION_HISTORY, DeviceTool.APP_SEARCH, DeviceTool.APP_OPEN, DeviceTool.APP_CONTROL,
+            DeviceTool.NOTIFICATIONS, DeviceTool.NOTIFICATION_HISTORY, DeviceTool.APP_SEARCH, DeviceTool.APP_OPEN,
             DeviceTool.PORTER_STATUS, DeviceTool.PORTER_TEST, DeviceTool.WEB_SEARCH,
             DeviceTool.PORTER_DIAGNOSTICS, DeviceTool.PORTER_RUNNING_APPS, DeviceTool.PORTER_GET_SETTING -> Gate.RUN
             DeviceTool.FILE_WRITE, DeviceTool.FOLDER_CREATE, DeviceTool.FILE_COPY, DeviceTool.FILE_MOVE,
             DeviceTool.FILE_RENAME, DeviceTool.FILE_ORGANIZE, DeviceTool.FILE_DELETE,
             DeviceTool.EVENT_ADD, DeviceTool.EVENT_UPDATE, DeviceTool.EVENT_DELETE,
             DeviceTool.PORTER_START, DeviceTool.PORTER_STOP, DeviceTool.PORTER_SET_SETTING, DeviceTool.PORTER_FORCE_STOP,
-            DeviceTool.SMS_SEARCH, DeviceTool.SMS_COUNT, DeviceTool.PORTER_SHELL -> Gate.REVIEW
+            DeviceTool.SMS_SEARCH, DeviceTool.SMS_COUNT, DeviceTool.PORTER_SHELL, DeviceTool.APP_CONTROL -> Gate.REVIEW
         }
     }
 }

@@ -1,0 +1,8 @@
+<resources>
+    <string name="skydive_timeout">Skydive did not respond in time. Check the current screen before trying again.</string>
+    <string name="skydive_connection">Could not connect to Skydive or the connection was lost. Check your network and the current screen.</string>
+    <string name="skydive_unsupported">Skydive requested an action that is unavailable on this screen. Continue manually.</string>
+    <string name="skydive_blocked">Skydive could not confirm that the action was safe. Screen control stopped.</string>
+    <string name="skydive_protocol">The app could not read the Skydive response. Screen control stopped.</string>
+    <string name="skydive_service">Skydive reported a service error. Check the current screen before trying again.</string>
+</resources>

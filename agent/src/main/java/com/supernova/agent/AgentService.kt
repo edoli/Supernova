@@ -25,7 +25,8 @@ import org.json.JSONObject
 import java.util.UUID
 
 internal data class AgentState(val id: String, val chat: String, val turn: Turn?,
-    val preview: Boolean = false, val waiting: Boolean = false) {
+    val preview: Boolean = false, val waiting: Boolean = false, val retry: ScreenRetry? = null,
+    val screenRequest: Boolean = false) {
     val running get() = turn?.state == "interactive"
 }
 
@@ -42,6 +43,8 @@ internal class AgentWork private constructor(
     var progressText: String? = null
         private set
     var receipt = ""
+    var screenRequest = false
+    var approvedLookup: ScreenRetry? = null
     var updateNotification: (() -> Unit)? = null
     private var job: Job? = null
     private var cancelled = false
@@ -94,6 +97,8 @@ internal class AgentWork private constructor(
             currentCoroutineContext().ensureActive()
             response.report()
             val request = JSONObject().put("prompt", goal).put("mode", "chat")
+            if (screenRequest) request.put("appControl", true)
+            approvedLookup?.save(request)
             withContext(Dispatchers.IO) { Tasks(context).completed(chat, request, response) }
         } catch (e: CancellationException) {
             failure = R.string.task_cancelled
@@ -122,7 +127,8 @@ internal class AgentWork private constructor(
         unviewed = id
         val error = if (failure == 0) null else user.copy(state = "error",
             trace = listOf(receipt, context.getString(failure)).filter { it.isNotBlank() }.joinToString("\n"))
-        publish(AgentState(id, chat, error))
+        publish(AgentState(id, chat, error, retry = if (error != null) approvedLookup else null,
+            screenRequest = screenRequest))
     }
 
     companion object {
@@ -141,10 +147,27 @@ internal class AgentWork private constructor(
             private set
 
         fun startChat(context: Context, chat: String, goal: String, account: PlanAccount,
-            previous: String?, options: AgentOptions) = start(context, chat, goal, options.run.notify) {
-            val objective = SkillChoice.mention(goal)?.let { goal.drop(it.length + 1).trim().ifEmpty { goal } } ?: goal
-            val agent = ChatAgent(this, account, options, objective)
-            try { agent.run(previous) } finally { receipt = agent.receipt() }
+            previous: String?, options: AgentOptions, lastId: String?, errorId: String?): Boolean {
+            val prior = state.value
+            return start(context, chat, goal, options.run.notify) {
+                val objective = SkillChoice.mention(goal)?.let { goal.drop(it.length + 1).trim().ifEmpty { goal } } ?: goal
+                val retry = if (ScreenRetry.requested(objective)) {
+                    // Failed turns are transient. Never skip one to retrieve an older approval.
+                    val tasks = Tasks(this.context)
+                    val (latest, row) = withContext(Dispatchers.IO) {
+                        val latest = tasks.messages(chat, 1).singleOrNull()
+                        latest to latest?.id?.let(tasks::get)
+                    }
+                    screenRequest = ScreenRetry.followsApp(chat, errorId, prior, latest, row,
+                        this.context.getString(R.string.tool_control))
+                    if (screenRequest) {
+                        ScreenRetry.resolve(chat, account.session, lastId, errorId, prior, latest?.id) { row }
+                            ?: throw ToolStopped(R.string.retry_app_goal)
+                    } else null
+                } else null
+                val agent = ChatAgent(this, account, options, retry?.goal ?: objective)
+                try { agent.run(if (retry == null) previous else null, retry) } finally { receipt = agent.receipt() }
+            }
         }
 
         fun start(context: Context, chat: String, goal: String, notify: Boolean,

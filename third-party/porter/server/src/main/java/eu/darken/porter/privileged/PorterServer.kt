@@ -6,6 +6,7 @@ import android.app.ActivityThread
 import android.content.ComponentName
 import android.content.Context
 import android.graphics.PixelFormat
+import android.graphics.Rect
 import android.hardware.display.DisplayManager
 import android.media.ImageReader
 import android.os.Binder
@@ -19,6 +20,8 @@ import android.view.Surface
 import com.supernova.agent.BuildConfig
 import com.supernova.agent.IPorterSession
 import com.supernova.agent.PorterSystem
+import com.supernova.agent.PorterPhone
+import com.supernova.agent.PorterTrees
 import com.supernova.agent.PorterShell
 import com.supernova.agent.IFileCheck
 import com.supernova.agent.SharedDisk
@@ -36,6 +39,8 @@ class PorterServer private constructor(
     private val managerUid: Int
 ) : IPorterSession.Stub() {
     private val preview = VirtualAppDisplay(shell)
+    private val phone = PorterPhone(shell)
+    private val trees = PorterTrees()
     private val system = PorterSystem(shell)
 
     private fun enforceManager() {
@@ -106,7 +111,10 @@ class PorterServer private constructor(
 
     override fun stop() {
         enforceManager()
-        asShell { preview.release() }
+        asShell {
+            trees.close()
+            preview.release()
+        }
         exitProcess(0)
     }
 
@@ -145,6 +153,45 @@ class PorterServer private constructor(
     override fun previewText(displayId: Int, text: String): Boolean {
         enforceManager()
         return asShell { preview.input(displayId) { type(text) } }
+    }
+
+    override fun phoneArea(pkg: String): Rect? {
+        enforceManager()
+        return asShell { phone.area(pkg) }
+    }
+
+    override fun phoneRegion(pkg: String, window: Rect): Rect? {
+        enforceManager()
+        return asShell { phone.area(pkg, window) }
+    }
+
+    override fun capturePhone(pkg: String, area: Rect): android.graphics.Bitmap? {
+        enforceManager()
+        return asShell { phone.capture(pkg, area) }
+    }
+
+    override fun phoneGesture(pkg: String, area: Rect, kind: String, x: Int, y: Int,
+                              endX: Int, endY: Int, check: IFileCheck): Boolean {
+        enforceManager()
+        return asShell { phone.gesture(pkg, area, kind, x, y, endX, endY, check) }
+    }
+
+    override fun screenTree(displayId: Int, pkg: String, area: Rect?, owner: IFileCheck): Bundle? {
+        enforceManager()
+        return asShell {
+            trees.read(displayId, pkg, area, owner) {
+                when {
+                    displayId == 0 -> area != null && phone.area(pkg) == area
+                    displayId > 0 -> area == null && preview.isTarget(displayId, pkg)
+                    else -> false
+                }
+            }
+        }
+    }
+
+    override fun releaseScreenTree(owner: IFileCheck) {
+        enforceManager()
+        asShell { trees.release(owner.asBinder()) }
     }
 
     override fun replaceSurface(displayId: Int, output: Surface): Boolean {

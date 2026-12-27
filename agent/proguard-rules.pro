@@ -8,3 +8,9 @@
 -keep class org.conscrypt.** { *; }
 -dontwarn org.conscrypt.**
 -dontwarn org.bouncycastle.jsse.**
+# WebRTC uses JNI callbacks, including Java methods looked up by name.
+-keep class org.webrtc.** { *; }
+# libjingle also loads JniZero by name during JNI_OnLoad, before the first connection.
+-keepclasseswithmembers class org.jni_zero.** {
+    @org.jni_zero.CalledByNative <methods>;
+}
