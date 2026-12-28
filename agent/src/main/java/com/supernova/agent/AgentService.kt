@@ -13,6 +13,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.currentCoroutineContext
@@ -48,6 +49,8 @@ internal class AgentWork private constructor(
     var receipt = ""
     var screenRequest = false
     var approvedLookup: ScreenRetry? = null
+    var thread: ChatThread? = null
+        private set
     var updateNotification: (() -> Unit)? = null
     private var job: Job? = null
     private var cancelled = false
@@ -102,7 +105,10 @@ internal class AgentWork private constructor(
             val request = JSONObject().put("prompt", goal).put("mode", "chat")
             if (screenRequest) request.put("appControl", true)
             approvedLookup?.save(request)
-            withContext(Dispatchers.IO) { Tasks(context).completed(chat, request, response) }
+            withContext(Dispatchers.IO) {
+                Tasks(context).completed(chat, request, response, thread)
+                thread = null
+            }
         } catch (e: CancellationException) {
             failure = R.string.task_cancelled
             throw e
@@ -119,7 +125,13 @@ internal class AgentWork private constructor(
         } catch (_: SecurityException) { failure = R.string.tool_permission_denied }
         catch (_: TooManyFiles) { failure = R.string.tool_too_large }
         catch (_: Exception) { failure = R.string.tool_failed }
-        finally { finish(failure) }
+        finally {
+            try {
+                thread?.let { pending ->
+                    withContext(NonCancellable + Dispatchers.IO) { Tasks(context).abandon(pending) }
+                }
+            } finally { finish(failure) }
+        }
     }
 
     fun finish(failure: Int) {
@@ -168,8 +180,11 @@ internal class AgentWork private constructor(
                             ?: throw ToolStopped(R.string.retry_app_goal)
                     } else null
                 } else null
+                if (account.managed) withContext(Dispatchers.IO) {
+                    thread = Tasks(this@start.context).beginThread(chat, account.session, lastId)
+                }
                 val agent = ChatAgent(this, account, options, retry?.goal ?: objective)
-                try { agent.run(if (retry == null) previous else null, retry) } finally { receipt = agent.receipt() }
+                try { agent.run(previous, retry) } finally { receipt = agent.receipt() }
             }
         }
 

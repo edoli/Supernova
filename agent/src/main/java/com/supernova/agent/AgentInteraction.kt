@@ -5,7 +5,6 @@ import android.graphics.Typeface
 import android.net.Uri
 import android.view.View
 import android.view.WindowManager
-import android.widget.CheckBox
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.activity.result.ActivityResult
@@ -172,12 +171,12 @@ internal class AgentInteraction(private val host: AppCompatActivity) {
     }
 
     fun review(account: PlanAccount, text: String, web: Boolean, skills: List<AgentSkill>, mention: String?,
-        memory: String?, forceReview: Boolean, schedule: (String?) -> Unit, send: (AgentOptions?, String?) -> Unit) {
+        forceReview: Boolean, schedule: () -> Unit, send: (AgentOptions?) -> Unit) {
         val defaults = RunSettings(host).read()
         if (defaults.mode == ApprovalMode.AUTO && !forceReview) {
             val choice = if (mention == null) SkillChoice(candidates = skills)
                 else SkillChoice(pinned = skills.first { it.name == mention })
-            send(if (web) null else AgentOptions(defaults, choice), memory)
+            send(if (web) null else AgentOptions(defaults, choice))
             return
         }
         val panel = host.stack().apply {
@@ -193,37 +192,17 @@ internal class AgentInteraction(private val host: AppCompatActivity) {
             background = host.rounded(R.color.ch_chip, 16)
             setPadding(host.px(14), host.px(12), host.px(14), host.px(12))
         }, top = 12, bottom = 4)
-        val history = if (memory == null) null else CheckBox(host).apply {
-            setText(R.string.chat_saved_context)
-            isChecked = true
-            panel.place(this)
-            panel.place(host.caption(14, true, R.color.ch_accent).apply {
-                setText(R.string.chat_context_detail)
-                gravity = android.view.Gravity.CENTER_VERTICAL
-                setOnClickListener {
-                    val pairs = org.json.JSONArray(memory)
-                    val detail = (0 until pairs.length()).joinToString("\n\n") {
-                        val pair = pairs.getJSONObject(it)
-                        pair.getString("user") + "\n\n" + pair.getString("assistant")
-                    }
-                    MaterialAlertDialogBuilder(host).setTitle(R.string.chat_context_detail).setMessage(detail)
-                        .setPositiveButton(android.R.string.ok, null).show()
-                        .window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-                }
-            }, h = 40, start = 8)
-        }
-        fun previous() = memory?.takeIf { history?.isChecked == true }
         line(host.getString(if (web) R.string.task_web_detail else R.string.agent_consent))
         fun show(approve: () -> Unit) {
             MaterialAlertDialogBuilder(host).setTitle(R.string.task_confirm)
                 .setView(ScrollView(host).apply { addView(panel) })
                 .setPositiveButton(R.string.send_now) { _, _ -> approve() }
-                .setNeutralButton(R.string.schedule) { _, _ -> schedule(previous()) }
+                .setNeutralButton(R.string.schedule) { _, _ -> schedule() }
                 .setNegativeButton(android.R.string.cancel, null).show()
                 .window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         }
         if (web) {
-            show { send(null, previous()) }
+            show { send(null) }
             return
         }
         val controls = host.stack()
@@ -291,7 +270,7 @@ internal class AgentInteraction(private val host: AppCompatActivity) {
                 1 -> SkillChoice()
                 else -> SkillChoice(pinned = skills[i - 2])
             }
-            send(AgentOptions(run, choice), previous())
+            send(AgentOptions(run, choice))
         }
     }
 }

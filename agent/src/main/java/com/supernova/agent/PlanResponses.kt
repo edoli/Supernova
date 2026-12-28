@@ -10,22 +10,24 @@ import okio.BufferedSource
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Codex handles chat, research and tool routing. Screen observations belong to Skydive only. */
+/** Codex handles chat, research, tool routing and app results. Only Skydive receives frames and UI trees. */
 internal object PlanResponses {
     suspend fun request(context: Context, task: JSONObject, skill: AgentSkill? = null,
-        offerSkills: Boolean = false): JSONObject = withContext(Dispatchers.IO) {
+        offerSkills: Boolean = false, thread: ChatThread? = null): JSONObject = withContext(Dispatchers.IO) {
         val accounts = PlanAccounts(context)
         val session = task.optString("session")
         if (session.isBlank()) throw PlanFailure("login")
         val mode = task.getString("mode")
         if (mode == "display") throw ToolStopped(R.string.tool_not_granted)
+        if (thread != null && (thread.session != session || !session.startsWith("codex:") || mode != "agent"))
+            throw PlanFailure("login")
         if (session.startsWith("codex:")) {
             val payload = body(task, task.optString("model"), offerSkills, skill, native = true)
             if (mode == "research") {
                 payload.put("instructions", payload.getString("instructions") +
                     "\nOpen each cited HTTPS URL using web search before reporting it. Use the exact opened URLs.")
             }
-            return@withContext CodexEngine.managed(context, 245000, mode == "research", session, skill) { rpc, dir ->
+            return@withContext CodexEngine.managed(context, 245000, mode == "research", session, skill, thread) { rpc, dir ->
                 if (rpc.call("account/read", 9).optJSONObject("account")?.optString("type") != "chatgpt") {
                     throw PlanFailure("login")
                 }
@@ -138,7 +140,12 @@ internal object PlanResponses {
                 if (offerSkills) kinds.put("use_skill")
             }
             action.add("kind" to type("string").put("enum", kinds))
-            for (field in listOf("query", "item", "destination", "from", "until")) action.add(field to str)
+            val query = if (SCREEN_AUTOMATION_ENABLED && !finishOnly) type("string").put("description",
+                "For app_control, supply one standalone instruction for the selected app with follow-up references resolved. " +
+                    "Limit it to ${ToolCall.SCREEN_QUERY_BYTES} UTF-8 bytes. For other tools follow the tool description.")
+            else str
+            action.add("query" to query)
+            for (field in listOf("item", "destination", "from", "until")) action.add(field to str)
             action.add("limit" to num)
         }
         return record("title" to str, "answer" to str,

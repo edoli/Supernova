@@ -82,7 +82,7 @@
     <string name="tool_too_large">항목이 너무 많습니다. 더 작은 폴더를 선택하거나 검색 범위를 좁혀 주세요.</string>
     <string name="tool_failed">작업을 완료하지 못했습니다. 대상과 요청 내용, 이미 적용된 변경을 확인하세요.</string>
     <string name="agent_running">실행 중 · %1$s</string>
-    <string name="agent_consent">요청과 도구 결과를 OpenAI에 보냅니다. 선택적 승인에서는 기기 상태와 미디어 개수를 자동으로 조회하고, 개인 정보 전송과 변경은 먼저 확인합니다. 예약 시에는 텍스트만 보냅니다. 최근 대화 20개는 이 폰에 저장됩니다.</string>
+    <string name="agent_consent">요청과 이 대화의 맥락, 도구 결과를 OpenAI에 보냅니다. 선택적 승인에서는 기기 상태와 미디어 개수를 자동으로 조회하고, 개인 정보 전송과 변경은 먼저 확인합니다. 예약 시에는 텍스트만 보냅니다. 최근 대화 20개는 이 폰에 저장됩니다.</string>
     <string name="agent_server">ADB Shell 권한으로 Porter 서버 시작·테스트·중지</string>
     <string name="agent_share">OpenAI에 전송할 조회 결과를 확인하세요. 취소하면 보내지 않고 중지합니다.</string>
     <string name="agent_videos">동영상</string>

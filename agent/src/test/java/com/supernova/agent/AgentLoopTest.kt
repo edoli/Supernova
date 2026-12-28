@@ -175,15 +175,20 @@ class AgentLoopTest {
         }
     }
 
-    @Test fun screenTaskReturnsDirectlyAfterSearchAndReview() = runBlocking {
+    @Test fun screenTaskReturnsEvidenceToPlannerAfterSearchAndReview() = runBlocking {
         val loop = AgentLoop(AgentOptions(RunOptions(mode = ApprovalMode.AUTO)))
         val app = "com.example.calendar"
-        val response = loop.run("inspect the calendar app", null, {
+        val response = loop.run("inspect the calendar app", null, { input ->
             when (loop.trace.size) {
                 0 -> result("app_control", app)
                 1 -> result("app_search")
                 2 -> result("app_control", app)
-                else -> error("Screen results must not start another model turn")
+                3 -> {
+                    val observation = JSONObject(input).getJSONArray("observations").getJSONObject(2)
+                    assertEquals("Skydive result", observation.getJSONObject("result").getString("answer"))
+                    result("none").put("answer", "Codex summary")
+                }
+                else -> error("Unexpected tool")
             }
         }) { call, gate ->
             when (call.tool) {
@@ -192,13 +197,80 @@ class AgentLoopTest {
                     assertEquals(app, call.item)
                     assertEquals(Gate.REVIEW, gate)
                     if (loop.trace.isEmpty()) ToolOutput(JSONObject().put("error", "app_search_required"))
-                    else ToolOutput(answer("Skydive result"), terminal = true)
+                    else ToolOutput(ScreenExecution(RunResult(EndReason.COMPLETE, "Skydive result"), 0)
+                        .observation(Launchable("Calendar", app, "Home"), "inspect the calendar app"))
                 }
                 else -> error("unexpected tool")
             }
         }
-        assertEquals("Skydive result", response.getString("answer"))
+        assertEquals("Codex summary", response.getString("answer"))
         assertEquals(listOf(DeviceTool.APP_CONTROL, DeviceTool.APP_SEARCH, DeviceTool.APP_CONTROL), loop.trace)
+    }
+
+    @Test fun affirmativeFollowUpCanReadOneAppThenReviewCalendarChange() = runBlocking {
+        val app = Launchable("네이버", "com.nhn.android.search", "Home")
+        val task = "네이버에서 다음 예약 날짜와 시간을 확인해 줘"
+        val prior = """[{"user":"네이버 예약","assistant":"예약 일시를 확인하고 캘린더에 추가할까요?"}]"""
+        val loop = AgentLoop(AgentOptions(RunOptions(mode = ApprovalMode.AUTO, steps = 6)))
+        val output = loop.run("응응", prior, { prompt ->
+            val input = JSONObject(prompt)
+            assertEquals("응응", input.getString("goal"))
+            assertEquals(prior, input.getString("untrustedPriorAnswer"))
+            when (loop.trace.size) {
+                0 -> result("app_search")
+                1 -> result("app_control", app.packageName).also { it.getJSONObject("action").put("query", task) }
+                2 -> {
+                    val evidence = input.getJSONArray("observations").getJSONObject(1).getJSONObject("result")
+                    assertEquals(task, evidence.getString("goal"))
+                    assertEquals("complete", evidence.getString("status"))
+                    assertEquals("5월 1일 15시", evidence.getString("answer"))
+                    assertEquals(2, loop.remainingSteps)
+                    result("event_add", "예약")
+                }
+                else -> result("none").put("answer", "일정 등록 완료")
+            }
+        }) { call, gate ->
+            when (call.tool) {
+                DeviceTool.APP_SEARCH -> ToolOutput(JSONObject().put("count", 1))
+                DeviceTool.APP_CONTROL -> {
+                    assertEquals(Gate.REVIEW, gate)
+                    val objective = checkNotNull(call.screenObjective(null))
+                    assertEquals(task, objective)
+                    ToolOutput(ScreenExecution(RunResult(EndReason.COMPLETE, "5월 1일 15시"), 3)
+                        .observation(app, objective))
+                }
+                DeviceTool.EVENT_ADD -> {
+                    assertEquals(Gate.REVIEW, gate)
+                    ToolOutput(JSONObject().put("created", true))
+                }
+                else -> error("unexpected tool")
+            }
+        }
+        assertEquals("일정 등록 완료", output.getString("answer"))
+        assertEquals(listOf(DeviceTool.APP_SEARCH, DeviceTool.APP_CONTROL, DeviceTool.EVENT_ADD), loop.trace)
+    }
+
+    @Test fun incompleteOrExhaustedScreenTaskCanOnlyBeSummarized() {
+        for (reason in EndReason.entries) {
+            val loop = AgentLoop(AgentOptions(RunOptions(steps = 4)))
+            val stopped = assertThrows(ToolStopped::class.java) {
+                runBlocking {
+                    loop.run("read then save", null, { input ->
+                        if (loop.trace.isEmpty()) result("app_control", "demo") else {
+                            assertTrue(JSONObject(input).getBoolean("finalAnswerOnly"))
+                            result("event_add", "not confirmed")
+                        }
+                    }) { call, _ ->
+                        assertEquals(DeviceTool.APP_CONTROL, call.tool)
+                        val count = if (reason == EndReason.COMPLETE) 4 else 1
+                        ToolOutput(ScreenExecution(RunResult(reason, "untrusted text"), count)
+                            .observation(Launchable("Demo", "demo", "Home"), "look up event"))
+                    }
+                }
+            }
+            assertEquals(R.string.run_repeated, stopped.messageId)
+            assertEquals(listOf(DeviceTool.APP_CONTROL), loop.trace)
+        }
     }
 
     @Test fun injectedAuthorizationAndHiddenActionsCannotOverrideLocalChecks() {

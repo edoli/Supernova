@@ -21,8 +21,8 @@
     <string name="chat_older">이전 대화</string>
     <string name="chat_connections">연결 및 권한</string>
     <string name="chat_preferences">환경설정</string>
-    <string name="chat_saved_context">최근 대화 함께 전송</string>
-    <string name="chat_context_detail">함께 보낼 대화 보기</string>
+    <string name="chat_app_objective">Skydive가 수행할 작업\n%1$s</string>
+    <string name="chat_app_result">Codex가 이 앱의 작업 결과를 받아 답변하거나 요청한 다음 단계를 진행합니다. 화면 이미지와 전체 항목 목록은 Codex에 보내지 않습니다.</string>
     <string name="chat_run_options">이번 요청 설정</string>
     <string name="chat_assistant">Supernova</string>
     <string name="chat_login">로그인</string>

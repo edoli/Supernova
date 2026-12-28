@@ -151,7 +151,7 @@ internal class AutomationActivity : ToolActivity(R.string.run_title) {
                     if (route.virtual && !samePorter) throw ToolStopped(R.string.preview_offline)
                     val image = route.approvedImages(samePorter)
                     if (!image && PreviewAccessibility.connected == null) throw ToolStopped(R.string.inspect_setup_help)
-                    runScreen(task.copy(image = image))
+                    runScreen(task.copy(image = image)).report(context)
                 }
                 if (!started) toast(R.string.run_busy)
             }

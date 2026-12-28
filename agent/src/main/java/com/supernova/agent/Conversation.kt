@@ -24,15 +24,7 @@ internal data class Turn(val id: String, val question: String, val state: String
 internal object ChatMemory {
     private const val LIMIT = 9000
 
-    // The screen agent receives only a short reference from the history included for this turn.
-    fun recentQuestions(previous: String?): List<String> {
-        if (previous.isNullOrBlank()) return emptyList()
-        val pairs = JSONArray(previous)
-        return ((pairs.length() - 2).coerceAtLeast(0) until pairs.length()).mapNotNull { i ->
-            pairs.optJSONObject(i)?.optString("user")?.takeIf { it.isNotBlank() }?.take(300)
-        }
-    }
-
+    // Seeds fresh Codex threads and supplies context for one-shot requests.
     fun recent(turns: List<Turn>): String? {
         val pairs = ArrayDeque<JSONObject>()
         var remaining = LIMIT - 2

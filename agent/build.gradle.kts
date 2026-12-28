@@ -10,6 +10,7 @@ plugins {
 
 val codexVersion = "0.177.4"
 val screenLab = providers.gradleProperty("screenLab").isPresent
+val isolatedChatLab = providers.gradleProperty("isolatedChatLab").isPresent
 
 val signingProperties = Properties().apply {
     listOf("local/keystore.properties", "keystore.properties")
@@ -29,6 +30,8 @@ android {
         versionCode = 1
         versionName = "0.1"
         buildConfigField("String", "CODEX_VERSION", "\"$codexVersion\"")
+        // Device tests must not evict an existing conversation from the 20-chat history.
+        buildConfigField("String", "CHAT_STORAGE_PREFIX", if (isolatedChatLab) "\"lab-\"" else "\"\"")
         testInstrumentationRunner = "com.supernova.agent.PorterSessionTest"
         externalNativeBuild.cmake.arguments += listOf("-DANDROID_STL=c++_static", "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON")
     }

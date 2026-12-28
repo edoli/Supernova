@@ -21,8 +21,8 @@
     <string name="chat_older">Earlier</string>
     <string name="chat_connections">Connections</string>
     <string name="chat_preferences">Preferences</string>
-    <string name="chat_saved_context">Include recent messages</string>
-    <string name="chat_context_detail">View included messages</string>
+    <string name="chat_app_objective">Task for Skydive\n%1$s</string>
+    <string name="chat_app_result">Codex receives the task result to answer or continue the requested steps. Screen images and the full list of controls stay out of the Codex request.</string>
     <string name="chat_run_options">Task options</string>
     <string name="chat_assistant">Supernova</string>
     <string name="chat_login">Sign in</string>

@@ -123,6 +123,7 @@ internal class PlanAccounts(context: Context) {
                 val first = !data.optBoolean("welcomed")
                 data.put("active", key).put("welcomed", true)
                 vault.save(data)
+                previous?.optString("session")?.takeIf { it.isNotBlank() }?.let { Tasks(app).forgetThreads(it) }
                 first
             }
         }
@@ -174,6 +175,7 @@ internal class PlanAccounts(context: Context) {
             if (data.optString("active") == key) data.remove("active")
         }
         vault.save(data)
+        if (!user.has("session")) Tasks(app).forgetThreads(session)
     }
 
     suspend fun login(id: String?, message: String, open: (String) -> Unit): Boolean {
@@ -228,6 +230,7 @@ internal class PlanAccounts(context: Context) {
                     record.remove("codexAuth")
                     if (data.optString("active") == account.id) data.remove("active")
                     vault.save(data)
+                    tasks.forgetThreads(account.session)
                 }
             }
             return@withContext revoked

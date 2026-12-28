@@ -26,9 +26,14 @@ conversation list to remove all of them. This also cancels their scheduled
 requests. The standalone folder organizer works offline.
 
 An immediate chat can make several requests to OpenAI using the goal, local
-time, recent conversation and recent tool results. By default, the Agent includes
-up to 12 recent question and answer pairs from the selected conversation,
-limited to 9,000 characters. You can inspect or exclude them in the review.
+time, conversation context and tool results. With managed Codex sign-in,
+each chat automatically continues its own thread. Earlier requests, model
+responses and tool results can be included again. The Agent keeps the native
+thread in private app storage excluded from Android backup. Deleting a chat
+removes its thread. Signing out removes the threads for that login. Start a
+new chat for a separate context. When starting from an existing transcript
+or making a one-off request, the Agent can include up to 12 recent question
+and answer pairs from that chat, limited to 9,000 characters.
 Device history stays on this phone when you switch accounts. Check the selected
 account before continuing a conversation. Manual mode requests
 approval for each tool. In selective mode the Agent can send device status,
@@ -45,7 +50,10 @@ Full autonomy. It uses the selected Codex sign-in to connect directly to
 OpenAI Skydive over an unofficial WebRTC connection. This can consume plan
 usage and may pose an account restriction risk. The task goal, app identity,
 recent steps, visible text and positions can include private messages and
-other personal information.
+other personal information. In chat, Codex prepares a task instruction for
+your review. It receives the app identity, instruction, status, action count
+and Skydive answer to continue your request. That answer can contain private
+information. Screen images and the full control list stay out of this handoff.
 
 The Agent automatically selects how to read the chosen app. On either
 display it first uses the Agent accessibility service when connected.

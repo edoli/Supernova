@@ -472,12 +472,12 @@ internal open class TaskActivity : AppCompatActivity() {
         active.bind(request)
         hideKeyboard()
         interaction.review(active, request.getString("prompt"), request.getString("mode") == "research",
-            enabledSkills, mention, memory, forceReview, { previous ->
-                if (chat == id) schedule(request.put("previous", previous))
-            }) { options, previous ->
+            enabledSkills, mention, forceReview, {
+                if (chat == id) schedule(request.put("previous", memory))
+            }) { options ->
             if (chat != id || account?.session != active.session || working) return@review
-            if (options == null) submit(request.put("previous", previous), System.currentTimeMillis())
-            else runChat(active, raw, previous, options, lastId, errorId)
+            if (options == null) submit(request.put("previous", memory), System.currentTimeMillis())
+            else runChat(active, raw, memory, options, lastId, errorId)
         }
     }
 

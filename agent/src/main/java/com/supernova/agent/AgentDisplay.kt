@@ -181,7 +181,19 @@ internal class AgentDisplay private constructor(
     }
 }
 
-internal suspend fun AgentWork.runScreen(task: ScreenTask): JSONObject {
+internal data class ScreenExecution(val result: RunResult, val actions: Int) {
+    fun report(context: Context) = answer(listOf(
+        context.getString(result.reason.title), context.getString(R.string.run_performed, actions), result.answer
+    ).filter { it.isNotBlank() }.joinToString("\n"))
+
+    // Only the result of the reviewed app operation crosses back to the chat.
+    // Do not send screen frames, accessibility trees or raw input events to Codex.
+    fun observation(app: Launchable, goal: String): JSONObject = JSONObject()
+        .put("app", app.name).put("package", app.packageName).put("goal", goal)
+        .put("status", result.reason.name.lowercase()).put("actions", actions).put("answer", result.answer)
+}
+
+internal suspend fun AgentWork.runScreen(task: ScreenTask): ScreenExecution {
     if (!SCREEN_AUTOMATION_ENABLED) throw ToolStopped(R.string.tool_not_granted)
     val run = RunSession(task, context, this)
     val actions = AutomationLoop(task.options)
@@ -191,8 +203,7 @@ internal suspend fun AgentWork.runScreen(task: ScreenTask): JSONObject {
             ScreenRunner(context, run, control, ::screenProgress).execute(actions)
         val result = if (run.onPhone) execute(null) else AgentDisplay.use(this, task) { execute(it) }
         reason = result.reason
-        answer(listOf(context.getString(reason.title), context.getString(R.string.run_performed, actions.actions.size),
-            result.answer).filter { it.isNotBlank() }.joinToString("\n"))
+        ScreenExecution(result, actions.actions.size)
     } catch (e: kotlinx.coroutines.CancellationException) {
         reason = EndReason.CANCELLED
         throw e

@@ -82,7 +82,7 @@
     <string name="tool_too_large">Too many items. Select a smaller folder or narrow the request.</string>
     <string name="tool_failed">Could not complete the tool request. Check the target, arguments and previous changes before retrying.</string>
     <string name="agent_running">Running · %1$s</string>
-    <string name="agent_consent">OpenAI receives your request and tool results. Selective mode checks device status and media counts automatically. You review private details and changes first. Scheduled requests use text only. This phone keeps 20 chats.</string>
+    <string name="agent_consent">OpenAI receives your request, context from this chat and tool results. Selective mode checks device status and media counts automatically. You review private details and changes first. Scheduled requests use text only. This phone keeps 20 chats.</string>
     <string name="agent_server">Start, test or stop the local Porter server with ADB shell privileges</string>
     <string name="agent_share">Review these results before sending them to OpenAI. Cancel to stop without sharing.</string>
     <string name="agent_videos">Videos</string>

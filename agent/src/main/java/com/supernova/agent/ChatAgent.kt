@@ -82,8 +82,16 @@ internal class ChatAgent(
             receipts += text(DeviceTool.APP_SEARCH.title)
             val call = ToolCall(DeviceTool.APP_CONTROL, item = item)
             val result = execute(call, options.gate(call.tool))
-            if (!result.terminal) stopped(R.string.retry_app_goal)
-            result.data
+            if (result.data.has("error")) stopped(R.string.retry_app_goal)
+            // Preserve the exact lookup scope. Let Codex report the result, but
+            // neither offer nor execute further tools for this shortcut.
+            val prompt = JSONObject().put("goal", goal).put("finalAnswerOnly", true)
+                .put("observations", JSONArray().put(JSONObject().put("tool", call.tool.key)
+                    .put("item", item).put("result", result.data)))
+            request("agent", prompt.toString()).also {
+                if (it.getJSONObject("action").getString("kind") != "none") stopped(R.string.retry_app_goal)
+                it.remove("action")
+            }
         } ?: stopped(R.string.run_timeout)
 
     fun receipt() = receipts.joinToString("\n")
@@ -91,7 +99,8 @@ internal class ChatAgent(
     private suspend fun request(mode: String, prompt: String, offer: Boolean = false): JSONObject {
         val task = account.bind(JSONObject().put("mode", mode).put("prompt", prompt))
         if (mode == "research") task.put("previous", history)
-        return PlanResponses.request(context, task, skills.selected, offer)
+        return PlanResponses.request(context, task, skills.selected, offer,
+            thread = work.thread.takeIf { mode == "agent" })
     }
 
     private suspend fun review(call: ToolCall, detail: String, gate: Gate, warning: Int? = null) {
@@ -107,6 +116,8 @@ internal class ChatAgent(
         currentCoroutineContext().ensureActive()
         if (PlanAccounts(context).list().active?.session != account.session) throw PlanFailure("login")
         val title = text(call.tool.title)
+        if (call.tool != DeviceTool.APP_CONTROL && call.tool.access != ToolAccess.READ &&
+            !call.tool.access.sharesDetails) work.approvedLookup = null
         work.progress((receipts + context.getString(R.string.agent_running, title)).joinToString("\n"))
         val privateRead = call.tool.access.sharesDetails
         if (call.tool.access == ToolAccess.READ || (privateRead && manual)) review(call, call.arguments(), gate)
@@ -183,7 +194,8 @@ internal class ChatAgent(
             context.getString(R.string.agent_count, text(kind), count) + " " + scope
         } else call.tool.receiptStorage(result)?.let { "$title · " + text(it.title) } ?: title
         receipts += note.trim()
-        val terminal = call.tool in setOf(DeviceTool.WEB_SEARCH, DeviceTool.APP_OPEN, DeviceTool.APP_CONTROL)
+        val terminal = call.tool in setOf(DeviceTool.WEB_SEARCH, DeviceTool.APP_OPEN)
+        if (terminal) work.thread?.externalAnswer = true
         return ToolOutput(result, terminal)
     }
 
@@ -372,6 +384,8 @@ internal class ChatAgent(
         work.screenRequest = true
         if (gate != Gate.REVIEW) stopped(R.string.tool_not_granted)
         if (!account.managed) stopped(R.string.skydive_login)
+        val objective = call.screenObjective(goal.takeIf { directory.named(target) })
+            ?: return JSONObject().put("error", "app_objective_required")
         if (RunSession.active != null) stopped(R.string.run_busy)
         val connected = SessionProvider.connectedSession()
         val route = ScreenRoute(options.run.screen, Build.VERSION.SDK_INT, connected != null)
@@ -380,14 +394,18 @@ internal class ChatAgent(
             route.image -> R.string.run_phone_porter_consent
             else -> R.string.run_nodes_consent
         }
-        val remaining = options.run.steps - loop.trace.size
-        val notice = listOfNotNull(label, account.label, text(options.run.screen.title), text(options.run.mode.title),
+        val remaining = loop.remainingSteps
+        val notice = listOfNotNull(label, context.getString(R.string.chat_app_objective, objective),
+            account.label, text(options.run.screen.title), text(options.run.mode.title),
             context.getString(R.string.run_budget, options.run.minutes, remaining),
             if (route.needsPorterStart) text(R.string.agent_temporary_server) else null,
             if (options.run.allowWindowMove) context.getString(R.string.preview_move_warning, target.name) else null,
-            text(consent))
+            text(consent), text(R.string.chat_app_result))
         review(call, notice.joinToString("\n\n"), gate)
-        if (directory.named(target)) work.approvedLookup = ScreenRetry.approved(goal, target, account.session)
+        // Only a single, explicitly named, read-only request can be replayed.
+        work.approvedLookup = if (directory.named(target) && DeviceTool.APP_CONTROL !in loop.trace &&
+            ScreenRetry.approved(objective, target, account.session) != null)
+            ScreenRetry.approved(goal, target, account.session) else null
         if (!route.virtual) {
             if (Build.VERSION.SDK_INT >= 33) requirePermissions(permission.POST_NOTIFICATIONS)
             if (!context.getSystemService(NotificationManager::class.java).areNotificationsEnabled()) stopped(R.string.run_alerts)
@@ -410,8 +428,11 @@ internal class ChatAgent(
         }
         currentCoroutineContext().ensureActive()
         if (!route.virtual && !context.unlocked()) stopped(R.string.tool_locked)
-        val task = ScreenTask(target.app, target.name, goal, image, account, options.run.copy(steps = remaining),
+        val task = ScreenTask(target.app, target.name, objective, image, account, options.run.copy(steps = remaining),
             if (route.virtual) SessionProvider.connectedSession() else connected)
-        return work.runScreen(task)
+        val screen = work.runScreen(task)
+        if (screen.result.reason == EndReason.CANCELLED) stopped(R.string.task_cancelled)
+        work.screenProgress(text(R.string.task_wait))
+        return screen.observation(target, objective)
     }
 }

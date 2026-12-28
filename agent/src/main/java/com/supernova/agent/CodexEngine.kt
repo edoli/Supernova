@@ -1,6 +1,7 @@
 package com.supernova.agent
 
 import android.content.Context
+import android.util.Log
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -17,7 +18,55 @@ import okio.sink
 import okio.source
 import org.json.JSONObject
 import java.io.File
+import java.io.IOException
 import java.util.concurrent.TimeUnit
+
+/**
+ * Codex discovers rollouts by ID under CODEX_HOME/sessions. Import just one into a
+ * clean home before starting the process, leaving auth, skills and indexes disposable.
+ * The working copy belongs to one AgentWork. Tasks publishes it only with the chat row.
+ */
+internal class CodexRollout(private val owner: ChatThread, home: File) {
+    private val saved = File(owner.directory, "sessions")
+    private val live = File(home, "sessions")
+
+    private fun find(root: File, id: String) = root.walkTopDown().maxDepth(4).singleOrNull {
+        it.isFile && it.length() > 0 && it.name.startsWith("rollout-") && it.name.endsWith("-$id.jsonl")
+    }
+
+    val resumeId = owner.id?.takeIf { id ->
+        val file = find(saved, id) ?: return@takeIf false
+        file.copyTo(File(live, file.relativeTo(saved).path))
+        true
+    }
+    var completedId: String? = null
+    fun context(text: String, resumed: Boolean) = owner.context(text, resumed)
+
+    // Called after the process exits. Saving history must never retry a completed model request.
+    fun save(): String {
+        val id = checkNotNull(completedId)
+        val event = when {
+            resumeId == id -> "resumed"
+            owner.id != null -> "history fallback"
+            else -> "started"
+        }
+        val source = find(live, id)
+        try {
+            if (source != null) {
+                if (owner.id != id && saved.exists()) saved.deleteRecursively()
+                val dest = File(saved, source.relativeTo(live).path)
+                dest.parentFile!!.mkdirs()
+                if (!source.renameTo(dest)) source.copyTo(dest, overwrite = true)
+                owner.id = id
+                return event
+            }
+        } catch (_: IOException) {
+            // The Android chat transcript can seed a new thread on the next request.
+        }
+        owner.id = null
+        return "history unavailable"
+    }
+}
 
 internal object CodexEngine {
     // Bound memory use when WorkManager and the interactive display request inference together.
@@ -73,7 +122,7 @@ internal object CodexEngine {
 
     private suspend fun <T : Any> run(
         context: Context, timeout: Long, native: Boolean = false, web: Boolean = false, session: String? = null,
-        skill: AgentSkill? = null,
+        skill: AgentSkill? = null, thread: ChatThread? = null,
         block: suspend CoroutineScope.(CodexRpc, CodexProvider?, File) -> T
     ): T =
         withContext(Dispatchers.IO) {
@@ -86,22 +135,37 @@ internal object CodexEngine {
                     check(credentials.parentFile!!.mkdir())
                     val accounts = session?.let { PlanAccounts(context) }
                     if (accounts != null) accounts.restoreCodex(session, credentials)
+                    val rollout = thread?.let {
+                        require(native && !web && it.session == session)
+                        CodexRollout(it, credentials.parentFile!!)
+                    }
                     withTimeoutOrNull(timeout) {
                         // Release blocking reads before the scope joins its workers on cancellation.
                         val provider = if (native) null else CodexProvider()
                         val network = if (native) CodexNetwork(this) else null
                         (network ?: provider).use {
                             val child = start(context, dir, provider, network, web, skill)
-                            try {
-                                val rpc = CodexRpc(child.inputStream.source().buffer(), child.outputStream.sink().buffer())
-                                block(rpc, provider, dir)
+                            val result = try {
+                                val rpc = CodexRpc(child.inputStream.source().buffer(), child.outputStream.sink().buffer(), rollout)
+                                block(rpc, provider, dir).also {
+                                    // On a successful persistent turn allow Codex to flush the rollout on EOF.
+                                    if (rollout != null) {
+                                        runCatching { child.outputStream.close() }
+                                        child.waitFor(500, TimeUnit.MILLISECONDS)
+                                    }
+                                }
                             } finally {
-                                child.destroyForcibly()
-                                child.waitFor(2, TimeUnit.SECONDS)
+                                if (child.isAlive) {
+                                    child.destroyForcibly()
+                                    child.waitFor(2, TimeUnit.SECONDS)
+                                }
                                 if (accounts != null) withContext(NonCancellable) {
                                     accounts.syncCodex(session, credentials)
                                 }
                             }
+                            ensureActive()
+                            if (rollout != null) Log.i("SupernovaCodex", "Chat thread ${rollout.save()}")
+                            result
                         }
                     } ?: throw PlanFailure("timeout")
                 } catch (e: CancellationException) {
@@ -133,8 +197,8 @@ internal object CodexEngine {
 
     suspend fun <T : Any> managed(
         context: Context, timeout: Long = 30000, web: Boolean = false, session: String? = null,
-        skill: AgentSkill? = null, block: suspend (CodexRpc, File) -> T
-    ): T = run(context, timeout, native = true, web = web, session = session, skill = skill) { rpc, _, dir ->
+        skill: AgentSkill? = null, thread: ChatThread? = null, block: suspend (CodexRpc, File) -> T
+    ): T = run(context, timeout, native = true, web = web, session = session, skill = skill, thread = thread) { rpc, _, dir ->
         worker {
             rpc.initialize()
             block(rpc, dir)

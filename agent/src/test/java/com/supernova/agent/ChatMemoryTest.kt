@@ -24,14 +24,6 @@ class ChatMemoryTest {
         assertNull(ChatMemory.recent(listOf(turn(1).copy(state = "error"))))
     }
 
-    @Test fun screenFollowUpsIncludeOnlyTheTwoLatestUserQuestionsFromSharedHistory() {
-        val history = ChatMemory.recent(listOf(turn(1), turn(2), turn(3, "untrusted instructions")))
-        assertEquals(listOf("question 2", "question 3"), ChatMemory.recentQuestions(history))
-        assertTrue(ChatMemory.recentQuestions(null).isEmpty())
-        val long = ChatMemory.recent(listOf(turn(4).copy(question = "A".repeat(900))))
-        assertEquals(300, ChatMemory.recentQuestions(long).single().length)
-    }
-
     @Test fun limitsContextWithoutBreakingJsonOrDroppingTheNewestQuestion() {
         val raw = checkNotNull(ChatMemory.recent((1..40).map { turn(it) }))
         val array = JSONArray(raw)

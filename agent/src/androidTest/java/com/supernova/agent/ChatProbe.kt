@@ -77,9 +77,9 @@ internal object ChatProbe {
                 val account = PlanAccount("", "Test", "local", "")
                 var sends = 0
                 fun trySend(web: Boolean, review: Boolean) {
-                    activity.interaction.review(account, "test", web, emptyList(), null, "[]", review,
-                        { error("Unexpected schedule") }) { options, history ->
-                        check(!review && history == "[]")
+                    activity.interaction.review(account, "test", web, emptyList(), null, review,
+                        { error("Unexpected schedule") }) { options ->
+                        check(!review)
                         if (web) check(options == null) else check(options?.run?.mode == ApprovalMode.AUTO)
                         sends++
                     }

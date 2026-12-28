@@ -20,8 +20,8 @@
     <string name="run_step">App action</string>
     <string name="run_manual_help">Review each action before it runs.</string>
     <string name="selective_help">Read device diagnostics, display settings, Porter status and media counts directly. Review app lists, other private results and changes first.</string>
-    <string name="auto_help">Send questions, recent chats and results directly to OpenAI. Confirm SMS sharing, file, calendar and display changes, app force-stop and Porter start or stop. Review each shell command and its output separately. Review screen sharing once per Skydive task. Sensitive actions such as sending, deleting and purchasing require separate approval.</string>
-    <string name="auto_hint">Recent chats and read results go directly to OpenAI.\nHold Send to review or schedule.</string>
+    <string name="auto_help">Send questions, context from this chat and tool results directly to OpenAI. Confirm SMS sharing, file, calendar and display changes, app force-stop and Porter start or stop. Review each shell command and its output separately. Review screen sharing once per Skydive task. Sensitive actions such as sending, deleting and purchasing require separate approval.</string>
+    <string name="auto_hint">Chat context and tool results go directly to OpenAI.\nHold Send to review or schedule.</string>
     <string name="review_schedule">Review or schedule</string>
     <string name="run_option">%1$s\n%2$s</string>
     <string name="run_settings">Run settings</string>

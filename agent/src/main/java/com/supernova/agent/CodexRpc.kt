@@ -7,8 +7,10 @@ import org.json.JSONObject
 import java.io.File
 import java.net.URI
 
-/** One transient thread over the private stdin/stdout pipes of one app-server process. */
-internal class CodexRpc(private val source: BufferedSource, private val sink: BufferedSink) {
+/** One request over the private stdin/stdout pipes of one app-server process. */
+internal class CodexRpc(
+    private val source: BufferedSource, private val sink: BufferedSink, private val rollout: CodexRollout? = null
+) {
     private var bytes = 0L
 
     private fun send(method: String, id: Int?, params: JSONObject) {
@@ -35,6 +37,10 @@ internal class CodexRpc(private val source: BufferedSource, private val sink: Bu
             if (packet.optInt("id") != id) throw PlanFailure("engine")
             if (packet.has("error")) {
                 val error = packet.optJSONObject("error")?.optString("message").orEmpty()
+                if (method == "thread/resume" && listOf("no rollout found", "thread not found",
+                    "failed to read session metadata").any { error.contains(it, ignoreCase = true) }) {
+                    throw PlanFailure("thread_missing")
+                }
                 throw PlanFailure(if (method.startsWith("account/login")) loginFailure(error) else "engine")
             }
             return packet.getJSONObject("result")
@@ -114,22 +120,40 @@ internal class CodexRpc(private val source: BufferedSource, private val sink: Bu
         onDisplayDelta: ((String) -> Unit)? = null
     ): JSONObject {
         require(onDisplayDelta == null || managedMode == "display")
+        require(rollout == null || managedMode == "agent")
         if (managedMode == null) initialize()
         val selected = skill?.let { skillInput(cwd, it) }
         val evidence = JSONArray()
-        val thread = call("thread/start", 2, JSONObject()
-            .put("cwd", cwd).put("ephemeral", true)
-            .put("sandbox", "read-only").put("approvalPolicy", "never")
-            .put("experimentalRawEvents", managedMode == "research")
+        // The allowed tools, active skill and final-answer-only instructions can change
+        // on every planning call. Supply them afresh even when the model has history.
+        fun options() = JSONObject().put("cwd", cwd).put("sandbox", "read-only").put("approvalPolicy", "never")
             .put("baseInstructions", payload.getString("instructions"))
-            .put("model", payload.getString("model").ifBlank { null }).put("allowProviderModelFallback", false))
+            .put("model", payload.getString("model").ifBlank { null })
+        val resumed = rollout?.resumeId?.let { id ->
+            try {
+                call("thread/resume", 4, options().put("threadId", id).put("excludeTurns", true))
+            } catch (e: PlanFailure) {
+                // Only a missing local transcript can fall back, before sending any input.
+                if (e.reason != "thread_missing") throw e
+                null
+            }
+        }
+        val thread = resumed ?: call("thread/start", 2, options().put("ephemeral", rollout == null)
+            .put("experimentalRawEvents", managedMode == "research").put("allowProviderModelFallback", false))
         val threadId = thread.getJSONObject("thread").getString("id")
+        if (resumed != null && threadId != rollout.resumeId) throw PlanFailure("engine")
         val content = payload.getJSONArray("input").getJSONObject(0).getJSONArray("content")
         val input = JSONArray()
         for (i in 0 until content.length()) {
             val part = content.getJSONObject(i)
             input.put(when (part.getString("type")) {
-                "input_text" -> JSONObject().put("type", "text").put("text", part.getString("text"))
+                "input_text" -> {
+                    val text = part.getString("text")
+                    // A resumed thread already has the interactive history. Include only
+                    // completed external results that were not in its native transcript.
+                    val prompt = rollout?.context(text, resumed != null) ?: text
+                    JSONObject().put("type", "text").put("text", prompt)
+                }
                 "input_image" -> JSONObject().put("type", "image").put("url", part.getString("image_url"))
                 else -> throw PlanFailure("engine")
             })
@@ -169,8 +193,10 @@ internal class CodexRpc(private val source: BufferedSource, private val sink: Bu
                     if (turn.getString("status") != "completed") throw PlanFailure(failure(turn.optJSONObject("error")))
                     val final = reply ?: throw PlanFailure("response")
                     if (final.length !in 2..65000) throw PlanFailure("response")
-                    return if (managedMode == null) JSONObject(final)
+                    val report = if (managedMode == null) JSONObject(final)
                     else PlanResponses.result(evidence, final, managedMode, useFinal = true)
+                    rollout?.completedId = threadId
+                    return report
                 }
             }
         }

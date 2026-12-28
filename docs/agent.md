@@ -7,9 +7,21 @@ The launcher opens **Settings → Labs → Supernova Agent** after verifying the
 The chat screen is the default entry point. Open the menu to browse conversations
 or manage settings. Both launcher drafts and shared text start a fresh chat.
 Previously saved tasks are imported as separate conversations, preserving work IDs.
-History is local and shared between accounts on the device. Before sending, the
-user can review or exclude recent turns. Only a bounded, read-only transcript is
-passed to the model. A new request has its own approval scope and tool state.
+The chat list is local and shared between accounts on the device. With managed
+Codex sign-in, each interactive conversation has its own native thread.
+The Agent starts a short-lived app-server process for each planning call,
+restores just the matching thread and supplies fresh tool instructions.
+Codex handles context compaction. A new chat starts an independent thread.
+Requests have their own approval scope and tool state. Earlier tool results
+provide context and never authorize a new operation.
+
+The Agent stages Codex session files outside Android backup and publishes
+the updated copy when the chat turn succeeds. Cancellation discards the
+working copy. Deleting a chat or evicting it removes its thread. Signing
+out clears native threads for that login. A new or missing thread can be
+seeded from the chat transcript (up to 12 complete pairs and 9,000 characters).
+Scheduled and standalone research calls keep their own text-only request
+and do not run interactive tools. The next chat turn can reference their results.
 The save icon below a reply opens the document export menu.
 
 Start a draft with `/ai ` in launcher search. In Full autonomy, Send immediately
@@ -88,7 +100,13 @@ uses synthetic notifications and stops before sending anything.
 
 Use **Tools → Skydive app control** to pick one app, or explicitly request
 in-app work in immediate chat. Chat resolves the exact `app_search` item
-before `app_control` and returns the result directly. Each task requires a
+before `app_control`. Its `query` is a standalone objective for the selected
+app, including the meaning of an unambiguous follow-up. The review shows the
+actual objective. Skydive returns a result to Codex with the app, goal,
+status, action count and answer. Codex can then use other requested tools.
+No screen image or accessibility tree passes back to Codex. Partial or
+blocked results allow a final explanation only. The standalone tool still
+returns the result directly. Each task requires a
 managed Codex account and explicit sharing approval. The only screen planner is
 Skydive. WebRTC sessions are scoped to one approved task. Normal chat,
 research and data tools retain their usual routes.
