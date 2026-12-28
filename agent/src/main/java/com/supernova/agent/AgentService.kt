@@ -6,6 +6,8 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.os.PowerManager
+import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -33,12 +35,13 @@ internal data class AgentState(val id: String, val chat: String, val turn: Turn?
 /** One user-initiated turn. Only a resumed UI may handle a prompt. All transitions run on main. */
 internal class AgentWork private constructor(
     val context: Context, private val chat: String, private val goal: String, val notifyResult: Boolean,
+    val minutes: Int,
     private val action: suspend AgentWork.() -> JSONObject
 ) {
     val id = UUID.randomUUID().toString()
     private val user = Turn(id, goal, "interactive", System.currentTimeMillis(), null, context.getString(R.string.chat_processing))
     private var current = AgentState(id, chat, user)
-    var preview: AgentDisplay? = null
+    @Volatile var preview: AgentDisplay? = null
         private set
     var progressText: String? = null
         private set
@@ -149,7 +152,7 @@ internal class AgentWork private constructor(
         fun startChat(context: Context, chat: String, goal: String, account: PlanAccount,
             previous: String?, options: AgentOptions, lastId: String?, errorId: String?): Boolean {
             val prior = state.value
-            return start(context, chat, goal, options.run.notify) {
+            return start(context, chat, goal, options.run.notify, options.run.minutes) {
                 val objective = SkillChoice.mention(goal)?.let { goal.drop(it.length + 1).trim().ifEmpty { goal } } ?: goal
                 val retry = if (ScreenRetry.requested(objective)) {
                     // Failed turns are transient. Never skip one to retrieve an older approval.
@@ -171,9 +174,10 @@ internal class AgentWork private constructor(
         }
 
         fun start(context: Context, chat: String, goal: String, notify: Boolean,
+            minutes: Int = RunOptions().minutes,
             action: suspend AgentWork.() -> JSONObject): Boolean {
             if (active != null || RunSession.active != null || !context.unlocked()) return false
-            val work = AgentWork(context.applicationContext, chat, goal, notify, action)
+            val work = AgentWork(context.applicationContext, chat, goal, notify, minutes, action)
             active = work
             unviewed = null
             updates.value = work.current
@@ -215,11 +219,29 @@ class AgentService : Service() {
                     stopSelf()
                     return START_NOT_STICKY
                 }
+                // A foreground service alone cannot keep the CPU running with the screen off.
+                // Drop this lease during user review. Never wake the display or dismiss keyguard.
+                val cpu = getSystemService(PowerManager::class.java)
+                    .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Supernova:AgentWork")
+                    .apply { setReferenceCounted(false) }
+                val until = SystemClock.elapsedRealtime() + work.minutes * 60_000L
+                fun syncPower() {
+                    val waiting = AgentWork.state.value?.waiting == true || RunSession.active?.pending != null
+                    val left = until - SystemClock.elapsedRealtime()
+                    if (waiting || left <= 0) {
+                        if (cpu.isHeld) cpu.release()
+                    } else if (!cpu.isHeld) cpu.acquire(left)
+                }
                 work.updateNotification = {
+                    syncPower()
                     if (manager.areNotificationsEnabled()) manager.notify(ID, notification(work))
                 }
                 scope.launch {
-                    try { work.execute() } finally {
+                    try {
+                        syncPower()
+                        work.execute()
+                    } finally {
+                        if (cpu.isHeld) cpu.release()
                         running = null
                         stopForeground(STOP_FOREGROUND_REMOVE)
                         val state = AgentWork.state.value

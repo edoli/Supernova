@@ -21,7 +21,8 @@ import java.nio.ByteBuffer
 
 /** The display belongs to the turn. Observers never replace the producer surface or inject input. */
 internal class AgentDisplay private constructor(
-    private val context: Context, private val server: IPorterSession, private val task: ScreenTask
+    private val context: Context, private val server: IPorterSession, private val task: ScreenTask,
+    private val approvedWork: Boolean
 ) : VirtualControl {
     private val reader = ImageReader.newInstance(IPorterSession.PREVIEW_WIDTH, IPorterSession.PREVIEW_HEIGHT,
         PixelFormat.RGBA_8888, 3)
@@ -33,19 +34,41 @@ internal class AgentDisplay private constructor(
     @Volatile override var display = -1
         private set
 
-    override fun available() = display > 0 && frame != null && context.unlocked() &&
+    fun owns(request: ScreenTask) = approvedWork && task === request && display > 0 &&
+        task.approvedServer === server && SessionProvider.connectedSession() === server
+
+    private fun permitted() = approvedWork || context.unlocked()
+
+    override fun available() = display > 0 && frame != null && permitted() &&
         SessionProvider.connectedSession() === server
 
     override suspend fun isTarget(): Boolean {
         val id = display
-        return available() && withContext(Dispatchers.IO) { display == id && server.isPreviewTarget(id) } && available()
+        val before = version
+        suspend fun visible() = display == id && available() &&
+            withContext(Dispatchers.IO) { server.isPreviewTarget(id) } && available()
+        if (visible()) return true
+        if (!approvedWork || context.unlocked()) return false
+        // Never use the last buffer from a stopped activity. Wait only for
+        // this task, on its original private surface, within the turn deadline.
+        return withTimeoutOrNull(2_500) {
+            val started = SystemClock.elapsedRealtime()
+            while (display == id && available()) {
+                val restore = SystemClock.elapsedRealtime() - started >= 900
+                if (!withContext(Dispatchers.IO) { server.awaitTaskPower(id, restore) }) break
+                delay(100)
+                if (version != before && visible()) return@withTimeoutOrNull true
+            }
+            false
+        } ?: false
     }
 
     override suspend fun applyStep(step: DisplayStep, pkg: String): Boolean {
         if (pkg != task.app.packageName || !available()) return false
         val id = display
         return withContext(Dispatchers.IO) {
-            display == id && server.isPreviewTarget(id) && context.unlocked() && step.perform(server, id, pkg)
+            display == id && server.isPreviewTarget(id) && permitted() &&
+                SessionProvider.connectedSession() === server && step.perform(server, id, pkg)
         }
     }
 
@@ -89,17 +112,19 @@ internal class AgentDisplay private constructor(
             lastFrameAt = SystemClock.elapsedRealtime()
         }, Handler(Looper.getMainLooper()))
         val output = reader.surface
+        fun launch(move: Boolean): Int = if (approvedWork) server.openTaskDisplay(task.app, output, move)
+            else server.openPreview(task.app, output, move)
         // Assign in IO so a cancellation during openPreview still releases the returned display.
         withContext(Dispatchers.IO) {
-            if (!context.unlocked()) throw ToolStopped(R.string.tool_locked)
-            display = server.openPreview(task.app, output, false)
+            if (!permitted()) throw ToolStopped(R.string.tool_locked)
+            display = launch(false)
             if (display == IPorterSession.PREVIEW_UNVERIFIED) throw ToolStopped(R.string.preview_unknown_stop)
             if (display == IPorterSession.PREVIEW_IN_USE) {
                 if (!task.options.allowWindowMove) throw ToolStopped(R.string.preview_existing_stop)
                 currentCoroutineContext().ensureActive()
-                if (!context.unlocked() || SessionProvider.connectedSession() !== server)
+                if (!permitted() || SessionProvider.connectedSession() !== server)
                     throw ToolStopped(R.string.preview_target_lost)
-                display = server.openPreview(task.app, output, true)
+                display = launch(true)
             }
         }
         if (display <= 0) throw ToolStopped(R.string.preview_unavailable)
@@ -132,14 +157,19 @@ internal class AgentDisplay private constructor(
 
     companion object {
         suspend fun <T> use(work: AgentWork, task: ScreenTask, block: suspend (AgentDisplay) -> T): T =
-            use(work.context, task, work::showDisplay, block)
+            use(work.context, task, work::showDisplay, block, work)
 
         suspend fun <T> use(context: Context, task: ScreenTask, show: (AgentDisplay?) -> Unit,
-                            block: suspend (AgentDisplay) -> T): T {
+                            block: suspend (AgentDisplay) -> T): T = use(context, task, show, block, null)
+
+        private suspend fun <T> use(context: Context, task: ScreenTask, show: (AgentDisplay?) -> Unit,
+                                    block: suspend (AgentDisplay) -> T, work: AgentWork?): T {
             if (DisplayKeeper.held != null) throw ToolStopped(R.string.run_held)
             val server = SessionProvider.connectedSession() ?: throw ToolStopped(R.string.preview_offline)
             if (task.image && task.approvedServer !== server) throw ToolStopped(R.string.preview_offline)
-            val display = AgentDisplay(context, server, task)
+            val approved = work != null && AgentWork.active === work && task.options.screen == TargetScreen.VIRTUAL &&
+                task.image && task.approvedServer === server
+            val display = AgentDisplay(context, server, task, approved)
             try {
                 display.open()
                 show(display)

@@ -40,7 +40,7 @@ lines. A fresh non-interactive shell starts in `/` with closed standard input.
 Porter drains stdout and stderr independently, retaining up to 8 KiB of each
 and clipping again to fit the observation budget. The result also reports
 exit status, clipping and control character replacement. There is no separate
-per-command timeout. Cancellation, device lock, session loss or the overall
+per-command timeout. Cancellation, session loss or the overall
 task deadline triggers process group cleanup.
 Changes and detached work may persist. The native model runtime's own shell
 and unified execution features stay disabled.
@@ -105,6 +105,13 @@ how to read the app and shows what it may share before you approve the task.
   controls** accessibility service and sends no screenshots. Connecting
   Porter later cannot expand that approval. Allow notifications for review
   and cancellation, and keep the app full screen.
+
+A turn must start unlocked. Granted background tools and an approved private
+display can continue after lock while the original Porter connection and
+visible target are available. Phone screen access expires on screen off.
+An answer already in flight can finish without more phone observations or
+input. New prompts still require a foreground, unlocked UI. The foreground
+service uses a time-limited partial wake lock and releases it during review.
 
 On either display, the Agent first tries the connected accessibility service.
 When that service is off on Android 14+ and Porter is available for this task,

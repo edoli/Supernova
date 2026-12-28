@@ -10,7 +10,6 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
@@ -28,10 +27,6 @@ internal class ChatAgent(
         if (!names.all(context::granted)) work.ask { this.requirePermissions(*names) }
     }
 
-    private suspend fun checkDevice() {
-        currentCoroutineContext().ensureActive()
-        if (!context.unlocked()) stopped(R.string.tool_locked)
-    }
     private val calendar = AgentCalendar(context)
     private val porter = PorterManager(context)
     private var files: AgentFiles? = null
@@ -103,11 +98,13 @@ internal class ChatAgent(
         if (gate == Gate.STOP) stopped(R.string.tool_not_granted)
         if (gate == Gate.REVIEW) work.ask { confirm(call.tool.title,
             listOfNotNull(goal, detail, warning?.let(::text)).filter { it.isNotBlank() }.joinToString("\n\n")) }
-        checkDevice()
+        currentCoroutineContext().ensureActive()
     }
 
     private suspend fun execute(call: ToolCall, gate: Gate): ToolOutput {
-        checkDevice()
+        // AgentWork.start requires an unlocked phone. A running turn can use
+        // granted APIs in the background. AgentInteraction gates prompts and launches.
+        currentCoroutineContext().ensureActive()
         if (PlanAccounts(context).list().active?.session != account.session) throw PlanFailure("login")
         val title = text(call.tool.title)
         work.progress((receipts + context.getString(R.string.agent_running, title)).joinToString("\n"))
@@ -192,7 +189,6 @@ internal class ChatAgent(
 
     private suspend fun <T> io(block: suspend () -> T) = withContext(Dispatchers.IO) {
         currentCoroutineContext().ensureActive()
-        if (!context.unlocked()) stopped(R.string.tool_locked)
         block()
     }
 
@@ -274,7 +270,7 @@ internal class ChatAgent(
     private suspend fun shell(call: ToolCall, gate: Gate): JSONObject {
         val start = SessionProvider.connectedSession() == null
         suspend fun checkOwner() {
-            checkDevice()
+            currentCoroutineContext().ensureActive()
             if (PlanAccounts(context).list().active?.session != account.session) throw PlanFailure("login")
         }
         return ShellCommand.perform(call, gate, approve = { command ->
@@ -287,10 +283,7 @@ internal class ChatAgent(
             val server = SessionProvider.connectedSession() ?: stopped(R.string.agent_start_failed)
             io {
                 val job = currentCoroutineContext()
-                val check = object : IFileCheck.Stub() {
-                    override fun active() = job.isActive && context.unlocked() &&
-                        SessionProvider.connectedSession() === server
-                }
+                val check = server.taskCheck()
                 try {
                     JSONObject(server.runReviewedShell(command, check))
                 } catch (e: CancellationException) {
@@ -316,7 +309,7 @@ internal class ChatAgent(
             if (!porter.paired) stopped(R.string.agent_pair_first)
             work.ask { confirm(R.string.tool_start_server, listOf(goal, text(call.tool.title),
                 text(R.string.porter_temporary)).joinToString("\n\n")) }
-            checkDevice()
+            currentCoroutineContext().ensureActive()
             startPorter(temporary = true)
         }
         val server = SessionProvider.connectedSession() ?: stopped(R.string.agent_start_failed)
@@ -415,7 +408,8 @@ internal class ChatAgent(
             withTimeoutOrNull(2_000) { PreviewAccessibility.connection.first { it != null } }
                 ?: stopped(R.string.inspect_setup_help)
         }
-        checkDevice()
+        currentCoroutineContext().ensureActive()
+        if (!route.virtual && !context.unlocked()) stopped(R.string.tool_locked)
         val task = ScreenTask(target.app, target.name, goal, image, account, options.run.copy(steps = remaining),
             if (route.virtual) SessionProvider.connectedSession() else connected)
         return work.runScreen(task)

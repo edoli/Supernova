@@ -65,6 +65,14 @@ internal fun Context.diskForUser(active: () -> Unit): SharedDisk {
     return SharedDisk(roots, { MimeTypeMap.getSingleton().getMimeTypeFromExtension(it.substringAfterLast('.', "")) }, active)
 }
 
+/** A reviewed background command or file operation belongs to this job and this exact Porter session. */
+internal suspend fun IPorterSession.taskCheck(): IFileCheck {
+    val job = currentCoroutineContext()
+    return object : IFileCheck.Stub() {
+        override fun active() = job.isActive && SessionProvider.connectedSession() === this@taskCheck
+    }
+}
+
 /** A change always finishes on the reviewed backend. Never replay an ambiguous Binder failure. */
 internal class SharedStorage(private val context: Context, private val remote: IPorterSession?) {
     val route = if (remote != null) StorageRoute.PORTER else StorageRoute.ALL
@@ -75,15 +83,12 @@ internal class SharedStorage(private val context: Context, private val remote: I
     ): JSONObject {
         val job = currentCoroutineContext()
         job.ensureActive()
-        if (!context.unlocked()) throw ToolStopped(R.string.tool_locked)
         if (remote == null) {
             if (!Environment.isExternalStorageManager()) throw ToolStopped(R.string.tool_permission_denied)
             return local(context.diskForUser { job.ensureActive() })
         }
         if (SessionProvider.connectedSession() !== remote) throw ToolStopped(R.string.storage_disconnected)
-        val check = object : IFileCheck.Stub() {
-            override fun active() = job.isActive && context.unlocked()
-        }
+        val check = remote.taskCheck()
         val result = try { JSONObject(remote.porter(check)) } catch (_: RemoteException) {
             throw ToolStopped(R.string.storage_disconnected)
         }

@@ -252,9 +252,14 @@ class PreviewAccessibility : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
     override fun onInterrupt() = Unit
 
+    private fun permitted(displayId: Int, pkg: String) = when {
+        displayId < 0 -> false
+        displayId == 0 -> RunSession.ownsPhone(pkg)
+        else -> unlocked() || RunSession.ownsVirtual(displayId, pkg)
+    }
+
     private fun root(displayId: Int, pkg: String, windows: List<AccessibilityWindowInfo>? = null): AccessibilityNodeInfo? {
-        if (displayId < 0 || !unlocked()) return null
-        if (displayId == 0 && !RunSession.ownsPhone(pkg)) return null
+        if (!permitted(displayId, pkg)) return null
         val window = (windows ?: windowsOnAllDisplays[displayId])?.singleOrNull { it.isFocused } ?: return null
         if (window.displayId != displayId || window.type != AccessibilityWindowInfo.TYPE_APPLICATION) return null
         return window.root?.takeIf { it.windowId == window.id && it.packageName?.toString() == pkg }
@@ -280,16 +285,19 @@ class PreviewAccessibility : AccessibilityService() {
     internal fun snapshot(displayId: Int, pkg: String, region: PhoneRegion? = null): UiSnapshot? {
         // Focus polling can prefetch nodes while the launch animation is still running.
         // A repeated read from the service's cache cannot establish screen stability.
-        if (displayId < 0 || !unlocked() || (displayId == 0 && !RunSession.ownsPhone(pkg))) return null
+        if (!permitted(displayId, pkg)) return null
         if (Build.VERSION.SDK_INT >= 33 && isCacheEnabled && !clearCache()) return null
         val windows = windowsOnAllDisplays[displayId] ?: return null
         val root = root(displayId, pkg, windows) ?: return null
         return UiTrees.read(root, displayId, pkg, region?.crop, region?.window, windows)
     }
 
-    internal fun performOnPhone(pkg: String, previous: UiSnapshot, step: DisplayStep,
-                                phoneArea: PhoneRegion? = null): Boolean {
-        val now = snapshot(0, pkg, phoneArea) ?: return false
+    internal fun performOnTarget(displayId: Int, pkg: String, previous: UiSnapshot, step: DisplayStep,
+                                 phoneArea: PhoneRegion? = null): Boolean {
+        fun ownsTarget() = if (displayId == 0) RunSession.ownsPhone(pkg)
+            else RunSession.ownsVirtual(displayId, pkg)
+        if (!ownsTarget() || (displayId != 0 && (phoneArea != null || !previous.canPerform(step)))) return false
+        val now = snapshot(displayId, pkg, phoneArea) ?: return false
         // A live counter elsewhere must not invalidate a freshly verified node.
         val oldTarget = previous.find(step) ?: return false
         val newTarget = now.find(step) ?: return false
@@ -297,7 +305,7 @@ class PreviewAccessibility : AccessibilityService() {
             previous.target(step) != now.target(step)) return false
         val node = newTarget.node ?: return false
         if (!node.refresh() || !node.isVisibleToUser || !node.isEnabled || node.isPassword ||
-            node.packageName?.toString() != pkg || node.windowId != now.windowId || !RunSession.ownsPhone(pkg)) return false
+            node.packageName?.toString() != pkg || node.windowId != now.windowId || !ownsTarget()) return false
         return when (step.kind) {
             "tap" -> node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
             "hold" -> node.performAction(AccessibilityNodeInfo.ACTION_LONG_CLICK)

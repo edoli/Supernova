@@ -129,9 +129,13 @@ internal class SkydiveTurn(private val started: Long, private var pending: Strin
 
     fun frameNeeded() = videoNeeded
 
-    fun wakeAt(now: Long, peerChecking: Boolean): Long {
+    fun wakeAt(now: Long, peerChecking: Boolean, answerOnly: Boolean = false): Long {
         if (checking || peerChecking) return now + 200L
         if (now >= deadline) throw PlanFailure("skydive_timeout")
+        if (answerOnly) {
+            if (videoNeeded) throw PlanFailure("scope")
+            return deadline
+        }
         return minOf(nextFrame, deadline)
     }
 
@@ -178,7 +182,10 @@ internal class SkydiveView(
  * One session per approved app task. Frames are supplied by ScreenRunner only while
  * planning. No capturer, credential file, second model or background sender is used.
  */
-internal class SkydiveSession(context: Context, private val account: PlanAccount) {
+internal class SkydiveSession(
+    context: Context, private val account: PlanAccount,
+    private val answerOnly: () -> Boolean = { false }
+) {
     private val app = context.applicationContext
     private val origin = System.nanoTime()
     private var factory: PeerConnectionFactory? = null
@@ -329,8 +336,11 @@ internal class SkydiveSession(context: Context, private val account: PlanAccount
             if (peer.blocked) throw PlanFailure("skydive_blocked")
             if (!peer.connected) throw peer.connectionFailure()
             val now = SystemClock.elapsedRealtime()
-            val due = turn.wakeAt(now, peer.checking)
-            val canPoll = !turn.waiting && !turn.checking && !peer.checking
+            // A locked physical screen may finish a pending answer, but never sample,
+            // resend the cached frame or dispatch an input behind the keyguard.
+            val waitingForAnswer = answerOnly()
+            val due = turn.wakeAt(now, peer.checking, waitingForAnswer)
+            val canPoll = !waitingForAnswer && !turn.waiting && !turn.checking && !peer.checking
             if (canPoll && now >= due && turn.frameNeeded()) {
                 video(true)
                 continue
@@ -367,7 +377,7 @@ internal class SkydiveSession(context: Context, private val account: PlanAccount
                 if (turn.waiting) continue
             }
             val after = SystemClock.elapsedRealtime()
-            val nextFrame = turn.wakeAt(after, peer.checking)
+            val nextFrame = turn.wakeAt(after, peer.checking, waitingForAnswer)
             if (canPoll && after >= nextFrame) {
                 video(false)
                 continue
@@ -408,9 +418,10 @@ internal class SkydiveSession(context: Context, private val account: PlanAccount
                             continue
                         }
                         ensureCurrent()
-                        verify()
+                        val isAnswer = reply.getJSONObject("action").getString("kind") == "none"
+                        if (!isAnswer || !answerOnly()) verify()
                         ensureCurrent()
-                        if (reply.getJSONObject("action").getString("kind") == "none") {
+                        if (isAnswer) {
                             val done = reply.getJSONObject("action").optString("outcome") == "done"
                             answerPredatesUpdate = turn.predatesUpdate(stamp, done)
                             receipt(peer, id)

@@ -9,18 +9,35 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
+import android.os.IBinder
+import android.os.PowerManager
 import android.os.ServiceManager
 import android.util.Log
+import android.view.Display
 import android.view.Surface
+
+// A private surface can still get new buffers and accessibility updates while
+// the phone panel is suspended. Check task visibility separately on every use.
+internal fun taskDisplayAvailable(state: Int, independent: Boolean) =
+    state == Display.STATE_ON || (independent &&
+        (state == Display.STATE_DOZE || state == Display.STATE_DOZE_SUSPEND))
+
+// OFF -> DOZE can leave Android's "Display-off" sleep token on the task
+// until its own output reaches ON. A visibly rendering doze task needs no change.
+internal fun needsTaskPower(state: Int, visible: Boolean) = state == Display.STATE_OFF ||
+    (!visible && (state == Display.STATE_DOZE || state == Display.STATE_DOZE_SUSPEND))
 
 /** Runs in Porter. Accept only an exported launcher entry, never an arbitrary intent or display ID. */
 internal class VirtualAppDisplay(private val shell: Context) {
     private var active: VirtualDisplay? = null
     private var controller: PreviewInput? = null
     private var targetPackage: String? = null
+    private var taskDisplay = false
+    private var independent = false
+    private var requestedPower = false
 
     @Synchronized
-    fun open(activity: ComponentName, output: Surface, allowExistingTask: Boolean): Int {
+    fun open(activity: ComponentName, output: Surface, allowExistingTask: Boolean, task: Boolean): Int {
         check(active == null) { "A preview is already running" }
         require(output.isValid)
         val main = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
@@ -41,7 +58,7 @@ internal class VirtualAppDisplay(private val shell: Context) {
             intent.addFlags(Intent.FLAG_ACTIVITY_MULTIPLE_TASK or Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS)
         }
         val displays = shell.getSystemService(DisplayManager::class.java)
-        val display = createDisplay(displays, output)
+        val (display, ownGroup) = createDisplay(displays, output, task)
         try {
             val id = display.display.displayId
             check(id > 0 && displays.getDisplay(id) != null)
@@ -58,6 +75,9 @@ internal class VirtualAppDisplay(private val shell: Context) {
             controller = PreviewInput(shell, id, allowed.activityInfo.applicationInfo.uid)
             active = display
             targetPackage = activity.packageName
+            taskDisplay = task
+            independent = ownGroup
+            requestedPower = false
             Log.i(TAG, "Opened private preview $id")
             return id
         } catch (e: Exception) {
@@ -89,8 +109,9 @@ internal class VirtualAppDisplay(private val shell: Context) {
 
     // Only use TRUSTED together with independent focus. TRUSTED alone can redirect
     // physical keyboard input from the phone. These are system APIs on the shell's OS.
+    private fun flag(name: String) = DisplayManager::class.java.getField("VIRTUAL_DISPLAY_FLAG_$name").getInt(null)
+
     private val focusFlags by lazy {
-        fun flag(name: String) = DisplayManager::class.java.getField("VIRTUAL_DISPLAY_FLAG_$name").getInt(null)
         if (shell.checkSelfPermission("android.permission.ADD_TRUSTED_DISPLAY") != PackageManager.PERMISSION_GRANTED) 0
         else try {
             flag("TRUSTED") or flag("OWN_FOCUS") or flag("STEAL_TOP_FOCUS_DISABLED")
@@ -101,22 +122,49 @@ internal class VirtualAppDisplay(private val shell: Context) {
         }
     }
 
-    private fun createDisplay(displays: DisplayManager, output: Surface): VirtualDisplay {
-        // Both paths are private. Never mirror the phone or request secure content.
+    // The system grants this capability to shell on some devices. It applies only
+    // to a new private display group. Never change the phone's keyguard or power state.
+    private val taskFlags by lazy {
+        if (focusFlags == 0 ||
+            shell.checkSelfPermission("android.permission.ADD_ALWAYS_UNLOCKED_DISPLAY") != PackageManager.PERMISSION_GRANTED)
+            0
+        else try {
+            focusFlags or flag("OWN_DISPLAY_GROUP") or flag("ALWAYS_UNLOCKED")
+        } catch (_: ReflectiveOperationException) {
+            0
+        } catch (_: SecurityException) {
+            0
+        }
+    }
+
+    private fun createDisplay(displays: DisplayManager, output: Surface, task: Boolean): Pair<VirtualDisplay, Boolean> {
+        // All paths are private. Never mirror the phone or request secure content.
         fun create(extra: Int) = displays.createVirtualDisplay(
             "Supernova Agent preview", IPorterSession.PREVIEW_WIDTH, IPorterSession.PREVIEW_HEIGHT,
             IPorterSession.PREVIEW_DPI, output, DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY or extra
         )
+        if (task && taskFlags != 0) {
+            try {
+                create(taskFlags)?.let {
+                    Log.i(TAG, "Created independent task display group")
+                    return it to true
+                }
+            } catch (_: SecurityException) {
+                Log.w(TAG, "Independent task display denied")
+            } catch (_: IllegalArgumentException) {
+                Log.w(TAG, "Independent task display unsupported")
+            }
+        }
         if (focusFlags != 0) {
             try {
-                create(focusFlags)?.let { return it }
+                create(focusFlags)?.let { return it to false }
             } catch (_: SecurityException) {
                 Log.w(TAG, "Independent display focus denied")
             } catch (_: IllegalArgumentException) {
                 Log.w(TAG, "Independent display focus unsupported")
             }
         }
-        return checkNotNull(create(0))
+        return checkNotNull(create(0)) to false
     }
 
     @Synchronized
@@ -128,21 +176,51 @@ internal class VirtualAppDisplay(private val shell: Context) {
 
     private fun owns(id: Int) = id > 0 && active?.display?.let { it.isValid && it.displayId == id } == true
 
-    // The app only needs a yes/no answer for its own private display, never the task list.
-    @Synchronized
     @Suppress("DEPRECATION")
+    private fun target(id: Int): ActivityManager.RunningTaskInfo? = runCatching {
+        shell.getSystemService(ActivityManager::class.java).getRunningTasks(TASK_LIMIT)
+            .firstOrNull { it.javaClass.getField("displayId").getInt(it) == id }
+            ?.takeIf { targetPackage != null && it.topActivity?.packageName == targetPackage }
+    }.getOrNull()
+
+    // A stopped or hidden task can still be the top task of the display.
+    @Synchronized
     fun isTarget(id: Int, pkg: String? = null): Boolean {
         if (!owns(id) || (pkg != null && pkg != targetPackage)) return false
-        return runCatching {
-            val tasks = shell.getSystemService(ActivityManager::class.java).getRunningTasks(TASK_LIMIT)
-            val top = tasks.firstOrNull { it.javaClass.getField("displayId").getInt(it) == id }
-            top?.topActivity?.packageName == targetPackage && targetPackage != null
-        }.getOrDefault(false)
+        if (!taskDisplayAvailable(active!!.display.state, independent)) return false
+        val top = target(id) ?: return false
+        return runCatching { top.javaClass.getField("isVisible").getBoolean(top) }.getOrDefault(false)
+    }
+
+    // Only a hint to wait, never permission to read or dispatch. Some devices
+    // go through OFF before the independent display resumes in ambient mode.
+    @Synchronized
+    fun awaitTaskPower(id: Int, restore: Boolean): Boolean {
+        if (!independent || !owns(id) || shell.getSystemService(PowerManager::class.java).isInteractive) return false
+        val top = target(id) ?: return false
+        val visible = runCatching { top.javaClass.getField("isVisible").getBoolean(top) }.getOrNull() ?: return false
+        if (restore && !requestedPower && needsTaskPower(active!!.display.state, visible) &&
+            shell.checkSelfPermission("android.permission.MANAGE_DISPLAYS") == PackageManager.PERMISSION_GRANTED) {
+            // One display-specific request per task. No global power or keyguard calls.
+            requestedPower = true
+            try {
+                val manager = Class.forName("android.hardware.display.IDisplayManager\$Stub")
+                    .getMethod("asInterface", IBinder::class.java)
+                    .invoke(null, ServiceManager.getService(Context.DISPLAY_SERVICE))
+                val accepted = Class.forName("android.hardware.display.IDisplayManager")
+                    .getMethod("requestDisplayPower", Integer.TYPE, Integer.TYPE)
+                    .invoke(manager, id, Display.STATE_ON)
+                Log.i(TAG, "Private task display power requested, accepted=$accepted")
+            } catch (_: Exception) {
+                Log.i(TAG, "Private display power request unavailable")
+            }
+        }
+        return true
     }
 
     @Synchronized
     fun replaceSurface(id: Int, surface: Surface): Boolean {
-        if (!owns(id) || !surface.isValid) return false
+        if (taskDisplay || !owns(id) || !surface.isValid) return false
         controller?.cancel()
         active!!.surface = surface
         return true
@@ -157,6 +235,8 @@ internal class VirtualAppDisplay(private val shell: Context) {
     fun release() {
         val display = active ?: return
         active = null
+        taskDisplay = false
+        independent = false
         targetPackage = null
         controller = null
         display.release()

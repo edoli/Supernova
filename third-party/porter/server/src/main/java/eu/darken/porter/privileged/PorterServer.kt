@@ -118,10 +118,16 @@ class PorterServer private constructor(
         exitProcess(0)
     }
 
-    override fun openPreview(activity: ComponentName, output: Surface, allowExistingTask: Boolean): Int {
+    override fun openPreview(activity: ComponentName, output: Surface, allowExistingTask: Boolean) =
+        openDisplay(activity, output, allowExistingTask, task = false)
+
+    override fun openTaskDisplay(activity: ComponentName, output: Surface, allowExistingTask: Boolean) =
+        openDisplay(activity, output, allowExistingTask, task = true)
+
+    private fun openDisplay(activity: ComponentName, output: Surface, allowExistingTask: Boolean, task: Boolean): Int {
         try {
             enforceManager()
-            return asShell { preview.open(activity, output, allowExistingTask) }
+            return asShell { preview.open(activity, output, allowExistingTask, task) }
         } finally {
             // This process owns the parcelled Surface reference, not the client's texture.
             output.release()
@@ -131,6 +137,11 @@ class PorterServer private constructor(
     override fun isPreviewTarget(displayId: Int): Boolean {
         enforceManager()
         return asShell { preview.isTarget(displayId) }
+    }
+
+    override fun awaitTaskPower(displayId: Int, restore: Boolean): Boolean {
+        enforceManager()
+        return asShell { preview.awaitTaskPower(displayId, restore) }
     }
 
     override fun closePreview(displayId: Int) {

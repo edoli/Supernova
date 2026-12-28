@@ -46,4 +46,8 @@ interface IPorterSession {
     void releaseScreenTree(IFileCheck owner);
     // Return the safe crop and the app window it belongs to from one WMS observation.
     @nullable Rect phoneRegion(String pkg, out Rect window);
+    // A private output for an approved Agent task only. Never used by the manual viewer.
+    int openTaskDisplay(in ComponentName activity, in Surface output, boolean allowExistingTask);
+    // A transient power transition on this session's independent display only.
+    boolean awaitTaskPower(int displayId, boolean restore);
 }

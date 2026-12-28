@@ -160,7 +160,7 @@ class AgentNotifications : NotificationListenerService() {
     }
 
     internal fun list(filter: NotificationFilter, limit: Int): JSONObject {
-        check(unlocked())
+        if (current !== this || !hasAlertAccess()) throw ToolStopped(R.string.tool_permission_denied)
         val items = JSONArray()
         for (entry in activeNotifications.orEmpty().sortedByDescending { it.postTime }) {
             val n = entry.notification

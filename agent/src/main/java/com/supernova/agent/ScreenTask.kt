@@ -123,7 +123,7 @@ internal class ScreenRunner(
     private val visual = Regex("사진|이미지|첨부|그래프|차트|그림|색상|지도|동영상|스크린샷|화면 캡처|\\b(image|photo|attachment|picture|chart|graphic|color|map|video|screenshot)\\b",
         RegexOption.IGNORE_CASE).containsMatchIn(task.goal)
 
-    private suspend fun inApp() = host.unlocked() && (host !is AppCompatActivity || !host.isFinishing) &&
+    private suspend fun inApp() = run.ownsScreen() && (host !is AppCompatActivity || !host.isFinishing) &&
         (control == null || (control.available() && control.display == display && control.isTarget()))
 
     private suspend fun tree(area: PhoneRegion? = null) = withContext(Dispatchers.IO) {
@@ -180,7 +180,7 @@ internal class ScreenRunner(
     override suspend fun observe(): ObservedScreen = readScreen(live = false)
 
     private suspend fun readScreen(live: Boolean): Observation {
-        if (!inApp() || !run.ownsScreen()) throw PlanFailure("scope")
+        if (!inApp()) throw PlanFailure("scope")
         if (phone?.connected() == false) usePhoneAccessibility()
         val physical = phone
         val area = try {
@@ -216,7 +216,9 @@ internal class ScreenRunner(
         val current = screen as Observation
         if (PlanAccounts(host).list().active?.session != task.account.session)
             throw PlanFailure("skydive_login")
-        val session = planner ?: SkydiveSession(host.applicationContext, task.account).also { planner = it }
+        val session = planner ?: SkydiveSession(host.applicationContext, task.account) {
+            run.phoneUnavailable
+        }.also { planner = it }
         val reason = refreshReason.also { refreshReason = null }
         var rendered: ScreenFrame? = null
         fun render(stableLabels: Boolean = false): SkydiveView {
@@ -240,7 +242,7 @@ internal class ScreenRunner(
             return SkydiveView(prompt.toString(), frame, stableLabels, visual) { current.firstTree = current.tree }
         }
         suspend fun checkScope() {
-            if (!inApp() || !run.ownsScreen() || (run.onPhone && !phoneFocused())) throw PlanFailure("scope")
+            if (!inApp() || (run.onPhone && !phoneFocused())) throw PlanFailure("scope")
             if (PlanAccounts(host).list().active?.session != task.account.session)
                 throw PlanFailure("skydive_login")
         }
@@ -271,7 +273,7 @@ internal class ScreenRunner(
                 val watch = launch {
                     while (true) {
                         delay(400)
-                        checkScope()
+                        if (!run.phoneUnavailable) checkScope()
                     }
                 }
                 try {
@@ -342,13 +344,21 @@ internal class ScreenRunner(
 
     private suspend fun checkTarget() {
         if (PlanAccounts(host).list().active?.session != task.account.session) throw PlanFailure("skydive_login")
-        if (!inApp() || !run.ownsScreen() || (run.onPhone && !phoneFocused())) throw PlanFailure("scope")
+        if (!inApp() || (run.onPhone && !phoneFocused())) throw PlanFailure("scope")
         planner?.ensureCurrent()
     }
 
     override suspend fun validAnswer(screen: ObservedScreen, answer: String): Boolean {
         // A command already in flight can answer an earlier observation. Ask the
         // same peer to read its current view without redoing the user's task.
+        if (run.phoneUnavailable) {
+            // A final answer from an observation already sent needs no access to the phone.
+            if (PlanAccounts(host).list().active?.session != task.account.session)
+                throw PlanFailure("skydive_login")
+            if (planner?.answerPredatesUpdate != false) throw PlanFailure("scope")
+            planner?.ensureCurrent()
+            return true
+        }
         checkTarget()
         return verifyingAnswer || planner?.answerPredatesUpdate != true
     }
@@ -398,7 +408,7 @@ internal class ScreenRunner(
     }
 
     override suspend fun resetPlan(reason: String): Boolean {
-        if (!run.ownsScreen() || !inApp() || (run.onPhone && !phoneFocused())) throw PlanFailure("scope")
+        if (!inApp() || (run.onPhone && !phoneFocused())) throw PlanFailure("scope")
         val prior = planner ?: return false
         reviewFrame = null
         val keep = reason == "target_changed" || reason == "result_changed"
@@ -421,18 +431,27 @@ internal class ScreenRunner(
         if (!inApp()) return false
         planner?.ensureCurrent()
         versionBeforeInput = (control as? AgentDisplay)?.version
+        val observed = screen as Observation
+        val previous = observed.verifiedTree ?: observed.tree
         if (control != null) {
             // A search can update again after the typed query is rendered.
             textInput = step.kind == "type" || step.kind == "replace"
+            // On a sleeping phone, input injection may report success without
+            // delivering a tap. Choose a verified live node before dispatch.
+            // Do not replay an attempted action through a second channel.
+            if (control is AgentDisplay && !host.unlocked() && previous?.canPerform(step) == true) {
+                return withContext(Dispatchers.IO) {
+                    PreviewAccessibility.connected?.performOnTarget(display, pkg, previous, step) == true
+                }
+            }
             return control.applyStep(step, pkg)
         }
-        val observed = screen as Observation
         if (observed.useGesture(step)) {
             return checkNotNull(phone).gesture(checkNotNull(observed.phoneArea).crop, step)
         }
-        val previous = observed.verifiedTree ?: observed.tree ?: return false
+        if (previous == null) return false
         return withContext(Dispatchers.IO) {
-            PreviewAccessibility.connected?.performOnPhone(pkg, previous, step, observed.phoneArea) == true
+            PreviewAccessibility.connected?.performOnTarget(0, pkg, previous, step, observed.phoneArea) == true
         }
     }
 
@@ -450,7 +469,7 @@ internal class ScreenRunner(
             var sampled = false
             delay(300)
             while (true) {
-                if (!inApp() || !run.ownsScreen()) throw PlanFailure("scope")
+                if (!inApp()) throw PlanFailure("scope")
                 val next = tree()
                 val elapsed = android.os.SystemClock.elapsedRealtime() - start
                 if (version != control.version) {
@@ -502,6 +521,8 @@ internal class ScreenRunner(
                     // Record the failed check only, never the target, its content or coordinates.
                     val sites = e.stackTrace.take(4).joinToString(" ") { "${it.className}.${it.methodName}:${it.lineNumber}" }
                     android.util.Log.i("SupernovaScreen", "Screen verification stopped at $sites")
+                    if (run.phoneUnavailable) throw ToolStopped(R.string.run_phone_hidden)
+                    if (!host.unlocked() && control is AgentDisplay) throw ToolStopped(R.string.run_virtual_hidden)
                 }
                 throw e
             }

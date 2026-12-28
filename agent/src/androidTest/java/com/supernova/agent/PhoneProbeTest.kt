@@ -44,9 +44,9 @@ internal object PhoneProbeTest {
                         check(access.snapshot(0, context.packageName) == null)
                         val step = DisplayStep("tap", 360, 640, 0, 0, "", Effect.NAVIGATE, "First", true)
                         check(RunPolicy.decide(task.options, step, first.target(step)) == Gate.RUN)
-                        check(access.performOnPhone(app.packageName, first, step))
+                        check(access.performOnTarget(0, app.packageName, first, step))
                         awaitLabel("Second")
-                        check(!access.performOnPhone(app.packageName, first, step))
+                        check(!access.performOnTarget(0, app.packageName, first, step))
                         session.approve("Probe")
                         error("Unexpected approval")
                     }

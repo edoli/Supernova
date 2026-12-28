@@ -23,6 +23,17 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.UUID
 
+/** A quick unlock must not make old physical coordinates usable again. */
+internal class ScreenLease(private val phone: Boolean) {
+    @Volatile private var lost = false
+    fun screenOff() { if (phone) lost = true }
+
+    fun permits(unlocked: Boolean, privateDisplay: Boolean): Boolean {
+        if (!unlocked) screenOff()
+        return if (phone) !lost else unlocked || privateDisplay
+    }
+}
+
 /** All transitions are on main. Pending intents carry unique opaque IDs, never the goal or screen data. */
 internal class RunSession(val task: ScreenTask, context: Context, val work: AgentWork? = null) {
     private val context = context.applicationContext
@@ -31,6 +42,8 @@ internal class RunSession(val task: ScreenTask, context: Context, val work: Agen
     @Volatile private var owner: Job? = null
     private val manager = this.context.getSystemService(NotificationManager::class.java)
     val onPhone = task.options.screen == TargetScreen.PHONE
+    private val lease = ScreenLease(onPhone)
+    val phoneUnavailable get() = onPhone && !lease.permits(context.unlocked(), false)
     private var notifying = false
     private var count = 0
     var pending: Review? = null
@@ -46,18 +59,23 @@ internal class RunSession(val task: ScreenTask, context: Context, val work: Agen
         owner = currentCoroutineContext().job
         active = this
         val service = Intent(context, AutomationService::class.java)
-        // Discard approvals and sessions when the screen turns off, even on a quick unlock.
+        // Invalidate physical input, without cancelling an answer already in flight.
         val screenOff = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
-                if (intent.action == Intent.ACTION_SCREEN_OFF) stop()
+                if (intent.action == Intent.ACTION_SCREEN_OFF) {
+                    lease.screenOff()
+                    pending?.response?.completeExceptionally(PlanFailure("scope"))
+                }
             }
         }
         var listening = false
         try {
-            ContextCompat.registerReceiver(context, screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF),
-                ContextCompat.RECEIVER_NOT_EXPORTED)
-            listening = true
-            if (!context.unlocked()) throw PlanFailure("scope")
+            if (onPhone) {
+                ContextCompat.registerReceiver(context, screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF),
+                    ContextCompat.RECEIVER_NOT_EXPORTED)
+                listening = true
+            }
+            if (!ownsScreen()) throw ToolStopped(R.string.tool_locked)
             if (work != null) {
                 if (onPhone && (!manager.areNotificationsEnabled() || manager.getNotificationChannel(CHANNEL)?.importance == 0))
                     throw PlanFailure("run_alerts")
@@ -85,7 +103,8 @@ internal class RunSession(val task: ScreenTask, context: Context, val work: Agen
 
     fun stop() { owner?.cancel() }
 
-    fun ownsScreen() = active === this && owner?.isActive == true && context.unlocked()
+    fun ownsScreen() = active === this && owner?.isActive == true &&
+        lease.permits(context.unlocked(), work?.preview?.owns(task) == true)
 
     fun report(reason: EndReason, chat: Boolean = false) {
         if (!manager.areNotificationsEnabled()) return
@@ -154,7 +173,14 @@ internal class RunSession(val task: ScreenTask, context: Context, val work: Agen
 
         fun ownsPhone(pkg: String): Boolean {
             val run = active ?: return false
-            return run.onPhone && run.owner?.isActive == true && run.task.app.packageName == pkg
+            return run.onPhone && run.ownsScreen() && run.task.app.packageName == pkg
+        }
+
+        fun ownsVirtual(display: Int, pkg: String): Boolean {
+            val run = active ?: return false
+            val preview = run.work?.preview ?: return false
+            return !run.onPhone && preview.display == display && preview.owns(run.task) &&
+                run.task.app.packageName == pkg && run.ownsScreen()
         }
     }
 }

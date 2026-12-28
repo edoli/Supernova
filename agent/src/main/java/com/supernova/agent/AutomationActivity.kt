@@ -144,7 +144,8 @@ internal class AutomationActivity : ToolActivity(R.string.run_title) {
                 return@launch
             }
             ScreenTask(app, pick.text.toString(), goal, route.image, account, options, connected).confirm(this@AutomationActivity) { task ->
-                val started = AgentWork.start(this@AutomationActivity, UUID.randomUUID().toString(), task.goal, task.options.notify) {
+                val started = AgentWork.start(this@AutomationActivity, UUID.randomUUID().toString(), task.goal,
+                    task.options.notify, task.options.minutes) {
                     // The foreground service can start after the connection has changed.
                     val samePorter = connected === SessionProvider.connectedSession()
                     if (route.virtual && !samePorter) throw ToolStopped(R.string.preview_offline)

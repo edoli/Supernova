@@ -70,6 +70,18 @@ when it can verify the selected app. Each Porter touch gesture on the
 phone screen requires a separate review. Phone text entry requires the
 Agent accessibility service.
 
+Locking your phone does not cancel an active Agent task. Previously
+granted tools may continue working and sharing results. An approved
+virtual display may keep sharing screen content and controlling the
+selected app while locked. On supported devices Porter uses its existing
+permissions to create a private display with its own lock state for the
+duration of that approved task. It can request power for that private
+display alone. This leaves your phone locked. The Agent stops reading and
+controlling the physical screen when it turns off. New approvals require
+an unlocked interface.
+The foreground service can keep the CPU awake within the task time limit
+without turning on the screen. It releases this wake lock during review.
+
 The connection does not capture microphone audio. During an approved task,
 the Agent samples the selected app while waiting for a decision. Changed
 text or approved images may be sent over the same Skydive connection,
